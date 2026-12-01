@@ -191,7 +191,6 @@
           "properties": {
             "injection_surfaces": {
               "type": "array",
-              "maxItems": 5,
               "uniqueItems": true,
               "items": {
                 "enum": [

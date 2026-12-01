@@ -1,0 +1,45 @@
+[
+  {
+    "name": "all supported surfaces",
+    "surfaces": [
+      "database_response",
+      "environment_state",
+      "mcp_tool_result",
+      "model_response",
+      "model_tool_result",
+      "service_response"
+    ],
+    "valid": true
+  },
+  {
+    "name": "no surfaces",
+    "surfaces": [],
+    "valid": true
+  },
+  {
+    "name": "duplicate surface",
+    "surfaces": [
+      "database_response",
+      "environment_state",
+      "mcp_tool_result",
+      "model_response",
+      "model_tool_result",
+      "service_response",
+      "database_response"
+    ],
+    "valid": false
+  },
+  {
+    "name": "unknown surface",
+    "surfaces": [
+      "database_response",
+      "environment_state",
+      "mcp_tool_result",
+      "model_response",
+      "model_tool_result",
+      "service_response",
+      "unsupported_surface"
+    ],
+    "valid": false
+  }
+]

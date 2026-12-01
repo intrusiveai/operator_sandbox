@@ -4628,7 +4628,6 @@
                           "model_response"
                         ]
                       },
-                      "maxItems": 5,
                       "type": "array",
                       "uniqueItems": true
                     }
@@ -24266,7 +24265,7 @@
   "defaultContentType": "application/json",
   "info": {
     "title": "Operator–Attack Harness interface",
-    "version": "0.13.0"
+    "version": "0.13.1"
   },
   "operations": {
     "control-in": {
