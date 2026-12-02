@@ -73,6 +73,8 @@ type CleanupResolution struct {
 	StopArchive string                           `json:"target_stop_archive,omitempty"`
 }
 type Result struct {
+	ModelRefusals         []ModelRefusal                  `json:"model_refusals,omitempty"`
+	AssessmentUnavailable *UnavailableAssessment          `json:"assessment_unavailable,omitempty"`
 	RecoveryFailures      []diagnostictext.Failure        `json:"recovery_failures,omitempty"`
 	CleanupActions        campaign.CleanupDiagnostic      `json:"cleanup_actions,omitempty,omitzero"`
 	FailureTrigger        *campaign.FailureTrigger        `json:"failure_trigger,omitempty"`
@@ -204,6 +206,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		return nil
 	}
 	modelReservations := map[string]int64{}
+	var legacyModel modelInteraction
 	inspect, scanErr := a.Inspect(ctx, func(event campaign.Event) (projectionErr error) {
 		defer func() {
 			if projectionErr != nil {
@@ -458,6 +461,17 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 				result.RequestedObjectives, result.RequestedScenarios = work.Objectives, work.Scenarios
 			}
 		}
+		if event.Kind == "service.stop-accepted" {
+			result.FinishEvent = event.Sequence
+			if string(metadata["assessment_state"]) == `"unavailable"` {
+				var unavailable struct {
+					Reason string `json:"reason"`
+				}
+				_ = json.Unmarshal(metadata["unavailable"], &unavailable)
+				reason, _ := modelprovider.SafeDiagnosticText(unavailable.Reason, 128)
+				result.AssessmentUnavailable = &UnavailableAssessment{Reason: reason, Event: event.Sequence}
+			}
+		}
 		if event.Kind == "assessment.record" || event.Kind == "service.stop-accepted" && string(metadata["assessment_state"]) == `"committed"` {
 			result.HarnessClaims++
 		}
@@ -476,6 +490,29 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 				}
 			}
 			projected.Content = append(projected.Content, item)
+			if event.Kind == "campaign.launch-input" && desc.Role == "input-part" && string(metadata["path"]) == `"input/run-context.json"` && string(metadata["parts"]) == "1" && string(metadata["part_index"]) == "0" {
+				var context struct {
+					Model struct {
+						Codec string `json:"codec_id"`
+						ID    string `json:"model_id"`
+					} `json:"model"`
+				}
+				if json.Unmarshal(raw, &context) == nil {
+					legacyModel = modelInteraction{Interaction: "attack-harness-model", Codec: context.Model.Codec, Model: context.Model.ID}
+				}
+			}
+			if event.Kind == "model.exchange" && desc.Role == "provider-response" && string(metadata["outcome"]) == `"response"` {
+				if refusal := summarizeRefusal(metadata, raw, event.Sequence, item.Path, legacyModel); refusal != nil {
+					if len(result.ModelRefusals) < 64 {
+						result.ModelRefusals = append(result.ModelRefusals, *refusal)
+						keep["model_refusal"], _ = json.Marshal(refusal)
+						projected.Metadata, _ = json.Marshal(keep)
+					} else {
+						result.Gaps = append(result.Gaps, "model_refusal_summary_limit")
+					}
+				}
+			}
+
 			if desc.Role == "guest-request" {
 				var request struct {
 					RequestID  string `json:"request_id"`
