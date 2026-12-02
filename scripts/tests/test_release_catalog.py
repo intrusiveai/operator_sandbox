@@ -149,7 +149,7 @@ class CatalogTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "inventory"):
                     release.catalog_entry(self.github, "v1.2.3", FIRST)
         inventory = json.loads(original)
-        record = json.loads(self.github.current["body"].removeprefix(release.MARKER + "\n"))
+        record = release.release_record(self.github.current["body"])
         for field, bad in (("version", "9.9.9"), ("source_commit", "c" * 40), ("assets", {})):
             changed = dict(inventory, **{field: bad})
             raw = json.dumps(changed).encode()
@@ -164,9 +164,9 @@ class CatalogTest(unittest.TestCase):
         del inventory["contract"]["package_version"]
         raw = json.dumps(inventory).encode()
         self.github.uploaded[release.INVENTORY_ASSET] = raw
-        record = json.loads(self.github.current["body"].removeprefix(release.MARKER + "\n"))
+        record = release.release_record(self.github.current["body"])
         record["assets"][release.INVENTORY_ASSET] = "sha256:" + release.hashlib.sha256(raw).hexdigest()
-        self.github.current["body"] = release.MARKER + "\n" + json.dumps(record)
+        self.github.current["body"] = release.release_body(record, self.github.notes[FIRST].decode())
         with self.assertRaisesRegex(ValueError, "contract.package_version"):
             release.sync_catalog(self.github, "v1.2.3", FIRST)
         self.github.pr = pull(FIRST)

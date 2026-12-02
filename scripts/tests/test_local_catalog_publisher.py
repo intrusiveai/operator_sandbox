@@ -41,7 +41,9 @@ class LocalCatalogIntegrationTest(unittest.TestCase):
                 if path.endswith("publish-catalog.yml/dispatches"):
                     # Execute the real Go merger and shell publication script;
                     # AWS storage and public delivery are local test services.
-                    publisher.publish(self.public_catalog)
+                    notes = release.release_notes(self, self.version, self.tag,
+                                                  required="release" in self.public_catalog["tags"])
+                    publisher.publish(self.public_catalog, notes=notes.encode("utf-8") if notes is not None else None)
                 return result
 
         fixture = candidate_fixture.CandidateWorkflowTest()
@@ -51,12 +53,15 @@ class LocalCatalogIntegrationTest(unittest.TestCase):
         fixture.github = github
         publisher.publish(publisher.entry("v0.9.0", tag="release"))
 
+        # Ordinary candidate publication remains possible before notes are drafted.
+        github.notes.pop(FIRST)
         fixture.publish(FIRST)
         release.sync_catalog(github, "v1.2.3", FIRST)
         first = json.loads(publisher.get(publisher.key))["releases"][0]
         self.assertEqual(first["tags"], ["rc"])
         self.assertEqual(first["contract_package_version"], "0.2.1")
         self.assertEqual(len(first["artifacts"]), 4)
+        self.assertNotIn("release_notes", first)
 
         github.head = SECOND
         fixture.publish(SECOND, contract_version="0.2.2")
@@ -64,6 +69,10 @@ class LocalCatalogIntegrationTest(unittest.TestCase):
         candidate = json.loads(publisher.get(publisher.key))["releases"][0]
         self.assertNotEqual(candidate["artifacts"], first["artifacts"])
         self.assertEqual(candidate["contract_package_version"], "0.2.2")
+        notes = github.notes[SECOND]
+        note_record = candidate["release_notes"]
+        self.assertEqual(note_record["sha256"], hashlib.sha256(notes).hexdigest())
+        self.assertEqual(publisher.get(note_record["url"].lstrip("/")), notes)
         package_assets = {k: v for k, v in github.uploaded.items() if k != release.CATALOG_ASSET}
 
         github.pr = pull(SECOND)
@@ -75,10 +84,15 @@ class LocalCatalogIntegrationTest(unittest.TestCase):
         self.assertEqual(entries[0]["tags"], ["release"])
         self.assertEqual(entries[0]["artifacts"], candidate["artifacts"])
         self.assertEqual(entries[0]["contract_package_version"], "0.2.2")
+        self.assertEqual(entries[0]["release_notes"], note_record)
+        self.assertTrue(github.current["body"].endswith("\n-->\n" + notes.decode("utf-8")))
         self.assertEqual(github.tag, SECOND)
         self.assertEqual({k: v for k, v in github.uploaded.items() if k != release.CATALOG_ASSET}, package_assets)
 
         release.sync_catalog(github, "v1.2.3", SECOND)
+        self.assertEqual(publisher.get(publisher.key), promoted)
+        self.assertEqual(publisher.get(note_record["url"].lstrip("/")), notes)
+        publisher.publish(dict(candidate, tags=["release"]), notes=b"Changed final notes.\n", success=False)
         self.assertEqual(publisher.get(publisher.key), promoted)
         publisher.publish(candidate, success=False)
         publisher.publish(dict(first, tags=["release"]), success=False)
@@ -89,7 +103,9 @@ class LocalCatalogIntegrationTest(unittest.TestCase):
         manifest = json.loads((PUBLISHER / "publisher-source.json").read_text())
         self.assertEqual(manifest["product"], "operator_sandbox")
         self.assertFalse(manifest["working_tree"])
-        self.assertEqual(manifest["source_revision"], "381271ccaa48a1af631ea052217b97196735786d")
+        self.assertRegex(manifest["source_revision"], r"^[0-9a-f]{40}$")
+        for required in ("internal/catalog/notes.go", "internal/catalog/notes_test.go", "docs/release-notes.md"):
+            self.assertIn(required, manifest["sha256"])
         for path, expected in manifest["sha256"].items():
             with self.subTest(path=path):
                 self.assertEqual(hashlib.sha256((PUBLISHER / path).read_bytes()).hexdigest(), expected)
