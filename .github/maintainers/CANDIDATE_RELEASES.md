@@ -310,6 +310,11 @@ and bundle must be in the tagged source before a catalog retry can use them.
 
 ## Publish and promote a release
 
+Prepare a reviewed release-note draft before stable promotion using
+[release-note preparation](RELEASE_NOTES.md). The category configuration and PR
+labels support GitHub draft generation; they do not attach notes to the catalog
+or replace the publisher's machine-readable release metadata.
+
 After one-time setup, follow this sequence for each version. These commands use
 `1.2.3` as an example; choose your intended, not-yet-stable version.
 
