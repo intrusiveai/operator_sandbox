@@ -211,6 +211,10 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 	metadata := map[string]any{"operation_id": q.ID, "outcome": outcome, "elapsed_ms": time.Since(started).Milliseconds(), "reserved_tokens": reserve}
 	if failureCode == "" {
 		metadata["context_budget"] = budget
+		metadata["model_interaction"] = map[string]any{"interaction": "attack-harness-model", "provider": observed.Provider, "model": observed.Model, "codec_id": s.model.codec}
+		if refusal := modelprovider.ResponseRefusal(s.model.codec, evidence.Body); refusal != nil {
+			metadata["refusal"] = refusal
+		}
 	}
 	var primary error
 	if failureCode != "" {

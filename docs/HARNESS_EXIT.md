@@ -97,3 +97,11 @@ The peer-loss notification is injected because Docker Desktop uses spool transpo
 it is not a claim of Linux Docker FIFO qualification. Both real FIFO EOF handling
 and completion classification have focused regression coverage. These tests do not
 qualify the production Harness image, a live model route, or a cloud campaign.
+
+Report summaries describe a successful exit/cleanup sequence as successful
+**Harness execution lifecycle** completion. Assessment availability, dispatched
+attempts and scenario/objective coverage are separate retained facts. When finish
+accepted an unavailable assessment, the report leads with that absence even if
+Harness exited zero. Explicit provider refusals are reported with their source
+response; they do not retroactively change the saved process exit status. See
+[model-response reporting](MODEL_SERVICE.md#refusal-inside-a-successful-response).

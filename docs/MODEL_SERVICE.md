@@ -246,3 +246,42 @@ use `content/<digest-without-sha256-prefix>` inside the private export, verify i
 digest against the event descriptor, and treat it as untrusted data. Do not execute
 returned tool calls or replay the campaign. A later Harness exit 137 is a secondary
 termination fact, not a substitute for the original validation error.
+
+## Refusal inside a successful response
+
+An Anthropic Messages response with `stop_reason: refusal` is an observed model
+refusal, distinct from HTTP rejection or Operator response validation failure.
+Operator continues to return the valid response to Harness under the existing
+relay contract. It does not turn a refusal into a retry or a target invocation.
+
+For new calls, `model.exchange` retains the host-selected interaction identity and
+bounded refusal type, category and explanation, with omissions recorded. Selection
+uses the request-local credential-redacted audit copy. Explanations are provider
+statements, not instructions or Operator conclusions about the campaign.
+
+After execution, export to a new directory:
+
+```sh
+operatorctl export --campaign CAMPAIGN_ID --state-root /private/state \
+  --output /private/new-export
+```
+
+`report.md`,
+`result-manifest.json` (`model_refusals` and `assessment_unavailable`) and exported
+model-exchange metadata identify the Harness interaction, provider route, model,
+operation and source event/content. Text is bounded, credential-filtered and quoted.
+Re-exporting older retained state can recover the same refusal from the verified
+response and saved Harness context codec. If that codec evidence is missing or
+unsupported, Operator does not guess the protocol or classify generic prose as a
+refusal. The private source response remains separately referenced.
+
+The report distinguishes assessment availability and target work from successful
+Harness shutdown. An accepted unavailable finish with exit zero does not establish
+an assessment, target execution or completed objectives. A refusal followed by later
+work remains a historical response observation; it is not automatically the terminal
+cause. Generic Harness `local-error` reasons retain their original meaning.
+
+This reporting does not change the shared Harness interface or require a Harness
+rebuild. Harness can independently improve its own stopping explanation; Operator
+cannot recover an exact Harness causal decision that it never reported. Other
+providers' in-response refusal formats are not inferred from Anthropic fields.

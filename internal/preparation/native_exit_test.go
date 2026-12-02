@@ -208,7 +208,7 @@ func TestNativeDockerFinishExit(t *testing.T) {
 			}
 			facts := reportResult(t, root, report)
 			markdown := string(read(t, filepath.Join(root, "campaigns/campaign-1/reports", report.GenerationDigest[7:], "report.md")))
-			if success && !strings.Contains(markdown, "Execution completed successfully") {
+			if success && !strings.Contains(markdown, "Harness execution lifecycle completed successfully") {
 				t.Fatal("report lost success", markdown)
 			}
 			if mode == "scenario" && (len(facts.Attempts) != 1 || facts.Attempts[0].Origin != "scenario" || len(facts.UntestedScenarios) != 0 || len(facts.Observations) != 1 || facts.Assessment == nil) {

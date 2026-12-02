@@ -102,3 +102,19 @@ by independent CLI journal inspection and report/export. Contract comparison MUS
 check native field ordering and omission rules as well as types and representative
 serialized records. Private supplied exports MUST be verified unchanged and MUST
 NOT be committed as public fixtures.
+
+## Explicit model refusals and successful shutdown
+
+Operator MUST distinguish a provider's explicit refusal in a valid response from
+HTTP/transport failure and from target-application failure. For the supported
+Anthropic Messages refusal marker, the provider reporting path MUST retain bounded,
+credential-redacted selected facts and source references without rejecting an
+otherwise valid relay result or retrying the request. Report generation MUST NOT
+classify `local-error`, ordinary model prose, or absent tool calls as refusal.
+
+The report MUST distinguish accepted finish, assessment availability, target work,
+process exit and cleanup. Successful lifecycle completion MUST NOT be described as
+proof that requested work completed. Earlier refusals MUST remain history when
+later work or an accepted assessment is retained. Historical response interpretation
+MUST require the saved model codec and exact retained response, preserve missing
+facts explicitly, and avoid asserting an unreported Harness causal decision.

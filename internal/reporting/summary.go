@@ -149,6 +149,23 @@ func valueOrUnknown(s string) string {
 
 func writeEvidenceSummary(b *strings.Builder, r Result) {
 	b.WriteString("## Summary\n\n")
+	if r.AssessmentUnavailable != nil || r.HarnessExit != nil && r.HarnessExit.FinishAccepted && !r.HarnessExit.AssessmentCommitted {
+		b.WriteString("The campaign ended without a committed assessment. Successful shutdown does not establish completion of the requested work.\n\n")
+		if r.JournalIntact {
+			dispatched := false
+			for _, a := range r.Attempts {
+				dispatched = dispatched || a.Dispatched
+			}
+			if !dispatched {
+				b.WriteString("No target attempts were dispatched.\n\n")
+			}
+		}
+	}
+	writeModelRefusals(b, r)
+	if v := r.AssessmentUnavailable; v != nil {
+		dataBlock(b, "Harness declared assessment unavailable: "+valueOrUnknown(v.Reason))
+		fmt.Fprintf(b, "Source: %s. This reason is retained as reported, not reclassified from provider evidence.\n\n", eventLink(v.Event))
+	}
 	primaryRendered := false
 	if trigger := r.FailureTrigger; trigger != nil && trigger.Valid() {
 		var text string
@@ -213,7 +230,7 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 	}
 	if h := r.HarnessExit; h != nil {
 		if h.Outcome == "succeeded" && h.FinishAccepted && h.ExitObserved && h.ExitCode == 0 && !h.Forced && h.CleanupComplete && r.JournalIntact {
-			fmt.Fprintf(b, "Execution completed successfully. Operator accepted engine.finish, Harness exited with code 0, and cleanup completed (%s).\n\n", eventLink(r.ExitEvent))
+			fmt.Fprintf(b, "Harness execution lifecycle completed successfully. Operator accepted engine.finish, Harness exited with code 0, and cleanup completed (%s).\n\n", eventLink(r.ExitEvent))
 		} else {
 			dataBlock(b, h.Summary())
 			fmt.Fprintf(b, "Supporting %s. Cleanup flags describe the original termination; later evidence is reported separately below.\n\n", eventLink(r.ExitEvent))

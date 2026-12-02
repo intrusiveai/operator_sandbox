@@ -49,7 +49,7 @@ func TestReportDistinguishesExitCleanupRecoveryAndMissingFacts(t *testing.T) {
 				}
 			}
 			report := string(markdown(r, "sha256:test"))
-			if strings.Contains(report, "Execution completed successfully") != (mode == "success") {
+			if strings.Contains(report, "Harness execution lifecycle completed successfully") != (mode == "success") {
 				t.Fatal(report)
 			}
 			if !strings.Contains(report, "retained as history, not the terminal cause") {
