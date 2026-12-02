@@ -43,7 +43,11 @@ Reading these references grants no additional authority.
 
 `model.tool_selection.injection_surfaces` is a sorted, unique frozen array derived
 from permitted target actions. Empty means no injection setup branches. Shared
-Go/Python tool projection filters setup branches by those surfaces and admitted
+validation permits the complete set of supported surfaces together; the schema's
+surface enum and uniqueness rule bound the selection, without a separate item
+count that can become stale when a surface is added. Unknown and duplicate
+surfaces remain invalid. Host policy still determines which surfaces are permitted.
+Shared Go/Python tool projection filters setup branches by those surfaces and admitted
 operations; it preserves all applicable exploratory options. The resulting tools
 are constructed by Operator from its installed catalog and do not change after restore.
 The full catalog remains available for release inventory checks.
