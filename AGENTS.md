@@ -1,5 +1,17 @@
 # Repository instructions
 
+## Pull requests and release notes
+
+PR titles MUST describe the resulting behavior clearly enough to appear in release
+notes. Apply the matching PR label from `.github/release.yml`: `breaking-change`,
+`enhancement`, `bug`, `dependencies`, or `documentation`. Incompatible changes MUST
+use `breaking-change` and explain required upgrade steps in the PR body. Labels on
+linked issues do not categorize the PR. Uncategorized PRs remain in Other changes.
+Use `release-notes:skip` only for reviewed internal changes with no user-facing
+impact or promotion-only PRs whose component PRs already describe the changes.
+Do not exclude user-visible fixes, dependency updates, or compatibility requirements.
+Generate and review notes using [release-note preparation](.github/maintainers/RELEASE_NOTES.md).
+
 ## Preparation diagnostics
 
 Error producers MUST expose safe, actionable failure facts through
