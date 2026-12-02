@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Publish a rolling candidate, or promote its existing GitHub assets."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -14,9 +15,74 @@ import uuid
 PLATFORMS = {"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"}
 VERSION = r"(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})"
 MARKER = "<!-- operator-candidate-release/v1 -->"
+BODY_PREFIX = "<!-- operator-candidate-release/v2\n"
+NOTES_LIMIT = 32 * 1024
 CATALOG_ASSET = "release-index-entry.json"
 INVENTORY_ASSET = "candidate.json"
 INVENTORY_LIMIT = 64 * 1024
+
+
+def notes_path(version):
+    candidate_version("candidate-v" + version)
+    return "release-notes/v" + version + ".md"
+
+
+def validate_notes(raw):
+    if len(raw) > NOTES_LIMIT:
+        raise ValueError("release notes exceed Operator's 32768-byte publication limit")
+    text = raw.decode("utf-8")
+    if not text.strip() or "\0" in text:
+        raise ValueError("release notes must be nonempty UTF-8 text without NUL bytes")
+    return text
+
+
+def release_notes(github, version, source, required=False):
+    # Fetch from the built source, never from a moving branch or a caller's checkout.
+    item = github.api("contents/" + notes_path(version) + "?ref=" + source, missing=True)
+    if item is None:
+        if required:
+            raise ValueError("stable promotion requires reviewed " + notes_path(version) + " in the candidate source; commit it and rebuild the candidate")
+        return None
+    if (item.get("type") != "file" or item.get("encoding") != "base64" or
+            "target" in item or item.get("size", NOTES_LIMIT + 1) > NOTES_LIMIT):
+        raise ValueError("release notes must be a regular UTF-8 file of at most 32768 bytes")
+    raw = base64.b64decode("".join(item["content"].splitlines()), validate=True)
+    return validate_notes(raw)
+
+
+def notes_identity(version, notes):
+    return {"path": notes_path(version), "sha256": hashlib.sha256(notes.encode("utf-8")).hexdigest()}
+
+
+def release_body(record, notes):
+    # Machine metadata stays hidden; the visible GitHub body is the reviewed text.
+    metadata = json.dumps(record, sort_keys=True)
+    if "-->" in metadata:
+        raise ValueError("invalid release metadata comment")
+    return BODY_PREFIX + metadata + "\n-->\n" + (notes or "")
+
+
+def release_record(body):
+    body = body or ""
+    if body.startswith(BODY_PREFIX):
+        metadata, separator, notes = body[len(BODY_PREFIX):].partition("\n-->\n")
+        if not separator:
+            raise ValueError("incomplete managed release metadata")
+        return json.loads(metadata)
+    if body.startswith(MARKER + "\n"):
+        return json.loads(body.removeprefix(MARKER + "\n"))
+    raise ValueError("release is not managed by the candidate workflow")
+
+
+def verify_notes(release, record, notes):
+    expected = notes_identity(record["version"], notes) if notes is not None else None
+    if record.get("notes") != expected:
+        raise ValueError("release-note identity differs from the reviewed candidate source")
+    if (release.get("body") or "").startswith(BODY_PREFIX):
+        if release["body"] != release_body(record, notes):
+            raise ValueError("GitHub release notes differ from the reviewed candidate source")
+    elif notes is not None:
+        raise ValueError("candidate must be republished with its reviewed release notes")
 
 
 def candidate_version(branch):
@@ -214,9 +280,9 @@ def catalog_entry(github, tag, source):
         raise ValueError("catalog publication is restricted to Operator's repository")
     version = candidate_version("candidate-" + tag)
     release = github.release(tag)
-    if not release or release["draft"] or not (release.get("body") or "").startswith(MARKER + "\n"):
+    if not release or release["draft"]:
         raise ValueError("catalog requires a complete managed GitHub release")
-    record = json.loads(release["body"].removeprefix(MARKER + "\n"))
+    record = release_record(release.get("body"))
     if record["version"] != version or record["source_commit"] != source or github.api("commits/" + tag)["sha"] != source:
         raise ValueError("catalog source/tag differs from the published candidate")
     if set(record["assets"]) != expected_assets(version):
@@ -231,6 +297,8 @@ def catalog_entry(github, tag, source):
         if pr["head"]["ref"] != "candidate-" + tag or pr["head"]["sha"] != source:
             raise ValueError("stable catalog promotion PR differs from the release")
         promote(github, number)
+    notes = release_notes(github, version, source, required=not release["prerelease"])
+    verify_notes(release, record, notes)
     assets = {a["name"]: a for a in github.assets(release)}
     artifacts = []
     for platform in sorted(PLATFORMS):
@@ -295,8 +363,10 @@ def publish(github, branch, source, inventory, files):
         return "superseded"
     tag = "v" + version
     release = github.release(tag)
-    if release and (not release["prerelease"] or release.get("immutable") or MARKER not in (release.get("body") or "")):
+    if release and (not release["prerelease"] or release.get("immutable")):
         raise ValueError("cannot replace a stable, immutable or unmanaged release")
+    if release:
+        release_record(release.get("body"))
     digests = {f.name: checksum(f) for f in files}
     if set(digests) != expected_assets(version):
         raise ValueError("candidate file set is incomplete")
@@ -306,7 +376,10 @@ def publish(github, branch, source, inventory, files):
         saved = verify_inventory(stream.read(INVENTORY_LIMIT + 1), record)
     if saved != inventory:
         raise ValueError("candidate inventory differs from the verified build")
-    body = MARKER + "\n" + json.dumps(record, sort_keys=True)
+    notes = release_notes(github, version, source)
+    if notes is not None:
+        record["notes"] = notes_identity(version, notes)
+    body = release_body(record, notes)
     # A failed upload remains a draft. Promotion never accepts incomplete files.
     if release:
         github.api(f"releases/{release['id']}", "PATCH", {"draft": True})
@@ -342,10 +415,7 @@ def promote(github, number):
     release = github.release("v" + version)
     if not release or release["draft"]:
         raise ValueError("candidate prerelease is missing or incomplete; finish publication and rerun promotion")
-    body = release.get("body") or ""
-    if not body.startswith(MARKER + "\n"):
-        raise ValueError("release is not managed by the candidate workflow")
-    record = json.loads(body.removeprefix(MARKER + "\n"))
+    record = release_record(release.get("body"))
     if record["source_commit"] != source or record["version"] != version:
         raise ValueError("prerelease was not built from the merged candidate head")
     if set(record["assets"]) != expected_assets(version):
@@ -360,8 +430,10 @@ def promote(github, number):
     inventory = verify_inventory(github.download_inventory("v" + version), record)
     from integration_qualification import require_qualification
     qualification = require_qualification(github, inventory)
+    notes = release_notes(github, version, source, required=True)
+    verify_notes(release, record, notes)
     promoted_record = dict(record, promotion_pr=number, qualification=qualification)
-    body = MARKER + "\n" + json.dumps(promoted_record, sort_keys=True)
+    body = release_body(promoted_record, notes)
     if not release["prerelease"]:
         if record != promoted_record:
             github.api(f"releases/{release['id']}", "PATCH", {"body": body})
@@ -372,14 +444,30 @@ def promote(github, number):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=("context", "publish", "promote", "catalog-sync", "catalog-context"))
+    parser.add_argument("operation", choices=("context", "publish", "promote", "catalog-sync", "catalog-context", "notes-check"))
     parser.add_argument("--directory", type=Path)
     parser.add_argument("--operatorctl", type=Path, help="native packager; defaults to the Linux AMD64 CI candidate")
     parser.add_argument("--branch")
     parser.add_argument("--source")
     parser.add_argument("--pr", type=int)
     parser.add_argument("--tag")
+    parser.add_argument("--notes-output", type=Path, help="snapshot verified source notes for catalog publication")
+    parser.add_argument("--version", help="release version for local notes-check")
+    parser.add_argument("--required", action="store_true", help="require notes during local promotion PR checks")
     args = parser.parse_args()
+    if args.operation == "notes-check":
+        if not args.version:
+            parser.error("notes-check requires --version")
+        path = Path(notes_path(args.version))
+        if path.is_symlink():
+            raise ValueError("release notes must be a regular file, not a symlink")
+        if path.exists():
+            with path.open("rb") as stream:
+                validate_notes(stream.read(NOTES_LIMIT + 1))
+        elif args.required:
+            raise ValueError("stable promotion requires reviewed " + str(path))
+        print(json.dumps({"notes_file": str(path) if path.exists() else None}))
+        return
     if args.operation == "context":
         result = event_context(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()),
                                os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_REF"],
@@ -396,6 +484,14 @@ def main():
             parser.error("catalog operations require --tag and --source")
         if args.operation == "catalog-context":
             result = catalog_context(github, args.tag, args.source)
+            notes = release_notes(github, args.tag.removeprefix("v"), args.source, required="release" in result["tags"])
+            if notes is not None and args.notes_output is None:
+                parser.error("catalog-context requires --notes-output when notes are present")
+            if args.notes_output:
+                if notes is not None:
+                    args.notes_output.write_bytes(notes.encode("utf-8"))
+                else:
+                    args.notes_output.unlink(missing_ok=True)
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 output.write("json=" + json.dumps(result, separators=(",", ":")) + "\n")
         else:

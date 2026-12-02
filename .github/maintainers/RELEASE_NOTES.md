@@ -83,18 +83,55 @@ release notes** button is an alternative; choose the same previous tag explicitl
    PRs. GitHub's generated PR list is a starting point, not proof of completeness.
 2. Explain what users gain, which defects are fixed, and any required migration or
    matching-component update. Remove internal noise and private-only references.
-3. Save the reviewed nonempty UTF-8 Markdown as `<version>.md`, separate from the
-   generated draft. Use that same reviewed file for GitHub and catalog publication.
-4. Preserve qualified artifact identities and all existing release gates. Notes do
-   not establish qualification.
+3. Save the reviewed Markdown in `release-notes/v<version>.md` in the product
+   checkout, separate from the generated draft. Commit it through a reviewed PR
+   into the candidate. The file must be nonempty UTF-8, contain no NUL bytes, and
+   fit Operator's 32 KiB publication bound. Use a regular file, not a symlink.
+4. Wait for the updated candidate's existing build and qualification gates. Adding
+   or editing the notes changes the candidate source and triggers its normal build;
+   finish reviewing them before the final candidate qualification. Notes themselves
+   do not establish qualification.
+5. Open the candidate-to-main PR. Its `verify` job requires the notes file. Confirm
+   the visible GitHub candidate notes match it, review all upgrade instructions,
+   and merge only after qualification succeeds.
 
-The current host publisher stores machine-readable promotion metadata in the
-GitHub Release body. Do **not** replace that body manually with the draft or use
-`gh release edit --notes-file` against a managed candidate. GitHub draft generation
-is independent of publisher integration. Stable publication with notes requires a
-notes-capable local publisher and host workflow that preserve this metadata while
-submitting the reviewed file. Follow the releases skill's publication procedure;
-do not treat this prerequisite configuration as catalog notes support.
+For example, before committing reviewed notes:
+
+```sh
+python3 scripts/publish_host_release.py notes-check --version 0.1.6 --required
+```
+
+## 5. Verify publication and retries
+
+The release workflow fetches notes from the exact built source commit, not a
+moving branch or arbitrary workflow input. Candidates may omit the file. If it is
+present, its exact text is used for GitHub and catalog publication. Stable promotion
+requires it and checks the recorded hash before changing the prerelease flag.
+
+GitHub displays the notes below a hidden metadata comment. That comment preserves
+source, artifact, qualification and note identities needed for promotion and
+retries. Do **not** replace the body manually or use `gh release edit --notes-file`
+against a managed release. An edited body is rejected, not silently repaired.
+To correct candidate notes, update the committed file and republish the candidate.
+Published final notes cannot be replaced; use a new product version.
+
+The tagged catalog job independently verifies the release and snapshots the same
+source notes. It runs `catalog prepare --notes` before acquiring AWS credentials.
+The local publisher computes the notes URL and SHA-256, creates the notes object,
+checks stored/public bytes, then publishes the catalog entry. An identical retry
+uses the same source file and bytes. A failed catalog update can leave GitHub already
+stable; retry the failed publication using the existing tag and notes, not a rebuild.
+
+After promotion, confirm the catalog's `release_notes` URL and SHA-256, download
+that URL, and compare its bytes with the committed file. Verify the website's
+notes link and that artifact hashes and contract versions remain unchanged.
+Candidates stay hidden from the stable download list. Follow
+[catalog recovery](CANDIDATE_RELEASES.md#catalog-publication-and-recovery) for retries.
+
+Before the first notes publication, the releases-service maintainer must deploy
+the notes support and the role permissions described by the releases skill.
+Existing role names, GitHub OIDC configuration and production approvals remain in
+use; routine publication does not deploy infrastructure.
 
 References: [GitHub category configuration](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
 and [generate-notes API](https://docs.github.com/en/rest/releases/releases#generate-release-notes-content-for-a-release).

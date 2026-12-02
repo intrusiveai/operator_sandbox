@@ -44,6 +44,16 @@ jobs:
           cache-dependency-path: go.sum
       - name: Prepare locked dependencies
         run: make setup
+      - name: Validate release notes before qualification or promotion
+        env:
+          RELEASE_VERSION: ${{ needs.context.outputs.version }}
+          REQUIRE_NOTES: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'candidate-v') }}
+        run: |
+          notes_args=()
+          if [[ "$REQUIRE_NOTES" == 'true' ]]; then
+            notes_args=(--required)
+          fi
+          python3 scripts/publish_host_release.py notes-check --version "$RELEASE_VERSION" "${notes_args[@]}"
       - name: Fast pull-request checks
         if: needs.context.outputs.mode == 'verify'
         run: make test-pr

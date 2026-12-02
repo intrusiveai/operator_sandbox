@@ -15,6 +15,13 @@ the entire old publisher directory with the reviewed export, retaining local
 integration changes explicitly rather than silently overwriting them. Do not add
 a token that lets product workflows read the private releases repository.
 
+## Release notes
+
+Use [publishing release notes](../docs/release-notes.md) for the file format,
+`catalog prepare --notes`, the shell script's third argument, and the `notes_file`
+workflow input. Every new `release` publication requires notes; candidates may omit
+them. The publisher verifies notes in S3 and publicly before publishing the catalog.
+
 ## Dependencies and offline verification
 
 Linux GitHub runner, Bash, Go 1.26.5 (see `go.mod`), AWS CLI v2 with conditional
@@ -49,7 +56,7 @@ is `repository_id`, `repository_owner_id`, `environment`, `ref`, `workflow_ref`.
 Assume the configured role with audience `sts.amazonaws.com`, then:
 
 ```sh
-bash scripts/publish-catalog.sh /absolute/path/release-index-entry.json operator_sandbox
+bash scripts/publish-catalog.sh /absolute/path/release-index-entry.json operator_sandbox /absolute/path/release-notes.md
 # Or interceptor_sandbox / attack_harness, matching this repository.
 ```
 

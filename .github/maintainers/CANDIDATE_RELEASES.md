@@ -311,9 +311,11 @@ and bundle must be in the tagged source before a catalog retry can use them.
 ## Publish and promote a release
 
 Prepare a reviewed release-note draft before stable promotion using
-[release-note preparation](RELEASE_NOTES.md). The category configuration and PR
-labels support GitHub draft generation; they do not attach notes to the catalog
-or replace the publisher's machine-readable release metadata.
+[release-note preparation](RELEASE_NOTES.md). Commit the reviewed text as
+`release-notes/v<version>.md` before the final candidate build and qualification.
+Candidates may omit notes; stable promotion requires them. The workflow uses the
+same exact bytes for GitHub and the release catalog and preserves its hidden
+machine-readable promotion metadata.
 
 After one-time setup, follow this sequence for each version. These commands use
 `1.2.3` as an example; choose your intended, not-yet-stable version.
@@ -355,7 +357,8 @@ Running campaigns retain their previously installed binaries and frozen inputs.
 
 1. Bring `main` into the candidate if necessary and wait for that new candidate's
    publication and testing to finish. The merge into `main` must preserve the
-   candidate's file tree.
+   candidate's file tree. Confirm the reviewed notes are committed in
+   `release-notes/v1.2.3.md` and visible on the candidate release.
 2. Open a same-repository PR with **base: main** and **compare: candidate-v1.2.3**.
    Review it and merge only after the latest candidate publish and
    `interceptor-contract` jobs succeed.
@@ -367,6 +370,9 @@ Running campaigns retain their previously installed binaries and frozen inputs.
    catalog entry is now `release` with the same artifact identities. Reload the
    [downloads website](https://releases.intrusive.ai/) and check its listing and links.
    Only the first two `release` entries are shown; older entries remain in the catalog.
+5. Follow the catalog's `release_notes.url` and verify its downloaded bytes and
+   SHA-256 against the committed notes. The GitHub body must show the same reviewed
+   text. Do not edit a published stable release's notes independently.
 
 The executable version remains `1.2.3` throughout. Merge, squash and rebase merges
 are supported if the resulting tree matches the published candidate. A direct
@@ -481,7 +487,8 @@ The parent release workflow uploads `release-index-entry.json`, dispatches
 resulting run, and waits for success. This dispatch stays in **this repository**;
 it runs at the release tag to satisfy the AWS trust policy. The tagged job
 independently rechecks the source, release state, artifact inventory, URLs, and
-digests and validates the catalog entry before acquiring AWS credentials. It
+digests, and verifies the notes against the tagged source. It snapshots the notes
+and runs `catalog prepare` before acquiring AWS credentials. It
 then merges the entry using the committed local publisher. A dispatch
 acknowledgement, skipped run, failed run, or timeout does not count as publication.
 
@@ -491,8 +498,10 @@ two entries labeled exactly `release` are displayed. The publisher merges one
 entry and refuses to demote or replace the artifacts of a final version. Never
 upload a locally reconstructed full catalog. The publisher uses conditional S3
 writes with bounded retries so a concurrent publication does not overwrite
-another writer's changes. It checks stored bytes and headers, invalidates only
-the catalog path, and verifies the public response.
+another writer's changes. Notes use create-only, content-addressed objects; their
+bytes and public delivery are verified before the catalog is updated. The publisher
+checks stored bytes and headers, invalidates only the notes and catalog paths,
+and verifies the public responses. Final notes cannot be replaced or removed.
 
 If GitHub publication succeeds but catalog publication fails:
 
@@ -534,6 +543,8 @@ run is cancelled on timeout. Confirm timed-out runs have stopped before retrying
 - Interrupted asset replacement leaves a draft; rerun the candidate workflow.
 - Missing or changed assets, a changed tag, the wrong candidate head, or a
   different merge tree blocks promotion.
+- Missing, invalid or changed release notes block stable promotion. A later catalog
+  failure leaves GitHub's status intact; retry the same notes and verified artifacts.
 - A stable version cannot be replaced by a later candidate push; use a new version.
 - Closed but unmerged pull requests, fork pull requests, ordinary `main` pushes,
   and direct local merges pushed to `main` do not promote.
@@ -548,9 +559,9 @@ publish or configure GitHub, AWS, the releases service, or the public website.
 
 ## Updating the local publisher
 
-`tools/release-publisher` is the complete catalog-only export from reviewed
-releases commit `381271ccaa48a1af631ea052217b97196735786d`.
-`publisher-source.json` records the source revision and each file's SHA-256.
+`tools/release-publisher` is the complete catalog/notes export from the reviewed
+releases commit recorded in `tools/release-publisher/publisher-source.json`.
+That manifest records the source revision and each file's SHA-256.
 The private module name is only a local Go import namespace; publication runs
 with `GOWORK=off`, `GOPROXY=off`, and `GOTOOLCHAIN=local` and fetches no private code.
 The export includes its upstream reference documentation and workflow example;
@@ -569,7 +580,7 @@ maintenance tooling, separate from the installed Operator binaries.
 3. Run `make test`. Go 1.26.5, Bash, jq, curl, and Python 3 are required locally;
    publication additionally needs AWS CLI v2 with conditional `put-object`.
 4. Review and commit the bundle, generator, and any updated setup instructions on
-   a branch based on current `main`, then include them in the next candidate before
+   a feature branch based on the intended candidate, then merge before
    its tag is built. Candidate promotion carries the changes into `main`. If new
    workflow registration is needed, merge that workflow setup into `main` first;
    the existing catalog workflow needs no registration change for this field.
