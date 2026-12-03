@@ -4,14 +4,62 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/intrusiveai/operator_sandbox/schemas"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
+
+func TestSharedModelToolInputBounds(t *testing.T) {
+	p, err := LoadProtocol(schemas.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../schemas/fixtures/model-tool-input-bounds.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Field, Unit, Reason, Path string
+		Tools                           []string
+		Repeat                          int
+		Valid                           bool
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		for _, tool := range c.Tools {
+			t.Run(c.Name+"/"+tool, func(t *testing.T) {
+				args := map[string]any{c.Field: strings.Repeat(c.Unit, c.Repeat), "media_type": "text/plain"}
+				if tool == "artifact_publish" {
+					args["purpose"] = "payload"
+				} else {
+					args["origin"], args["operation_id"] = "exploratory", "invoke"
+				}
+				raw, err := json.Marshal(args)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = p.ValidateToolArguments(tool, raw)
+				if (err == nil) != c.Valid {
+					t.Fatalf("valid=%v want=%v: %v", err == nil, c.Valid, err)
+				}
+				if !c.Valid {
+					var issue *ArgumentError
+					if !errors.As(err, &issue) || issue.Reason != c.Reason || issue.FieldPath != c.Path {
+						t.Fatalf("%v; want %s at %s", err, c.Reason, c.Path)
+					}
+				}
+			})
+		}
+	}
+}
 
 func TestSharedModelTools(t *testing.T) {
 	p, err := LoadProtocol(schemas.Files)

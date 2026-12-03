@@ -98,6 +98,14 @@ for every choice and cannot publish another artifact handle as content. Existing
 artifact purpose, canonicalization, ownership, configured size, and depth checks
 MUST remain. Omitted values MUST NOT be guessed from target prose.
 
+For both `artifact_publish` and `attempt_execute`, the generated model-facing
+schema MUST bound `text` to 716,800 characters and `base64` to 955,736 encoded
+characters for Bedrock Ergo compatibility. Go and Python argument validators
+and every provider projection MUST use these same bounds. These character
+limits MUST NOT replace decoded-byte, configured payload, artifact-budget or
+target-specific limits. Multibyte text within the character bound MUST still
+be rejected when it exceeds the applicable byte allowance.
+
 Origin remains mandatory. `scenario` requires the exact submitted `scenario_id`;
 `exploratory` forbids it. A sole scenario, parent receipt, or final objective
 association MUST NOT supply a default origin. `parent` resolves to a verified
