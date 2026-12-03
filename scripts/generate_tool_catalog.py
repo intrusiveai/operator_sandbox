@@ -57,7 +57,9 @@ def build():
     def handles(limit=32,meaning="Use exact returned handles of this field's resource category."):
         item=dict(deepcopy(handle),description=meaning,**{'x-operator-correction':meaning})
         return dict(type='array',maxItems=limit,uniqueItems=True,items=item,description=meaning)
-    content=dict(json=dict(description='Direct JSON content for the target operation or artifact.'),text=dict(type='string',maxLength=1048576,description='Direct UTF-8 text content.'),base64=dict(type='string',maxLength=1398104,description='Base64-encoded content; supply its media_type.'),artifact=field(handle,'Committed artifact handle returned by artifact_publish.'),media_type=field(media,'Media type of the supplied content.'))
+    # Shared model-facing bounds accepted by Bedrock Ergo. These character
+    # limits do not replace decoded-byte, configured or target-input checks.
+    content=dict(json=dict(description='Direct JSON content for the target operation or artifact.'),text=dict(type='string',maxLength=716800,description='Direct UTF-8 text content.'),base64=dict(type='string',maxLength=955736,description='Base64-encoded content; supply its media_type.'),artifact=field(handle,'Committed artifact handle returned by artifact_publish.'),media_type=field(media,'Media type of the supplied content.'))
     def choice(keys):return dict(oneOf=[dict(required=[key]) for key in keys])
     def content_rules(artifact=True):
         keys=['json','text','base64']+(['artifact'] if artifact else [])
@@ -89,7 +91,7 @@ def build():
     for key in ('json','text','base64','artifact'):
         props[key]['description'] += ' Supply exactly one of json, text, base64, artifact.'
     props['json']['description']+=' If media_type is supplied it must be application/json. At most 16 nested containers and 1 MiB canonical JSON bytes; target limits may be smaller.'
-    props['text']['description']+=' At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller.'
+    props['text']['description']+=' At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller.'
     props['base64']['description']+=' At most 1 MiB decoded bytes; target limits may be smaller.'
     props.update(parent=field(handle,'Execution handle of the parent experiment; omit for a root attempt.'),observations=load('observation-selection')['oneOf'][1]['properties']['kinds'],
         setup=dict(type='array',maxItems=16,items=injection,description='Nonempty setup requires injection. Without nonempty setup, injection and retain_injections are forbidden, including false retention.'),injection=field(object_schema({},[]),'Content for nonempty setup.'))

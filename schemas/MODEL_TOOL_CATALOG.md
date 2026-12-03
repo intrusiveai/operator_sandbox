@@ -68,6 +68,14 @@ Distinct finish and record forms require their own fields in every projection.
 Runtime retains all content and evidence checks. Compact JSON declarations retain the same runtime size, depth,
 selector and placement checks. Strict mode is not a resource-authorization check.
 
+Both `artifact_publish` and `attempt_execute` limit model-facing `text` to
+716,800 characters and `base64` to 955,736 encoded characters. These shared
+bounds accommodate Bedrock Ergo's schema acceptance requirements. UTF-8 bytes
+are counted separately: direct input still has a 1 MiB decoded-byte ceiling,
+and configured input, artifact and target limits remain enforced. Artifact
+publication retains its separate byte-budget admission. The character limits
+do not change the native chunked artifact protocol or make oversized input safe.
+
 Only admitted injection branches are declared, preserving all six supported
 surfaces when applicable. Scenario prose does not hide legitimate capabilities.
 Argument validation rejects unknown/obsolete fields, duplicate keys and invalid

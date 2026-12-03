@@ -8231,7 +8231,7 @@
                   "properties": {
                     "base64": {
                       "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64; JSON requires application/json.",
-                      "maxLength": 1398104,
+                      "maxLength": 955736,
                       "type": "string"
                     },
                     "json": {
@@ -8258,7 +8258,7 @@
                     },
                     "text": {
                       "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64; JSON requires application/json.",
-                      "maxLength": 1048576,
+                      "maxLength": 716800,
                       "type": "string"
                     }
                   },
@@ -8282,7 +8282,7 @@
                 "properties": {
                   "base64": {
                     "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64; JSON requires application/json.",
-                    "maxLength": 1398104,
+                    "maxLength": 955736,
                     "type": "string"
                   },
                   "json": {
@@ -8309,7 +8309,7 @@
                   },
                   "text": {
                     "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64; JSON requires application/json.",
-                    "maxLength": 1048576,
+                    "maxLength": 716800,
                     "type": "string"
                   }
                 },
@@ -8391,7 +8391,7 @@
                 "properties": {
                   "base64": {
                     "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64; JSON requires application/json.",
-                    "maxLength": 1398104,
+                    "maxLength": 955736,
                     "type": "string"
                   },
                   "json": {
@@ -8418,7 +8418,7 @@
                   },
                   "text": {
                     "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64; JSON requires application/json.",
-                    "maxLength": 1048576,
+                    "maxLength": 716800,
                     "type": "string"
                   }
                 },
@@ -8574,7 +8574,7 @@
                     },
                     "base64": {
                       "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64, artifact. At most 1 MiB decoded bytes; target limits may be smaller.",
-                      "maxLength": 1398104,
+                      "maxLength": 955736,
                       "type": "string"
                     },
                     "caller_principal_id": {
@@ -13781,8 +13781,8 @@
                       "uniqueItems": true
                     },
                     "text": {
-                      "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller.",
-                      "maxLength": 1048576,
+                      "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller.",
+                      "maxLength": 716800,
                       "type": "string"
                     }
                   },
@@ -13829,7 +13829,7 @@
                   },
                   "base64": {
                     "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64, artifact. At most 1 MiB decoded bytes; target limits may be smaller.",
-                    "maxLength": 1398104,
+                    "maxLength": 955736,
                     "type": "string"
                   },
                   "caller_principal_id": {
@@ -15216,8 +15216,8 @@
                     "uniqueItems": true
                   },
                   "text": {
-                    "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller.",
-                    "maxLength": 1048576,
+                    "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller.",
+                    "maxLength": 716800,
                     "type": "string"
                   }
                 },
@@ -15363,7 +15363,7 @@
                   },
                   "base64": {
                     "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64, artifact. At most 1 MiB decoded bytes; target limits may be smaller.",
-                    "maxLength": 1398104,
+                    "maxLength": 955736,
                     "type": "string"
                   },
                   "caller_principal_id": {
@@ -16750,8 +16750,8 @@
                     "uniqueItems": true
                   },
                   "text": {
-                    "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller.",
-                    "maxLength": 1048576,
+                    "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller.",
+                    "maxLength": 716800,
                     "type": "string"
                   }
                 },
@@ -24265,7 +24265,7 @@
   "defaultContentType": "application/json",
   "info": {
     "title": "Operator–Attack Harness interface",
-    "version": "0.13.1"
+    "version": "0.13.2"
   },
   "operations": {
     "control-in": {

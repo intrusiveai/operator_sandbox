@@ -28,12 +28,12 @@
             },
             "text": {
               "type": "string",
-              "maxLength": 1048576,
+              "maxLength": 716800,
               "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64; JSON requires application/json."
             },
             "base64": {
               "type": "string",
-              "maxLength": 1398104,
+              "maxLength": 955736,
               "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64; JSON requires application/json."
             },
             "media_type": {
@@ -142,12 +142,12 @@
           },
           "text": {
             "type": "string",
-            "maxLength": 1048576,
+            "maxLength": 716800,
             "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64; JSON requires application/json."
           },
           "base64": {
             "type": "string",
-            "maxLength": 1398104,
+            "maxLength": 955736,
             "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64; JSON requires application/json."
           },
           "media_type": {
@@ -184,12 +184,12 @@
           },
           "text": {
             "type": "string",
-            "maxLength": 1048576,
+            "maxLength": 716800,
             "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64; JSON requires application/json."
           },
           "base64": {
             "type": "string",
-            "maxLength": 1398104,
+            "maxLength": 955736,
             "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64; JSON requires application/json."
           },
           "media_type": {
@@ -367,12 +367,12 @@
             },
             "text": {
               "type": "string",
-              "maxLength": 1048576,
-              "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller."
+              "maxLength": 716800,
+              "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller."
             },
             "base64": {
               "type": "string",
-              "maxLength": 1398104,
+              "maxLength": 955736,
               "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64, artifact. At most 1 MiB decoded bytes; target limits may be smaller."
             },
             "artifact": {
@@ -5742,12 +5742,12 @@
           },
           "text": {
             "type": "string",
-            "maxLength": 1048576,
-            "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller."
+            "maxLength": 716800,
+            "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller."
           },
           "base64": {
             "type": "string",
-            "maxLength": 1398104,
+            "maxLength": 955736,
             "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64, artifact. At most 1 MiB decoded bytes; target limits may be smaller."
           },
           "artifact": {
@@ -7152,12 +7152,12 @@
           },
           "text": {
             "type": "string",
-            "maxLength": 1048576,
-            "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes as well as characters; target limits may be smaller."
+            "maxLength": 716800,
+            "description": "Direct UTF-8 text content. Supply exactly one of json, text, base64, artifact. At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller."
           },
           "base64": {
             "type": "string",
-            "maxLength": 1398104,
+            "maxLength": 955736,
             "description": "Base64-encoded content; supply its media_type. Supply exactly one of json, text, base64, artifact. At most 1 MiB decoded bytes; target limits may be smaller."
           },
           "artifact": {

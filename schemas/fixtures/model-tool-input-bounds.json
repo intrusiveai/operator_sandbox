@@ -1,0 +1,9 @@
+[
+  {"name":"text at character limit","tools":["artifact_publish","attempt_execute"],"field":"text","unit":"x","repeat":716800,"valid":true},
+  {"name":"text exceeds character limit","tools":["artifact_publish","attempt_execute"],"field":"text","unit":"x","repeat":716801,"valid":false,"reason":"invalid_structure","path":"/text"},
+  {"name":"base64 at character limit","tools":["artifact_publish","attempt_execute"],"field":"base64","unit":"YWFh","repeat":238934,"valid":true},
+  {"name":"base64 exceeds character limit","tools":["artifact_publish","attempt_execute"],"field":"base64","unit":"YWFh","repeat":238935,"valid":false,"reason":"invalid_structure","path":"/base64"},
+  {"name":"multibyte text at direct byte ceiling","tools":["attempt_execute"],"field":"text","unit":"é","repeat":524288,"valid":true},
+  {"name":"multibyte text exceeds direct byte ceiling","tools":["attempt_execute"],"field":"text","unit":"é","repeat":524289,"valid":false,"reason":"direct_input_too_large","path":""},
+  {"name":"artifact publication retains separate byte admission","tools":["artifact_publish"],"field":"text","unit":"é","repeat":524289,"valid":true}
+]
