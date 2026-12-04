@@ -43,7 +43,10 @@ The development AsyncAPI metaschema is vendored under `scripts/vendor/asyncapi`.
 PR verification also runs `TestSimplePythonSpoolAndSeparateCLI` with the controlled
 Python peer. It covers direct input, correction, evidence pagination, invalid-call
 termination and token-budget termination, including independent CLI inspection
-and export. This focused check complements the full candidate suite.
+and export. Controlled model calls also cover buffered reservations below a large
+prompt ceiling, actual use above estimates, campaign overruns, and predispatch
+reservation denial without replay. The shared reservation fixtures are consumed
+by both Go and Python. This focused check complements the full candidate suite.
 
 Document validation does not prove lifecycle behavior, receipt ownership, budget
 enforcement or runtime reliability. Those obligations remain executable tests.

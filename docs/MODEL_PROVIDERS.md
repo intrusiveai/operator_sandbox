@@ -32,8 +32,8 @@ provider/codec/authentication combinations and out-of-bounds limits.
 }
 ```
 
-`maximum_prompt_tokens` MUST be a qualified upper bound, including message/tool
-framing; it is used for conservative campaign reservations. Profiles MUST set
+`maximum_prompt_tokens` is the administrator-selected hard input allowance,
+including message/tool framing. It is independent of the estimated reservation. Profiles MUST set
 positive token bounds and a response-byte limit at most 4 MiB. Secret-store mode MUST resolve keys
 through the [host credential resolver](CREDENTIALS.md). Explicit `api-key-env` MUST
 read only the named `api_key_env` host variable at each model dispatch, reject
@@ -41,6 +41,25 @@ missing, overlong or invalid header values before sending, and never expose the
 value to the harness or retained evidence. `api_key_env` MUST be absent for other
 modes. See the [shared authentication contract](HOST_AUTHENTICATION.md) for the
 complete mode matrix, including GitHub OIDC, bearer tokens and LiteLLM without auth.
+
+Token reservations use one embedded tokenizer for every provider, not a separate
+service. Optional profile settings are `reservation_buffer_percent` (0–100,
+default 20) and `reservation_minimum_buffer_tokens` (0–4503599627370495,
+default 256). Omitted defaults are resolved into the profile fingerprint; explicit
+zero disables that buffer component. For example:
+
+```json
+{"reservation_buffer_percent": 25, "reservation_minimum_buffer_tokens": 512}
+```
+
+Operator reserves the smaller of the prompt allowance and estimated input plus
+`max(ceil(estimate * percent / 100), minimum_buffer)`, then adds the maximum
+completion allowance. Actual usage settles the charge. An underestimate is not a
+response error; a campaign overrun is reported and prevents another model call.
+Counting failure falls back to the prompt ceiling with an explicit reason.
+Unknown usage retains uncertain estimated exposure. These estimates improve budget
+utilization but cannot guarantee a strict spending ceiling. No prompt content or
+credentials are included in the numeric estimation diagnostics.
 
 `codec_options` contains host-owned optional provider settings:
 

@@ -400,3 +400,20 @@ func TestServiceModelRelayCompletionAndCompactionLimits(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceModelRetentionFailurePreventsDispatch(t *testing.T) {
+	policy, request, result := modelFixture(t)
+	p := &provider{response: encode(result["response"])}
+	s, _, _, writer, launch := serviceWithSettings(t, 0, []string{"engine.model_generate"}, func(c *campaignservice.Config) {
+		c.Model = &campaignservice.ModelConfig{Policy: encode(policy), Provider: p, ProfileDigest: policy["profile_digest"].(string), Tools: encode(policy["tools"]), MaximumPromptTokens: 200}
+	})
+	if err := s.Admit(context.Background(), launch); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Handle(context.Background(), stateWire("engine.model_generate", "unretained", 1, request), 0); err == nil || p.calls != 0 {
+		t.Fatal("unretained request dispatched", p.calls, err)
+	}
+}

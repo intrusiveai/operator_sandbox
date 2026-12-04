@@ -77,8 +77,8 @@ context-window capacity. The products MUST NOT infer that capacity from the mode
 name or from the sum of the two allowances. Unknown provider capacity MUST remain
 unknown; no online model catalog or new startup lookup is required. The prompt
 allowance already applies to input: completion tokens MUST NOT be subtracted from
-it a second time. Existing total reservation remains prompt ceiling plus requested
-completion allowance.
+it a second time. Reservations use the buffered estimate defined in Section 6 plus the requested
+completion allowance; the prompt ceiling remains an independent actual-usage limit.
 
 ## 2. Usage and early warnings after model responses
 
@@ -89,7 +89,9 @@ Every successful `engine.model_generate` result MUST retain its existing native
 | --- | --- |
 | `input_tokens`, `output_tokens`, `total_tokens` | Validated normalized counts from the existing codec accounting. |
 | `requested_completion_tokens` | Actual output allowance in this request, which can be below the profile maximum. |
-| `reserved_tokens` | Actual reservation made for this call. |
+| `reserved_tokens` | Buffered estimated input reservation plus requested output allowance. |
+| `reservation` | Method, estimated input, buffer, reserved input and explicit fallback reason when counting is unavailable. |
+| `budget_overrun_tokens` | Actual cumulative charge above the campaign allowance; zero otherwise. |
 | `remaining_prompt_tokens` | Frozen prompt allowance minus this response's validated input tokens. |
 | `near_prompt_limit` | Input tokens are greater than or equal to the frozen warning threshold. |
 | `remaining_model_tokens`, `remaining_model_turns` | Campaign-wide remaining budgets after settling this call. |
@@ -114,8 +116,9 @@ context reduction, even if the provider supports a larger context window.
 as an exact prediction of space available in the next request: new observations,
 tool calls/results and provider framing can change input size. Unknown or malformed
 usage MUST retain existing failure behavior, not become zeros or an accepted
-result. Hard overflows MUST retain `usage_exceeds_reservation`, numeric diagnostics
-and terminal behavior. A warning below the hard allowance does not reject a valid
+result. Actual prompt/output allowance violations MUST retain numeric diagnostics
+and terminal behavior. Actual usage above an estimated reservation alone MUST NOT
+reject a valid response. A warning below the hard allowance does not reject a valid
 response or discard executable model tool calls.
 
 Harness MUST use `near_prompt_limit` to schedule compaction before its next model
@@ -309,75 +312,54 @@ retain the specific cause. Deadline enforcement and owned cleanup MUST not depen
 on obtaining a model-authored assessment. Existing finish acceptance versus completed
 cleanup semantics remain unchanged.
 
-## 6. Pre-dispatch context checks and safe correction
+## 6. Buffered estimated reservations
 
-This separately qualified increment is excluded from the baseline implementation
-by the administrator's explicit decision. Implement it only after counter
-qualification; baseline admission keeps exact preflight disabled. Use the existing model admission path, not a new endpoint or service.
+Operator MUST use a single in-process tokenizer with an embedded vocabulary for
+all providers. No counting service, remote request, runtime vocabulary download,
+provider-specific tokenizer or qualified exact counter is required. Count the
+complete assembled native request, including prompt, tools, conversation and
+request options, before dispatch and without inspecting credentials.
 
-### Counter qualification
+The profile MUST resolve `reservation_buffer_percent` (0–100, default 20) and
+`reservation_minimum_buffer_tokens` (0–4503599627370495, default 256) before
+fingerprinting. Explicit zero is valid. Compute with checked integer arithmetic:
 
-Before enabling a rejecting preflight for a route, implementation MUST select and
-document a reliable model/codec-specific counting method. It MUST account for the
-actual instructions, tools, messages, tool results and relevant provider framing.
-Bind its implementation/version and supported model identity to installed host
-configuration. A local tokenizer that counts only message strings is insufficient.
+```
+buffer = max(ceil(estimated_input * buffer_percent / 100), minimum_buffer)
+reserved_input = min(maximum_prompt_tokens, estimated_input + buffer)
+reservation = reserved_input + maximum_completion_tokens
+```
 
-Counter results MUST distinguish `exact`, `estimated`, and `unavailable`. Only a
-qualified exact result may reject a request as exceeding the token allowance.
-Estimates may guide earlier Harness compaction; they MUST NOT invent provider
-usage or establish a hard overflow. Unsupported routes or failed counting remain
-explicitly unavailable and keep the existing dispatch and post-response validation
-path. The baseline improvement MUST work on all routes without a counting service.
+The method `cl100k-json-4k-v1` MUST count the serialized request using the embedded
+cl100k vocabulary in UTF-8 chunks of at most 4096 bytes. This bounds individual
+BPE work and allows cancellation between chunks. A two-second local counting
+budget or counter error MUST fall back to the configured prompt ceiling with
+method `maximum-input-fallback` and reason `counting_timeout` or `counting_failed`.
+Fallback estimate and buffer are zero, meaning unavailable, not known zero input.
+Caller cancellation MUST prevent dispatch. Counting MUST NOT log request text.
 
-When preflight is implemented, add a closed `context_budget.preflight` object to
-successful results: `accuracy`, a bounded host-defined `method_id` when a method
-was selected, and `input_tokens` only for exact/estimated counts. Unavailable
-counts MUST omit `input_tokens`. These are pre-dispatch measurements, distinct
-from validated provider usage; bind them to the same request and retain them in
-the existing model event projection. Never substitute estimates for usage when
-settling the campaign budget.
+Admission MUST durably reserve the computed amount and one turn before contacting
+the provider. If it cannot fit, retain a predispatch LIMIT_EXCEEDED diagnostic
+with the actual next-request reservation, total allowance, consumed and remaining
+amounts. Enter existing bounded finalization without increasing budgets or retries.
+The same operation ID MUST NOT execute twice. The existing diagnostic `facts`
+object carries these numbers across the host boundary; no new counting operation
+or handshake is required.
 
-Reuse an existing qualified local counter if available. Selecting remote counting,
-new dependencies or additional credentials requires explicit review before that
-integration is implemented. Do not call a generative model to count tokens. Local
-fixture tests do not qualify provider-specific framing accuracy; record the
-supported counter/model combinations and evidence separately from implementation.
+Known validated usage MUST settle the charge even if a local prompt/output limit
+subsequently rejects the response. Underestimation alone MUST NOT reject a valid
+response. Actual campaign overrun MUST be reported separately; remaining tokens
+MUST clamp to zero. Exhaustion MUST close exploration and further model generation,
+while preserving bounded finish and owned cleanup. Unknown/malformed usage MUST
+retain the estimated reservation as uncertain exposure, never actual usage or a
+guaranteed worst-case bound. Reservations cannot guarantee a strict spending cap.
 
-### Rejection and resubmission
-
-An exact input count greater than `maximum_prompt_tokens` MUST be rejected before
-provider dispatch, credential resolution for generation, model-turn charging or
-reservation. Equality MUST be admitted subject to the other existing checks.
-Validate the request and frozen policy before counting. Cancellation/deadline and
-independent errors retain their existing behavior.
-
-Use the existing operation-error envelope with `code: INVALID_ARGUMENTS`,
-`effect_state: none`, `disposition: correct-and-resubmit`, and `/request` as the
-field path. Its bounded diagnostic MUST identify source `operator`, stage
-`model-admission`, reason `prompt_allowance_exceeded_before_dispatch`, and explain
-that no model request was dispatched and context reduction is safe. Extend the
-existing shared diagnostic schema with a closed numeric detail object where needed
-to carry the counted input, method/accuracy and allowance; do not encode counts
-only in prose or introduce a parallel error envelope.
-
-Journal the rejection and retain normal operation idempotency. A duplicate request
-ID MUST return the same rejection. Corrected content requires a new operation ID;
-it MUST NOT reuse or replay an accepted/uncertain provider operation. Counter work
-MUST be bounded by the request/campaign deadline and MUST NOT contact the target.
-
-Harness MUST explicitly handle this pre-dispatch rejection rather than treating
-every model-operation error as terminal. It MUST reduce context before submitting
-a corrected request and MUST NOT automatically resend unchanged bytes. Extend the
-shared loop accounting so a non-dispatched generation does not count as a completed
-model turn, while each failed correction consumes the existing no-progress bound.
-No-progress limits MUST NOT reset merely because a request was rejected. Define
-this transition in the shared Go/Python fixtures; do not create an unbounded retry
-loop or count this as an invalid model-authored tool call.
-
-This recoverable path MUST NOT apply to post-dispatch overflows, HTTP rejections,
-timeouts, unknown outcomes or invalid responses. Their existing terminal behavior,
-reservation retention and numeric diagnostics remain authoritative.
+Harness MUST use its request estimate, observed usage and output allowance for
+adaptive admission/finalization. It MUST NOT assume every request reserves the
+maximum prompt, or reuse the previous request's reservation as a known next-call
+count. Operator is the admission authority. Compaction has the same reservation
+rules. Cached input remains part of context and consumed token accounting;
+provider monetary discounts do not increase token budgets.
 
 ## 7. Explain context consumption without exposing content
 
@@ -423,15 +405,10 @@ Use these boundaries; each MUST include relevant tests and current behavior docs
    report size facts. Demonstrate the baseline complete workflow before treating
    it as delivered. Coordinate Harness work through the shared package, not copies
    of this document interpreted independently.
-4. **Qualified preflight and correction.** Resolve counter qualification first;
-   implement bounded pre-dispatch checks and the shared correction transition.
-   Verify no-dispatch/no-charge behavior and finite failed correction. Do not claim
-   exact-count protection on routes for which a counter has not been qualified.
-
-The first three boundaries form the first delivery increment. The fourth MUST NOT
-be a prerequisite for benefiting from published allowances, warnings and smaller
-tools. Product documentation MUST explain actual behavior and configuration; it
-MUST NOT describe unqualified counter support as available.
+4. **Buffered estimated reservations.** Implement the single embedded tokenizer,
+   profile defaults, actual-usage settlement and explicit overrun/fallback evidence.
+   Verify the controlled workflow and matching Go/Python accounting before adopting
+   the new exact contract identity in Harness. Never describe estimates as exact.
 
 ## 9. Verification and delivery
 
@@ -467,9 +444,9 @@ Add shared Go/Python fixtures and focused integration tests covering:
   receipts, then continues. Compaction itself stays within the same allowances.
 - Insufficient budget for compaction, ineffective reduction and deadline expiry:
   bounded stopping, honest finish/unavailable reason and owned cleanup.
-- Exact preflight rejection with no provider invocation, credential lookup for
-  generation, reservation or model-turn charge; corrected input succeeds once;
-  duplicate IDs do not dispatch; estimates/unavailable counters are not exact.
+- Estimated admission with a large prompt ceiling and a smaller remaining campaign
+  allowance; over/underestimates, exact exhaustion and overrun; fallback and
+  cancellation; rejected admission does not dispatch or charge a turn.
 - Input/measurement failures and repeated unsuccessful corrections cannot bypass
   no-progress limits or reopen an uncertain/closed campaign.
 - Journal → independent inspection/report/export preserves numeric facts and
@@ -487,12 +464,11 @@ index, reads only its relevant details, performs a permitted injection, inspects
 the resulting evidence and cleans up. Test all resource families above with local
 fixtures and identify which have complete process coverage. Measure total model
 request bytes and reference-read counts for basic and advanced workflows, alongside
-the initial-context and fixed-tool reductions. Separately demonstrate preflight using an instrumented counter
-and provider; label synthetic counting separately from a qualified real counter.
+the initial-context and fixed-tool reductions. Benchmark the embedded estimator on
+small and large requests without retaining performance measurements in the repo.
 
 Report exact component/contract identities, before/after target-context, description
 and schema sizes, reference-read costs, relevant usage measurements, observed
-dispatch counts, preserved evidence and any unqualified
-counter/provider combinations. Controlled tests establish behavior, not live
+dispatch counts, preserved evidence and estimation limitations. Controlled tests establish behavior, not live
 provider reliability. Live model/counting calls, cloud writes and release
 publication require separate authorization.

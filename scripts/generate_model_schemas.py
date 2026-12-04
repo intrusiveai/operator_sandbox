@@ -20,9 +20,13 @@ def documents():
             receipt_id={'$ref':WIRE+'id'},
             response={'description':'Opaque provider response JSON. Provider metadata is not constrained by this interface. A response does not authorize a tool or target action.'},
             context_budget={'$ref':PREFIX+'model-context-budget:v1alpha1'})),
+        'model-reservation': dict(type='object', additionalProperties=False, required=['method','estimated_input_tokens','buffer_tokens','input_tokens'], properties=dict(
+            method={'enum':['cl100k-json-4k-v1','maximum-input-fallback']},
+            estimated_input_tokens=integer(),buffer_tokens=integer(),input_tokens=integer(),
+            fallback_reason={'enum':['counting_failed','counting_timeout']})),
         'model-context-limits': obj({key:integer(1) for key in ('maximum_prompt_tokens','maximum_completion_tokens','warning_threshold_tokens')}),
         'model-context-budget': obj(dict(**{key:integer() for key in ('input_tokens','output_tokens','total_tokens',
-            'requested_completion_tokens','reserved_tokens','remaining_prompt_tokens','remaining_model_tokens','remaining_model_turns')},near_prompt_limit={'type':'boolean'})),
+            'requested_completion_tokens','reserved_tokens','remaining_prompt_tokens','remaining_model_tokens','remaining_model_turns','budget_overrun_tokens')},reservation={'$ref':PREFIX+'model-reservation:v1alpha1'},near_prompt_limit={'type':'boolean'})),
     }
     return {stem:dict({'$schema':'https://json-schema.org/draft/2020-12/schema','$id':PREFIX+stem+':v1alpha1'},**doc) for stem,doc in result.items()}
 

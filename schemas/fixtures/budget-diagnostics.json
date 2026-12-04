@@ -463,5 +463,77 @@
       }
     },
     "valid": false
+  },
+  {
+    "name": "actual model-token overrun clamps remaining to zero",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 1,
+      "call_id": "call-1",
+      "operation_id": "diagnostic-1",
+      "operation": "engine.diagnostic_report",
+      "timeout_ms": 30000,
+      "body": {
+        "diagnostic": {
+          "source": "harness-local",
+          "stage": "termination",
+          "reason": "model_reservation_unavailable",
+          "message": "Cannot reserve next request.",
+          "execution_occurred": "no",
+          "resubmission_safe": false
+        },
+        "stopping": {
+          "condition": "budget-limit",
+          "budget": {
+            "kind": "model-tokens",
+            "total_allowance": 1000,
+            "consumed": 1200,
+            "remaining": 0,
+            "next_request_reservation": 100
+          }
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "overrun cannot report positive remaining tokens",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 1,
+      "call_id": "call-1",
+      "operation_id": "diagnostic-1",
+      "operation": "engine.diagnostic_report",
+      "timeout_ms": 30000,
+      "body": {
+        "diagnostic": {
+          "source": "harness-local",
+          "stage": "termination",
+          "reason": "model_reservation_unavailable",
+          "message": "Cannot reserve next request.",
+          "execution_occurred": "no",
+          "resubmission_safe": false
+        },
+        "stopping": {
+          "condition": "budget-limit",
+          "budget": {
+            "kind": "model-tokens",
+            "total_allowance": 1000,
+            "consumed": 1200,
+            "remaining": 1,
+            "next_request_reservation": 100
+          }
+        }
+      }
+    },
+    "valid": false
   }
 ]

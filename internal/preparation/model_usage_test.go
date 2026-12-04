@@ -79,9 +79,13 @@ func TestModelUsageAllowanceEnforcementAndRetention(t *testing.T) {
 				if d == nil || !d.Valid() || d.HTTPStatus != 200 {
 					t.Fatal(d)
 				}
-				if mode == "input-only" || mode == "both" || mode == "total-only" {
+				if mode == "input-only" || mode == "both" {
 					u := d.UsageAllowance
-					if d.Reason != "usage_exceeds_reservation" || u.InputTokens != input || u.OutputTokens != output || u.TotalTokens != input+output || u.MaximumPromptTokens != 200 || u.RequestedCompletionTokens != completion || u.ReservedTokens != 200+completion || u.PromptAllowanceExceeded != (mode != "total-only") || u.TotalReservationExceeded != (mode != "input-only") {
+					if d.Reason != "usage_exceeds_reservation" || u.InputTokens != input || u.OutputTokens != output || u.TotalTokens != input+output || u.MaximumPromptTokens != 200 || u.RequestedCompletionTokens != completion || (u.ReservedTokens <= completion || u.ReservedTokens > 200+completion) || u.PromptAllowanceExceeded != (mode != "total-only") || u.TotalReservationExceeded != (input+output > u.ReservedTokens) {
+						t.Fatal(d)
+					}
+				} else if mode == "total-only" {
+					if d.Reason != "completion_allowance_exceeded" {
 						t.Fatal(d)
 					}
 				} else if d.UsageAllowance != (modelprovider.UsageAllowance{}) {
@@ -106,8 +110,19 @@ func TestModelUsageAllowanceEnforcementAndRetention(t *testing.T) {
 			if err = w.Close(); err != nil {
 				t.Fatal(err)
 			}
-			exchanges := 0
+			exchanges, usageRecords := 0, 0
+			var actual int64
 			_, err = campaign.Inspect(root, "campaign-1", func(event campaign.Event) error {
+				if event.Kind == "model.usage" {
+					var m struct {
+						Actual int64 `json:"actual_tokens"`
+					}
+					if err := json.Unmarshal(event.Metadata, &m); err != nil {
+						return err
+					}
+					usageRecords++
+					actual = m.Actual
+				}
 				if event.Kind != "model.exchange" {
 					return nil
 				}
@@ -131,6 +146,13 @@ func TestModelUsageAllowanceEnforcementAndRetention(t *testing.T) {
 				}
 				return nil
 			})
+			if mode == "malformed" || mode == "unknown" {
+				if usageRecords != 0 {
+					t.Fatal("unknown usage settled as actual", actual)
+				}
+			} else if usageRecords != 1 || actual != input+output {
+				t.Fatal("validated usage not settled", usageRecords, actual)
+			}
 			if err != nil || exchanges != 1 {
 				t.Fatal(err, exchanges)
 			}

@@ -118,7 +118,9 @@ func (s *Service) observeTool(raw []byte) (stateRequest, *stateReply, error) {
 	}
 	t := s.attempts.Tools()
 	observe := t.Observe
-	if s.completion.finalizing || q.Operation == "engine.finish" || q.Operation == "engine.diagnostic_report" {
+	// Model delivery retries use the ordinary ledger: they may retrieve a saved
+	// reply, but must never acquire the extra finalization submission allowance.
+	if (s.completion.finalizing && q.Operation != "engine.model_generate") || q.Operation == "engine.finish" || q.Operation == "engine.diagnostic_report" {
 		observe = t.ObserveFinalization
 	}
 	_, replay, err := observe(campaign.ToolInput{CampaignID: q.Campaign, OperationID: q.ID, Operation: q.Operation, WorkerInstanceID: s.target().Live().Binding().WorkerInstanceID, RunRevision: q.Revision, Body: q.Body})
@@ -213,7 +215,7 @@ func (s *Service) remaining() map[string]int64 {
 	limits["artifact_objects"] -= objects + s.artifacts.objects
 	limits["artifact_bytes"] -= bytes + s.artifacts.bytes
 	limits["model_turns"] -= s.model.turns
-	limits["model_tokens"] -= s.model.tokens
+	limits["model_tokens"] = max(0, limits["model_tokens"]-s.model.tokens)
 	limits["snapshot_admissions"] -= s.snapshotAdmissions
 	limits["snapshot_bytes"] -= s.snapshotBytes
 	return limits

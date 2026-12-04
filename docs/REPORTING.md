@@ -280,3 +280,21 @@ installed schema. Inspection, completion receipts and exports preserve these det
 rather than replacing them with a reason-to-message lookup. Missing legacy details
 remain explicitly unavailable. Credential resolution failures include their typed
 backend code, HTTP status and category when observed; raw backend strings are omitted.
+
+## Estimated model reservations
+
+Exports MUST project the bounded `reservation` object and `context_limits` from
+model intent/exchange events. Completed context snapshots MUST retain estimate,
+buffer, reserved input/output, validated usage and `budget_overrun_tokens`. Reports
+MUST distinguish actual usage above an estimate from a local prompt/output violation.
+Validated counts from a locally rejected response still contribute to consumption.
+Unsettled reservations remain uncertain estimated exposure; they are not exact
+usage or a guaranteed upper bound. Remaining tokens clamp to zero on overrun.
+Admission failures retain this request's computed reservation and the remaining
+allowance using the existing workflow diagnostic and numeric facts. Older records
+without estimation details retain their original interpretation.
+
+`operatorctl inspect` and campaign status include `last_model_context` and its
+`last_model_context_event` when a validated model accounting snapshot is retained.
+This is the last completed call, not a prediction of the next request or a live
+provider count. Admission-failure numeric facts remain in `workflow_diagnostic`.

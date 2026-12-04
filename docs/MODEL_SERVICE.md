@@ -14,20 +14,23 @@ the complete runtime schemas still enforce cross-field attempt and record rules
 before dispatch. `strict: false` does not permit root schema combinators.
 
 - The configuration MUST bind a provider to the manifest's model-profile digest,
-  an installed native tool projection and a qualified maximum input-token count.
+  an installed native tool projection and an administrator-selected input-token allowance.
   The provider MUST issue exactly one non-streaming request without retries,
   honor cancellation, bound returned bytes, and exclude private transport headers
   and credentials from returned native response bytes and errors exposed to guests.
 - Admission MUST bind private provider configuration to the retained profile digest,
   exact prompt bytes and startup allowances. Conversation MUST never be merged
   into configuration. Compaction MUST omit tools.
-- A new generation MUST reserve the profile input-token ceiling plus requested
-  maximum completion tokens, and charge one model turn, before provider contact.
-  Both campaign and harness model-turn limits MUST apply. Known usage MUST settle
-  the reservation; missing usage, cancellation, transport ambiguity or invalid
-  native responses MUST retain it and terminate execution without retry.
-  Host adapter accounting MUST derive native token fields; Anthropic input MUST
-  include cache-creation and cache-read tokens in addition to uncached input.
+- A new generation MUST reserve buffered estimated input plus maximum completion
+  tokens, and charge one model turn, before provider contact. Use the single
+  embedded tokenizer and fallback rules in the [context contract](../schemas/MODEL_CONTEXT_CONTRACT.md).
+  Both campaign and Harness model-turn limits MUST apply. Validated usage MUST
+  settle the reservation, including usage above an estimate. Unknown usage,
+  cancellation, transport ambiguity or malformed usage MUST retain uncertain
+  estimated exposure and terminate without replay. A known usage rejection still
+  charges the validated counts. Native cache/thinking counts remain included.
+  An actual campaign overrun MUST remain visible; no further generation is allowed,
+  while bounded finalization/cleanup remain available.
 - A response exceeding the configured per-response tool-call limit MUST be
   rejected as a whole after accounting for its generation. It MUST enter bounded
   finalization; no prefix of that batch may execute.
@@ -129,14 +132,15 @@ reserved allowance separate from confirmed token usage.
 ### Usage rejected against local allowances
 
 After successful response/usage validation, `usage_exceeds_reservation` means
-Operator rejected the call against its local prompt or total-token allowance.
+Operator rejected the call against its local prompt allowance. The stable reason
+name is retained; exceeding an estimated reservation alone no longer rejects usage.
 It MUST NOT be described as provider throttling or cloud quota exhaustion. The
 diagnostic MUST retain `usage_allowance` with validated normalized `input_tokens`,
 `output_tokens`, `total_tokens`, configured `maximum_prompt_tokens`, the request's
 `requested_completion_tokens`, and the actual `reserved_tokens` for this call.
 `prompt_allowance_exceeded` and `total_reservation_exceeded` MUST independently
 record the two comparisons, including both when applicable. Counts include the
-existing codec's cache/thinking accounting; no new token estimate is introduced.
+existing codec's cache/thinking accounting. The reservation remains an estimate.
 
 These bounded numeric facts MUST survive native journaling, selected event export,
 completion diagnostics, inspection, CLI rendering and the human-readable report.
@@ -145,9 +149,9 @@ Older diagnostics without `usage_allowance` remain valid and MUST NOT acquire
 invented counts. Rejected content follows the private-evidence rules below and
 MUST NOT become accepted model output.
 
-Enforcement and budget charging remain unchanged: rejection terminates execution,
-retains the reservation charge and does not retry or settle that call into accepted
-usage totals. The retained diagnostic counts are distinct from that reservation.
+Actual prompt/output allowance rejection terminates execution without retry.
+Validated counts settle the charge; they are distinct from the earlier reservation.
+If usage was not validated, the reservation remains uncertain estimated exposure.
 Subsequent Harness termination, including a forced exit 137, MUST remain secondary
 to the original model failure. Output exceeding the configured completion allowance remains a terminal adapter
 failure. Validated input/total overflow diagnostics retain the actual usage and

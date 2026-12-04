@@ -12,6 +12,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/attemptadapter"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/modelcodec"
+	"github.com/intrusiveai/operator_sandbox/internal/modelestimate"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
 	"github.com/intrusiveai/operator_sandbox/internal/termination"
 )
@@ -29,9 +30,10 @@ type ModelConfig struct {
 	Policy        []byte
 	ProfileDigest string
 	Tools         []byte
-	// Qualified upper bound on native input tokens, including tools and message
-	// framing. This is a host profile bound, never an estimate supplied by a guest.
-	MaximumPromptTokens int64
+	// Prompt allowance is enforced against actual usage, separately from estimates.
+	MaximumPromptTokens      int64
+	ReservationBufferPercent int64
+	ReservationMinimumBuffer int64
 }
 type modelState struct {
 	codec         string
@@ -48,7 +50,10 @@ func (s *Service) handleModel(ctx context.Context, raw []byte, seq int64) ([]byt
 	if saved != nil {
 		return s.stateEnvelope(raw, seq, *saved)
 	}
-	reply, err := s.modelOperation(ctx, q)
+	reply := stateDenied("STATE_CHANGED")
+	if s.phaseAllows(q.Operation, nil) {
+		reply, err = s.modelOperation(ctx, q)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +88,11 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 	}
 	native := nativeValue.(map[string]any)
 	completion := s.model.limits.MaximumCompletionTokens
-	reserve := s.config.Model.MaximumPromptTokens + completion
+	estimate, err := modelestimate.Reserve(ctx, request, s.config.Model.MaximumPromptTokens, s.config.Model.ReservationBufferPercent, s.config.Model.ReservationMinimumBuffer)
+	if err != nil {
+		return stateReply{}, err
+	}
+	reserve := estimate.InputTokens + completion
 	remaining := s.remaining()
 	var loop struct {
 		Turns int64 `json:"max_model_turns"`
@@ -93,6 +102,9 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 	if remaining["model_turns"] < 1 || s.model.turns >= loop.Turns || reserve > remaining["model_tokens"] {
 		if err := s.beginFinalization(); err != nil {
 			return stateReply{}, err
+		}
+		if reserve > remaining["model_tokens"] {
+			return s.modelBudgetDenied(q, reserve, remaining["model_tokens"], estimate)
 		}
 		return stateDenied("LIMIT_EXCEEDED"), nil
 	}
@@ -105,7 +117,7 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 	if err != nil {
 		return stateReply{}, err
 	}
-	meta := marshal(map[string]any{"operation_id": q.ID, "profile_digest": s.config.Model.ProfileDigest, "model_turns": s.model.turns + 1, "model_tokens": s.model.tokens + reserve, "reserved_tokens": reserve, "started_at": started.UTC().Format(time.RFC3339Nano), "request_sizes": sizes, "context_limits": s.model.limits})
+	meta := marshal(map[string]any{"operation_id": q.ID, "profile_digest": s.config.Model.ProfileDigest, "model_turns": s.model.turns + 1, "model_tokens": s.model.tokens + reserve, "reserved_tokens": reserve, "reservation": estimate, "started_at": started.UTC().Format(time.RFC3339Nano), "request_sizes": sizes, "context_limits": s.model.limits})
 	if _, err = s.writer.AppendReserving(campaign.Entry{RunRevision: q.Revision, Kind: "model.intent", Metadata: meta, Content: []campaign.Content{{Role: "provider-request", MediaType: "application/json", Bytes: request}}}, reservation, campaign.MaxContentBytes+2*(campaign.MaxEventBytes+1)); err != nil {
 		return stateReply{}, err
 	}
@@ -166,10 +178,17 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 	body := marshal(result)
 	var budget contracts.ContextBudget
 	var total int64
+	var knownUsage bool
+	var validatedUsage contracts.ModelMetrics
 	var toolCalls int64
 	if failureCode == "" {
 		parsed, parseErr := modelcodec.Parse(s.model.codec, response)
 		usage := parsed.Metrics
+		if parseErr == nil && usage.Known {
+			total = usage.TotalTokens
+			validatedUsage = usage
+			knownUsage = true
+		}
 		if parseErr != nil {
 			observed = observed.WithValidation(parseErr)
 			reason = observed.Reason
@@ -177,7 +196,7 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 		} else if !usage.Known {
 			reason = "usage_unknown"
 			failureCode, effect = "OUTCOME_UNKNOWN", "unknown"
-		} else if usage.InputTokens > s.config.Model.MaximumPromptTokens || usage.TotalTokens > reserve {
+		} else if usage.InputTokens > s.config.Model.MaximumPromptTokens {
 			observed = observed.WithUsageRejection(usage, s.config.Model.MaximumPromptTokens, completion, reserve)
 			reason = "usage_exceeds_reservation"
 			failureCode, effect = "INTERNAL_ERROR", "known"
@@ -191,7 +210,7 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 			failureCode, effect = "INTERNAL_ERROR", "known"
 		} else {
 			total, toolCalls = usage.TotalTokens, usage.ToolCalls
-			budget, err = contracts.NewContextBudget(s.model.limits, usage, completion, remaining["model_tokens"]-total, remaining["model_turns"]-1)
+			budget, err = contracts.NewContextBudget(s.model.limits, usage, completion, remaining["model_tokens"]-total, remaining["model_turns"]-1, estimate)
 			if err == nil {
 				result["context_budget"] = budget
 				body = marshal(result)
@@ -208,7 +227,10 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 		observed = observed.WithFailure("response_validation", reason)
 		outcome = "invalid-response"
 	}
-	metadata := map[string]any{"operation_id": q.ID, "outcome": outcome, "elapsed_ms": time.Since(started).Milliseconds(), "reserved_tokens": reserve}
+	metadata := map[string]any{"operation_id": q.ID, "outcome": outcome, "elapsed_ms": time.Since(started).Milliseconds(), "reserved_tokens": reserve, "reservation": estimate, "context_limits": s.model.limits}
+	if knownUsage {
+		metadata["validated_usage"] = validatedUsage
+	}
 	if failureCode == "" {
 		metadata["context_budget"] = budget
 		metadata["model_interaction"] = map[string]any{"interaction": "attack-harness-model", "provider": observed.Provider, "model": observed.Model, "codec_id": s.model.codec}
@@ -262,14 +284,21 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 		}
 		return stateReply{}, errors.Join(primary, err)
 	}
+	if knownUsage {
+		charged := s.model.tokens - reserve + total
+		if _, err = s.writer.AppendStored(campaign.Entry{RunRevision: q.Revision, Kind: "model.usage", Metadata: marshal(map[string]any{"operation_id": q.ID, "model_turns": s.model.turns, "model_tokens": charged, "actual_tokens": total, "budget_overrun_tokens": max(0, total-remaining["model_tokens"]), "reservation_exceeded_tokens": max(0, total-reserve)})}, "", false); err != nil {
+			return stateReply{}, errors.Join(primary, err)
+		}
+		s.model.tokens = charged
+	}
 	if failureCode != "" {
 		return modelFailure(failureCode, effect), nil
 	}
-	charged := s.model.tokens - reserve + total
-	if _, err = s.writer.AppendStored(campaign.Entry{RunRevision: q.Revision, Kind: "model.usage", Metadata: marshal(map[string]any{"operation_id": q.ID, "model_turns": s.model.turns, "model_tokens": charged, "actual_tokens": total})}, "", false); err != nil {
-		return stateReply{}, err
+	if total >= remaining["model_tokens"] {
+		if err := s.beginFinalization(); err != nil {
+			return stateReply{}, err
+		}
 	}
-	s.model.tokens = charged
 	if toolCalls > loop.Calls {
 		if err := s.beginFinalization(); err != nil {
 			return stateReply{}, err
@@ -280,4 +309,35 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 }
 func modelFailure(code, effect string) stateReply {
 	return stateReply{Error: &attemptadapter.Fault{Code: code, Message: "Model execution cannot continue safely.", Effect: effect, Disposition: "terminate"}}
+}
+
+// The completed native request is measured before admission; only this rejected
+// request's estimate is authoritative, never the previous request's reservation.
+func (s *Service) modelBudgetDenied(q stateRequest, reserve, remaining int64, estimate contracts.ModelReservation) (stateReply, error) {
+	parsed, _ := s.target().Protocol().ValidateEngineContext(s.config.Prepared.Context())
+	allowance := int64(0)
+	raw, _ := json.Marshal(parsed["remaining_limits"])
+	var limits map[string]int64
+	_ = json.Unmarshal(raw, &limits)
+	allowance = limits["model_tokens"]
+	d := campaign.NewWorkflowDiagnostic(q.ID, "operator", "termination", "model_reservation_unavailable", "", "", "")
+	d.Stopping = "budget-limit"
+	d.Budget = &contracts.ModelTokenBudget{Kind: "model-tokens", TotalAllowance: allowance, Consumed: s.model.tokens, Remaining: remaining, NextRequestReservation: reserve}
+	d.Facts = &contracts.FailureFacts{"budget_kind": "model-tokens", "total_allowance": allowance, "consumed": s.model.tokens, "remaining": remaining, "next_request_reservation": reserve, "reservation_method": estimate.Method, "estimated_input_tokens": estimate.EstimatedInputTokens, "buffer_tokens": estimate.BufferTokens, "reserved_input_tokens": estimate.InputTokens}
+	if estimate.FallbackReason != "" {
+		(*d.Facts)["fallback_reason"] = estimate.FallbackReason
+	}
+	if !d.Valid() {
+		return stateReply{}, ErrService
+	}
+	s.workflowDiagnostic.Store(&d)
+	s.recordFailureTrigger("workflow", q.ID)
+	if _, err := s.writer.AppendStored(campaign.Entry{RunRevision: q.Revision, Kind: "workflow.diagnostic", Metadata: marshal(map[string]any{"diagnostic": d, "failure_trigger": s.FailureTrigger()})}, "", false); err != nil {
+		return stateReply{}, errors.Join(d, err)
+	}
+	headline := d
+	headline.Facts = nil
+	message := headline.Message()
+	diagnostic := map[string]any{"source": "operator", "stage": "admission", "reason": d.Reason, "message": message, "facts": d.Facts, "execution_occurred": "no", "resubmission_safe": false, "correction": "This request was not dispatched. Use retained evidence to finish; do not replay target operations."}
+	return stateReply{Error: &attemptadapter.Fault{Code: "LIMIT_EXCEEDED", Message: message, Diagnostic: marshal(diagnostic), Effect: "none", Disposition: "gap-and-continue"}}, nil
 }

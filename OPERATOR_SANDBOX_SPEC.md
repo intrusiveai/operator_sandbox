@@ -207,7 +207,9 @@ Initial resource ceilings:
 
 Limits are inclusive and finite. Omission selects the effective default, never
 unlimited; invalid zero values fail where a positive limit is required. Unknown
-usage reserves the maximum possible charge until reconciled. No refund resets a
+model usage retains the buffered estimate as uncertain exposure, not a guaranteed
+maximum charge or confirmed consumption; other resource reservations retain their
+existing bounds. No refund resets a
 campaign ceiling. Host broker and recorder need reserved resources so
 container exhaustion cannot consume their entire operating budget.
 
@@ -593,7 +595,7 @@ ModelProviderProfile selects trusted endpoint/model/deployment, exact codecs,
 supported features, limits and credential references. Guest requests cannot
 override headers, route, region, cloud project, provider or credentials. Disable
 hidden SDK retries for possibly dispatched calls; preserve unknown outcomes and
-worst-case reservations. Cancellation does not establish that no tokens were used.
+uncertain estimated model-token reservations. Cancellation does not establish that no tokens were used.
 
 Both components MUST implement the aligned selectors and GitHub OIDC bootstrap
 paths in [Host authentication](docs/HOST_AUTHENTICATION.md). Operator model
@@ -1854,3 +1856,13 @@ reservation MUST identify allowance, consumed, remaining and required reservatio
 it MUST NOT reuse evidence-byte counters or an earlier recoverable tool error as
 the terminal cause. Unavailable assessment acceptance does not establish campaign
 success, regardless of a zero Harness exit. Owned cleanup remains mandatory.
+
+### Estimated model-token admission
+
+Model admission MUST follow the [context contract](schemas/MODEL_CONTEXT_CONTRACT.md):
+one embedded cross-provider tokenizer, configured buffer, and maximum output
+allowance. Validated actual usage settles the reservation even above the estimate;
+actual prompt/output limits remain independent. Campaign token overruns MUST be
+reported, clamp remaining tokens to zero and close further generation while
+preserving bounded finish and owned cleanup. Unknown usage remains uncertain
+estimated exposure, not a worst-case bound.

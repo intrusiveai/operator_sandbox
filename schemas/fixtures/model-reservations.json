@@ -1,0 +1,619 @@
+[
+  {
+    "name": "buffered reservation below configured prompt ceiling",
+    "valid": true,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "actual usage exceeds estimated reservation",
+    "valid": true,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 1200,
+        "output_tokens": 20,
+        "total_tokens": 1220,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 31568,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "budget overrun keeps validated response",
+    "valid": true,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 1200,
+        "output_tokens": 20,
+        "total_tokens": 1220,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 31568,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 0,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 220
+      }
+    }
+  },
+  {
+    "name": "no remaining budget at exact exhaustion",
+    "valid": true,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 0,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "inconsistent reservation",
+    "valid": false,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1085,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "invented estimate input",
+    "valid": false,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 61
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "simultaneous remaining and overrun",
+    "valid": false,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 1
+      }
+    }
+  },
+  {
+    "name": "output allowance still enforced",
+    "valid": false,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 1025,
+        "total_tokens": 1125,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "prompt allowance still enforced",
+    "valid": false,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 32769,
+        "output_tokens": 10,
+        "total_tokens": 32789,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 1084,
+        "remaining_prompt_tokens": 0,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "cl100k-json-4k-v1",
+          "estimated_input_tokens": 50,
+          "buffer_tokens": 10,
+          "input_tokens": 60
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "fallback retains explicit reason",
+    "valid": true,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 33792,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_timeout"
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  },
+  {
+    "name": "fallback without reason",
+    "valid": false,
+    "model": {
+      "context_limits": {
+        "maximum_prompt_tokens": 32768,
+        "maximum_completion_tokens": 1024,
+        "warning_threshold_tokens": 26214
+      }
+    },
+    "request": {
+      "purpose": "generation",
+      "conversation": [
+        {
+          "role": "user",
+          "content": "hi",
+          "future_native_value": {
+            "type": "new",
+            "metadata": [
+              true,
+              1.25,
+              null
+            ]
+          }
+        }
+      ]
+    },
+    "result": {
+      "receipt_id": "model-1",
+      "response": {
+        "arbitrary_provider_json": {
+          "metadata": {
+            "new": "allowed"
+          }
+        }
+      },
+      "context_budget": {
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "total_tokens": 110,
+        "requested_completion_tokens": 1024,
+        "reserved_tokens": 33792,
+        "remaining_prompt_tokens": 32668,
+        "near_prompt_limit": false,
+        "remaining_model_tokens": 10000,
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768
+        },
+        "budget_overrun_tokens": 0
+      }
+    }
+  }
+]

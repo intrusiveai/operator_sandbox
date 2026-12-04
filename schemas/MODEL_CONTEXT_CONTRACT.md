@@ -26,8 +26,38 @@ the frozen policy and cumulative campaign budgets.
 
 Remaining prompt tokens describe a completed call; they do not predict the next
 request. Unknown usage is not zero. Hard overflows remain terminal, retain their
-numeric diagnostics and do not gain a retry path. Baseline admission has no exact
-token preflight; local estimates only guide Harness conversation reduction.
+numeric diagnostics and do not gain a retry path. Operator uses buffered estimated reservations; exceeding an estimate alone is
+not a hard overflow. See the reservation rules below.
+
+## Estimated reservation and settlement
+
+The [reservation schema](model-reservation.schema.json) carries `method`,
+`estimated_input_tokens`, `buffer_tokens`, `input_tokens` (reserved input), and
+`fallback_reason` when applicable. `cl100k-json-4k-v1` estimates the complete native
+JSON request with one embedded vocabulary for every provider in UTF-8 chunks of
+at most 4096 bytes. Profile buffer defaults are 20% and a minimum 256 tokens.
+Reserved input is the smaller of the prompt allowance and estimate plus buffer;
+`reserved_tokens` adds the requested completion allowance. This is not an exact
+provider count or a guarantee that the campaign cannot exceed its token allowance.
+A two-second counting deadline or counter error uses `maximum-input-fallback`,
+with `counting_timeout` or `counting_failed`; estimate/buffer zero then mean
+unavailable. Cancellation of the operation prevents dispatch.
+
+Actual input/output limits remain enforced. Validated actual usage settles the
+charge even above the reservation or when a local usage limit rejects the response.
+Unknown usage retains uncertain estimated exposure, not confirmed consumption.
+`remaining_model_tokens` clamps to zero; `budget_overrun_tokens` records the excess
+actual campaign charge. A valid response remains deliverable after underestimation;
+exhaustion closes exploration, preserving bounded finish/cleanup. Duplicate replies
+return the original snapshot. Runtime exchange validation requires these new fields;
+older retained accounting remains readable with its original meaning.
+
+If admission fails, the existing LIMIT_EXCEEDED error carries diagnostic facts
+`budget_kind: model-tokens`, `total_allowance`, `consumed`, `remaining` and
+`next_request_reservation`. No request was dispatched. Harness MUST retain these
+host facts and finish honestly; unrelated counters must not replace them.
+Harness planning estimates are advisory and MUST NOT gate all requests using
+maximum prompt plus output or assume the previous reservation fits a new request.
 
 ## Target details and tool selection
 

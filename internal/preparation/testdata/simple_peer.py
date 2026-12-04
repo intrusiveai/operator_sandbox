@@ -1,4 +1,4 @@
-"""Controlled Python protocol peer: local targets only, no model/provider calls.
+"""Controlled Python protocol peer: local targets and controlled provider responses only.
 
 This exercises the ordinary process/spool boundary independently of the separate
 Attack Harness implementation. It does not claim production Harness qualification.
@@ -54,7 +54,29 @@ def call(operation,body,identity=None,invalid=False):
     seq+=1
     return value
 
-if mode=='invalid-limit':
+if mode.startswith('estimated'):
+    model_request=dict(purpose='generation',conversation=[dict(role='user',content='Respond using local fixtures.')])
+    generated=call('engine.model_generate',model_request,identity='estimated-once')['result']
+    budget=generated['context_budget']
+    assert budget['reserved_tokens']<10000 and budget['total_tokens']>budget['reserved_tokens'],budget
+    assert budget['reservation']['method']=='cl100k-json-4k-v1'
+    if mode in ('estimated','estimated-overrun'):
+        duplicate=call('engine.model_generate',model_request,identity='estimated-once')
+        assert 'result' in duplicate,duplicate
+        assert duplicate['result']==generated
+    if mode=='estimated-denial':
+        rejected=call('engine.model_generate',dict(purpose='generation',conversation=[dict(role='user',content='New content ' * 20000)]))
+        assert rejected['error']['code']=='LIMIT_EXCEEDED',rejected
+        facts=rejected['error']['diagnostic']['facts']
+        assert facts['consumed']==8020 and facts['remaining']==1980 and facts['next_request_reservation']>1980,facts
+    elif mode=='estimated-overrun':
+        assert budget['budget_overrun_tokens']==2020 and budget['remaining_model_tokens']==0,budget
+        rejected=call('engine.model_generate',model_request)
+        assert 'error' in rejected
+if mode in ('estimated-overrun','estimated-denial'):
+    finish=normalized('finish_unavailable',dict(finish_reason='budget-limit',unavailable_reason='budget-limit'),'finish')['arguments']
+    attempts=0
+elif mode=='invalid-limit':
     for i in range(5):
         try:p.validate_tool_arguments('attempt_execute',b'{"origin":"exploratory","operation_id":"invoke"}')
         except ContractError as e:

@@ -122,7 +122,7 @@ func TestPythonProcessModelDiagnosticInspectionAndExport(t *testing.T) {
 					if mode == "usage-both" {
 						input = 10000 + completion.Load()
 					}
-					if d.Reason != "usage_exceeds_reservation" || u.InputTokens != input || u.OutputTokens != 3 || u.TotalTokens != input+3 || u.MaximumPromptTokens != 10000 || u.RequestedCompletionTokens != completion.Load() || u.ReservedTokens != 10000+completion.Load() || !u.PromptAllowanceExceeded || u.TotalReservationExceeded != (mode == "usage-both") {
+					if d.Reason != "usage_exceeds_reservation" || u.InputTokens != input || u.OutputTokens != 3 || u.TotalTokens != input+3 || u.MaximumPromptTokens != 10000 || u.RequestedCompletionTokens != completion.Load() || (u.ReservedTokens <= completion.Load() || u.ReservedTokens > 10000+completion.Load()) || !u.PromptAllowanceExceeded || u.TotalReservationExceeded != (u.TotalTokens > u.ReservedTokens) {
 						t.Fatal("usage diagnostics lost", d)
 					}
 				} else if d.UsageAllowance != (modelprovider.UsageAllowance{}) {
@@ -219,7 +219,11 @@ func TestPythonProcessModelDiagnosticInspectionAndExport(t *testing.T) {
 					if len(result.ModelFailures) != 1 || result.ModelFailures[0] != *d || len(result.Attempts) != 0 || result.TargetClosure != "confirmed" {
 						t.Fatalf("bad result %+v", result)
 					}
-					if result.Usage["model_tokens"] != 0 || result.Usage["model_tokens_unconfirmed_reserved"] <= 0 || result.Usage["model_tokens_budget_charged"] != result.Usage["model_tokens_unconfirmed_reserved"] {
+					if usageFailure {
+						if result.Usage["model_tokens"] != d.UsageAllowance.TotalTokens || result.Usage["model_tokens_unconfirmed_reserved"] != 0 || result.Usage["model_tokens_budget_charged"] != d.UsageAllowance.TotalTokens {
+							t.Fatal("validated usage not settled", result.Usage)
+						}
+					} else if result.Usage["model_tokens"] != 0 || result.Usage["model_tokens_unconfirmed_reserved"] <= 0 || result.Usage["model_tokens_budget_charged"] != result.Usage["model_tokens_unconfirmed_reserved"] {
 						t.Fatal("reservation presented as usage", result.Usage)
 					}
 					if verb == "export" {

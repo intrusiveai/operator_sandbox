@@ -69,7 +69,27 @@ func TestModelReportSeparatesUsageAndReservation(t *testing.T) {
 				t.Fatal(e)
 			}
 			r := reportResult(t, root, receipt)
-			actual, reserved := int64(120), int64(200)+int64(request["request"].(map[string]any)["max_completion_tokens"].(float64))
+			actual, reserved := int64(120), int64(0)
+			if mode == "rejection" || mode == "invalid" {
+				_, e = campaign.Inspect(root, "campaign-1", func(event campaign.Event) error {
+					if event.Kind == "model.intent" {
+						var m struct {
+							OperationID string `json:"operation_id"`
+							Reserved    int64  `json:"reserved_tokens"`
+						}
+						if e := json.Unmarshal(event.Metadata, &m); e != nil {
+							return e
+						}
+						if m.OperationID == "model-2" {
+							reserved = m.Reserved
+						}
+					}
+					return nil
+				})
+				if e != nil || reserved < 1 || reserved >= 200+int64(request["request"].(map[string]any)["max_completion_tokens"].(float64)) {
+					t.Fatal("request was not estimated", reserved, e)
+				}
+			}
 			if mode == "success" {
 				actual, reserved = 240, 0
 			}

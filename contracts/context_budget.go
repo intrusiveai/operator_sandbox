@@ -21,25 +21,28 @@ func (l ContextLimits) Valid() bool {
 }
 
 type ContextBudget struct {
-	InputTokens               int64 `json:"input_tokens"`
-	OutputTokens              int64 `json:"output_tokens"`
-	TotalTokens               int64 `json:"total_tokens"`
-	RequestedCompletionTokens int64 `json:"requested_completion_tokens"`
-	ReservedTokens            int64 `json:"reserved_tokens"`
-	RemainingPromptTokens     int64 `json:"remaining_prompt_tokens"`
-	NearPromptLimit           bool  `json:"near_prompt_limit"`
-	RemainingModelTokens      int64 `json:"remaining_model_tokens"`
-	RemainingModelTurns       int64 `json:"remaining_model_turns"`
+	Reservation               *ModelReservation `json:"reservation,omitempty"`
+	BudgetOverrunTokens       int64             `json:"budget_overrun_tokens"`
+	InputTokens               int64             `json:"input_tokens"`
+	OutputTokens              int64             `json:"output_tokens"`
+	TotalTokens               int64             `json:"total_tokens"`
+	RequestedCompletionTokens int64             `json:"requested_completion_tokens"`
+	ReservedTokens            int64             `json:"reserved_tokens"`
+	RemainingPromptTokens     int64             `json:"remaining_prompt_tokens"`
+	NearPromptLimit           bool              `json:"near_prompt_limit"`
+	RemainingModelTokens      int64             `json:"remaining_model_tokens"`
+	RemainingModelTurns       int64             `json:"remaining_model_turns"`
 }
 
-func NewContextBudget(l ContextLimits, m ModelMetrics, completion, remainingTokens, remainingTurns int64) (ContextBudget, error) {
-	if !l.Valid() || !m.Known || m.InputTokens < 0 || m.OutputTokens < 0 || m.InputTokens > l.MaximumPromptTokens ||
-		completion < 1 || completion > l.MaximumCompletionTokens || m.TotalTokens > l.MaximumPromptTokens+completion ||
-		m.TotalTokens != m.InputTokens+m.OutputTokens || remainingTokens < 0 || remainingTokens > MaxSafeInteger || remainingTurns < 0 || remainingTurns > MaxSafeInteger {
+func NewContextBudget(l ContextLimits, m ModelMetrics, completion, remainingTokens, remainingTurns int64, reservation ModelReservation) (ContextBudget, error) {
+	if !l.Valid() || !reservation.Valid(l.MaximumPromptTokens) || !m.Known || m.InputTokens < 0 || m.OutputTokens < 0 || m.InputTokens > l.MaximumPromptTokens ||
+		m.OutputTokens > completion || completion < 1 || completion > l.MaximumCompletionTokens || m.TotalTokens > l.MaximumPromptTokens+completion ||
+		m.TotalTokens != m.InputTokens+m.OutputTokens || remainingTokens < -MaxSafeInteger || remainingTokens > MaxSafeInteger || remainingTurns < 0 || remainingTurns > MaxSafeInteger {
 		return ContextBudget{}, ErrProtocol
 	}
-	return ContextBudget{m.InputTokens, m.OutputTokens, m.TotalTokens, completion, l.MaximumPromptTokens + completion,
-		l.MaximumPromptTokens - m.InputTokens, m.InputTokens >= l.WarningThresholdTokens, remainingTokens, remainingTurns}, nil
+	return ContextBudget{Reservation: &reservation, BudgetOverrunTokens: max(0, -remainingTokens), InputTokens: m.InputTokens, OutputTokens: m.OutputTokens, TotalTokens: m.TotalTokens,
+		RequestedCompletionTokens: completion, ReservedTokens: reservation.InputTokens + completion, RemainingPromptTokens: l.MaximumPromptTokens - m.InputTokens,
+		NearPromptLimit: m.InputTokens >= l.WarningThresholdTokens, RemainingModelTokens: max(0, remainingTokens), RemainingModelTurns: remainingTurns}, nil
 }
 
 func contextLimits(value any) (ContextLimits, error) {
@@ -59,7 +62,7 @@ func DecodeContextBudget(raw []byte) *ContextBudget {
 		return nil
 	}
 	m, ok := v.(map[string]any)
-	if !ok || len(m) != 9 {
+	if !ok || (len(m) != 9 && len(m) != 10 && len(m) != 11) {
 		return nil
 	}
 	for _, key := range []string{"input_tokens", "output_tokens", "total_tokens", "requested_completion_tokens", "reserved_tokens", "remaining_prompt_tokens", "remaining_model_tokens", "remaining_model_turns"} {
@@ -76,9 +79,25 @@ func DecodeContextBudget(raw []byte) *ContextBudget {
 		return nil
 	}
 	var b ContextBudget
-	if json.Unmarshal(raw, &b) != nil || b.RequestedCompletionTokens < 1 || b.TotalTokens > b.ReservedTokens ||
-		b.TotalTokens != b.InputTokens+b.OutputTokens || b.ReservedTokens != b.InputTokens+b.RemainingPromptTokens+b.RequestedCompletionTokens {
+	if json.Unmarshal(raw, &b) != nil || b.RequestedCompletionTokens < 1 || b.TotalTokens != b.InputTokens+b.OutputTokens {
 		return nil
+	}
+	if len(m) == 9 || len(m) == 10 && m["reservation"] == nil {
+		// Explicit legacy retained-record interpretation; live schemas require reservation.
+		if b.Reservation != nil || b.BudgetOverrunTokens != 0 || len(m) == 10 && m["budget_overrun_tokens"] == nil || b.TotalTokens > b.ReservedTokens || b.ReservedTokens != b.InputTokens+b.RemainingPromptTokens+b.RequestedCompletionTokens {
+			return nil
+		}
+	} else {
+		r := DecodeModelReservation(mustJSON(m["reservation"]), b.InputTokens+b.RemainingPromptTokens)
+		if r == nil || b.OutputTokens > b.RequestedCompletionTokens || b.ReservedTokens != r.InputTokens+b.RequestedCompletionTokens || b.BudgetOverrunTokens < 0 || b.BudgetOverrunTokens > MaxSafeInteger || b.BudgetOverrunTokens > 0 && b.RemainingModelTokens != 0 {
+			return nil
+		}
+		if n, ok := m["budget_overrun_tokens"].(json.Number); !ok {
+			return nil
+		} else if _, e := n.Int64(); e != nil {
+			return nil
+		}
+		b.Reservation = r
 	}
 	return &b
 }
@@ -108,7 +127,11 @@ func (p *Protocol) ValidateModelExchange(modelRaw, requestRaw, resultRaw []byte)
 	result := value.(map[string]any)
 	b := result["context_budget"].(map[string]any)
 	metrics := ModelMetrics{Known: true, InputTokens: number(b["input_tokens"]), OutputTokens: number(b["output_tokens"]), TotalTokens: number(b["total_tokens"])}
-	expected, err := NewContextBudget(l, metrics, l.MaximumCompletionTokens, number(b["remaining_model_tokens"]), number(b["remaining_model_turns"]))
+	r := DecodeModelReservation(mustJSON(b["reservation"]), l.MaximumPromptTokens)
+	if r == nil {
+		return nil, modelValidation("context_budget", "context_budget_mismatch", "/context_budget/reservation")
+	}
+	expected, err := NewContextBudget(l, metrics, l.MaximumCompletionTokens, number(b["remaining_model_tokens"])-number(b["budget_overrun_tokens"]), number(b["remaining_model_turns"]), *r)
 	if err != nil {
 		return nil, err
 	}
@@ -142,3 +165,5 @@ func DecodeContextLimits(raw []byte) *ContextLimits {
 	}
 	return &l
 }
+
+func mustJSON(v any) []byte { raw, _ := json.Marshal(v); return raw }
