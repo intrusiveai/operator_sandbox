@@ -55,6 +55,7 @@ type Attempt struct {
 	Feedback        *feedback.Manifest      `json:"feedback,omitempty"`
 }
 type ModelRequestMeasurement struct {
+	Reservation *contracts.ModelReservation `json:"reservation,omitempty"`
 	Event       int64                       `json:"event"`
 	OperationID string                      `json:"operation_id"`
 	Sizes       contracts.ModelRequestSizes `json:"request_sizes"`
@@ -334,7 +335,17 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 					if limits != nil {
 						keep["context_limits"], _ = json.Marshal(limits)
 					}
-					result.ModelRequests = append(result.ModelRequests, ModelRequestMeasurement{event.Sequence, op, *sizes, limits})
+					var reservation *contracts.ModelReservation
+					if limits != nil {
+						reservation = contracts.DecodeModelReservation(metadata["reservation"], limits.MaximumPromptTokens)
+					}
+					result.ModelRequests = append(result.ModelRequests, ModelRequestMeasurement{Reservation: reservation, Event: event.Sequence, OperationID: op, Sizes: *sizes, Limits: limits})
+				}
+			}
+			if limits := contracts.DecodeContextLimits(metadata["context_limits"]); limits != nil {
+				if reservation := contracts.DecodeModelReservation(metadata["reservation"], limits.MaximumPromptTokens); reservation != nil {
+					keep["reservation"], _ = json.Marshal(reservation)
+					keep["context_limits"], _ = json.Marshal(limits)
 				}
 			}
 			if budget := contracts.DecodeContextBudget(metadata["context_budget"]); budget != nil {
@@ -344,7 +355,11 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 					result.ModelContexts = append(result.ModelContexts, ModelContextUsage{event.Sequence, op, *budget})
 				}
 			}
-			for _, key := range []string{"reserved_tokens", "elapsed_ms"} {
+			var usage contracts.ModelMetrics
+			if json.Unmarshal(metadata["validated_usage"], &usage) == nil && usage.Known && usage.InputTokens >= 0 && usage.OutputTokens >= 0 && usage.OutputTokens <= contracts.MaxSafeInteger && usage.InputTokens <= contracts.MaxSafeInteger-usage.OutputTokens && usage.TotalTokens == usage.InputTokens+usage.OutputTokens {
+				keep["validated_usage"], _ = json.Marshal(map[string]int64{"input_tokens": usage.InputTokens, "output_tokens": usage.OutputTokens, "total_tokens": usage.TotalTokens})
+			}
+			for _, key := range []string{"reserved_tokens", "elapsed_ms", "actual_tokens", "budget_overrun_tokens", "reservation_exceeded_tokens"} {
 				var n int64
 				if json.Unmarshal(metadata[key], &n) == nil && n >= 0 && n <= contracts.MaxSafeInteger {
 					keep[key] = metadata[key]
@@ -936,11 +951,33 @@ func markdown(r Result, digest string) []byte {
 			break
 		}
 	}
+	for _, m := range r.ModelRequests {
+		if e := m.Reservation; e != nil {
+			fmt.Fprintf(&b, "\nEvent %d: reservation method %s; input estimate %d; buffer %d; reserved input %d tokens.", m.Event, e.Method, e.EstimatedInputTokens, e.BufferTokens, e.InputTokens)
+			if e.FallbackReason != "" {
+				fmt.Fprintf(&b, " Estimate unavailable: %s; prompt ceiling reserved.", e.FallbackReason)
+			}
+			b.WriteString("\n")
+		}
+	}
 	if len(r.ModelContexts) > 0 {
 		b.WriteString("\n## Model context usage\n\nCounts describe completed calls, not guaranteed headroom for the next request. Reservations are not consumption.\n\n| Event | Operation | Input | Output | Total | Remaining prompt | Warning | Reserved | Remaining campaign tokens / turns |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 		for _, c := range r.ModelContexts {
 			u := c.Budget
 			fmt.Fprintf(&b, "| %d | `%s` | %d | %d | %d | %d | %t | %d | %d / %d |\n", c.Event, c.OperationID, u.InputTokens, u.OutputTokens, u.TotalTokens, u.RemainingPromptTokens, u.NearPromptLimit, u.ReservedTokens, u.RemainingModelTokens, u.RemainingModelTurns)
+		}
+	}
+	for _, c := range r.ModelContexts {
+		u := c.Budget
+		if u.Reservation != nil {
+			fmt.Fprintf(&b, "\nEvent %d: requested output allowance %d.", c.Event, u.RequestedCompletionTokens)
+			if u.TotalTokens > u.ReservedTokens {
+				fmt.Fprintf(&b, " Actual usage exceeded the estimate-based reservation by %d tokens; the validated response was retained.", u.TotalTokens-u.ReservedTokens)
+			}
+			if u.BudgetOverrunTokens > 0 {
+				fmt.Fprintf(&b, " Campaign model-token budget overrun: %d. Remaining tokens: 0; no further model generation is admitted.", u.BudgetOverrunTokens)
+			}
+			b.WriteString("\n")
 		}
 	}
 	if len(r.ModelFailures) > 0 {
@@ -956,7 +993,7 @@ func markdown(r Result, digest string) []byte {
 			}
 		}
 		b.WriteString("\nReserved tokens are an allowance held against the budget, not confirmed consumption. See cumulative_usage in result-manifest.json.\n")
-		b.WriteString("\nFor a local usage rejection, usage_allowance retains validated provider counts. The reservation remains charged; that rejected call is not settled into accepted usage totals.\n")
+		b.WriteString("\nFor a local usage rejection, usage_allowance retains validated provider counts. Validated usage is charged even when a response is rejected by a local allowance. Calls without validated usage retain their estimated reservation as uncertain exposure, not consumption.\n")
 	}
 	if r.HarnessExit != nil {
 		fmt.Fprintf(&b, "\n## Harness exit\n\n    %s\n\nWorker cause: %s. Details: %s. Cleanup complete: %t.\n", r.HarnessExit.Summary(), r.HarnessExit.WorkerCause, r.HarnessExit.Details, r.HarnessExit.CleanupComplete)

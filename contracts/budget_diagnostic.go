@@ -13,7 +13,7 @@ type ModelTokenBudget struct {
 }
 
 func (b ModelTokenBudget) Valid() bool {
-	return b.Kind == "model-tokens" && b.TotalAllowance > 0 && b.TotalAllowance <= MaxSafeInteger && b.Consumed >= 0 && b.Consumed <= b.TotalAllowance && b.Remaining == b.TotalAllowance-b.Consumed && b.NextRequestReservation > b.Remaining && b.NextRequestReservation <= MaxSafeInteger
+	return b.Kind == "model-tokens" && b.TotalAllowance > 0 && b.TotalAllowance <= MaxSafeInteger && b.Consumed >= 0 && b.Consumed <= MaxSafeInteger && b.Remaining == max(0, b.TotalAllowance-b.Consumed) && b.NextRequestReservation > b.Remaining && b.NextRequestReservation <= MaxSafeInteger
 }
 func validateDiagnosticBudget(body map[string]any) error {
 	stopping, _ := body["stopping"].(map[string]any)
@@ -24,7 +24,7 @@ func validateDiagnosticBudget(body map[string]any) error {
 		raw, _ := json.Marshal(value)
 		var budget ModelTokenBudget
 		if json.Unmarshal(raw, &budget) != nil || !budget.Valid() {
-			return argumentIssue("invalid_budget_accounting", "/stopping/budget", "Model tokens require consumed + remaining = total_allowance and remaining < next_request_reservation; use actual token accounting, not another budget counter.")
+			return argumentIssue("invalid_budget_accounting", "/stopping/budget", "Model tokens require remaining = max(0, total_allowance - consumed) and remaining < next_request_reservation; use actual token accounting, not another budget counter.")
 		}
 	}
 	return nil

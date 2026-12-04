@@ -50,7 +50,10 @@ startup context and the campaign journal.
   contacting the provider. A pre-admission rejection costs no model turn; an
   admitted refusal/empty output still costs one. Known duplicates do not double
   charge and unknown outcomes remain reserved/terminal. Compaction is not a free
-  model call. The last permitted model generation may finish its tool batch while
+  model call. Token admission uses the [estimated reservation contract](MODEL_CONTEXT_CONTRACT.md),
+  not maximum prompt plus output on every call. Actual usage may exceed its
+  reservation; respect remaining tokens, overrun, and bounded finalization.
+  The last permitted model generation may finish its tool batch while
   other limits allow; finalize before attempting generation N+1. All generated
   responses remain subject to token/time limits.
 - Charge one tool call immediately before local tool dispatch, including an

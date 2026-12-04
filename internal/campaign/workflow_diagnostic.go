@@ -135,7 +135,7 @@ func (d WorkflowDiagnostic) Valid() bool {
 	if d.Reason == "model_reservation_unavailable" && d.Budget == nil {
 		return false
 	}
-	if d.Budget != nil && (!d.Budget.Valid() || d.Stopping != "budget-limit" || d.Reason != "model_reservation_unavailable" || d.Stage != "termination" || d.Source != "harness-local" || d.Observed != 0 || d.Limit != 0 || d.FieldPath != "" || d.Tool != "" || d.CallID != "") {
+	if d.Budget != nil && (!d.Budget.Valid() || d.Stopping != "budget-limit" || d.Reason != "model_reservation_unavailable" || d.Stage != "termination" || (d.Source != "harness-local" && d.Source != "operator") || d.Observed != 0 || d.Limit != 0 || d.FieldPath != "" || d.Tool != "" || d.CallID != "") {
 		return false
 	}
 	if d.TargetFailure != nil && (!d.TargetFailure.Valid() || !((d.Source == "target" || d.Source == "operator" || d.Source == "interceptor" || d.Source == "unknown") && d.Reason == "target_failed" || d.Source == "cleanup" && d.Reason == "cleanup_failed") || d.Timeout != nil) {

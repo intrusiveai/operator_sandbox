@@ -21,28 +21,30 @@ import (
 )
 
 type observationReceipt struct {
-	FailureTrigger       *campaign.FailureTrigger       `json:"failure_trigger,omitempty"`
-	FailureSummary       string                         `json:"failure_summary,omitempty"`
-	CleanupActions       campaign.CleanupDiagnostic     `json:"cleanup_actions,omitempty,omitzero"`
-	HarnessExit          *campaign.HarnessExit          `json:"harness_exit,omitempty"`
-	ConclusionDiagnostic *campaign.ConclusionDiagnostic `json:"conclusion_diagnostic,omitempty"`
-	WorkflowDiagnostic   *campaign.WorkflowDiagnostic   `json:"workflow_diagnostic,omitempty"`
-	ModelDiagnostic      *modelprovider.Diagnostic      `json:"model_diagnostic,omitempty"`
-	Start                *startReceipt                  `json:"start,omitempty"`
-	APIVersion           string                         `json:"api_version"`
-	CampaignID           string                         `json:"campaign_id"`
-	LaunchID             string                         `json:"launch_id"`
-	ManifestDigest       string                         `json:"run_manifest_digest"`
-	Verified             bool                           `json:"prefix_verified"`
-	Sequence             int64                          `json:"sequence"`
-	Bytes                int64                          `json:"journal_bytes"`
-	Revision             int64                          `json:"run_revision"`
-	LastKind             string                         `json:"last_event_kind"`
-	TerminalRecorded     bool                           `json:"terminal_recorded"`
-	ExecutionState       string                         `json:"execution_state"`
-	Emitted              int64                          `json:"emitted_events"`
-	NextAfter            int64                          `json:"next_after"`
-	More                 bool                           `json:"more_events"`
+	LastModelContext      *contracts.ContextBudget       `json:"last_model_context,omitempty"`
+	LastModelContextEvent int64                          `json:"last_model_context_event,omitempty"`
+	FailureTrigger        *campaign.FailureTrigger       `json:"failure_trigger,omitempty"`
+	FailureSummary        string                         `json:"failure_summary,omitempty"`
+	CleanupActions        campaign.CleanupDiagnostic     `json:"cleanup_actions,omitempty,omitzero"`
+	HarnessExit           *campaign.HarnessExit          `json:"harness_exit,omitempty"`
+	ConclusionDiagnostic  *campaign.ConclusionDiagnostic `json:"conclusion_diagnostic,omitempty"`
+	WorkflowDiagnostic    *campaign.WorkflowDiagnostic   `json:"workflow_diagnostic,omitempty"`
+	ModelDiagnostic       *modelprovider.Diagnostic      `json:"model_diagnostic,omitempty"`
+	Start                 *startReceipt                  `json:"start,omitempty"`
+	APIVersion            string                         `json:"api_version"`
+	CampaignID            string                         `json:"campaign_id"`
+	LaunchID              string                         `json:"launch_id"`
+	ManifestDigest        string                         `json:"run_manifest_digest"`
+	Verified              bool                           `json:"prefix_verified"`
+	Sequence              int64                          `json:"sequence"`
+	Bytes                 int64                          `json:"journal_bytes"`
+	Revision              int64                          `json:"run_revision"`
+	LastKind              string                         `json:"last_event_kind"`
+	TerminalRecorded      bool                           `json:"terminal_recorded"`
+	ExecutionState        string                         `json:"execution_state"`
+	Emitted               int64                          `json:"emitted_events"`
+	NextAfter             int64                          `json:"next_after"`
+	More                  bool                           `json:"more_events"`
 }
 
 // These commands only read retained records. Neither polling nor cancellation
@@ -151,6 +153,15 @@ func observeCampaign(ctx context.Context, action string, args []string, stdout, 
 				var metadata map[string]json.RawMessage
 				if json.Unmarshal(e.Metadata, &metadata) == nil {
 					result.WorkflowDiagnostic = campaign.DecodeWorkflowDiagnostic(metadata["diagnostic"])
+				}
+			}
+			if e.Kind == "model.exchange" {
+				var metadata map[string]json.RawMessage
+				if json.Unmarshal(e.Metadata, &metadata) == nil {
+					if budget := contracts.DecodeContextBudget(metadata["context_budget"]); budget != nil {
+						result.LastModelContext = budget
+						result.LastModelContextEvent = e.Sequence
+					}
 				}
 			}
 			if e.Kind == "model.exchange" && result.ModelDiagnostic == nil {

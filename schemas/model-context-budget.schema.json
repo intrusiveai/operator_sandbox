@@ -44,6 +44,14 @@
       "minimum": 0,
       "maximum": 9007199254740991
     },
+    "budget_overrun_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reservation": {
+      "$ref": "urn:operator:schema:model-reservation:v1alpha1"
+    },
     "near_prompt_limit": {
       "type": "boolean"
     }
@@ -57,6 +65,8 @@
     "remaining_prompt_tokens",
     "remaining_model_tokens",
     "remaining_model_turns",
+    "budget_overrun_tokens",
+    "reservation",
     "near_prompt_limit"
   ]
 }

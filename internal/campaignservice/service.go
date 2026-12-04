@@ -527,7 +527,9 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 		s.Stop(attemptadapter.ErrOperation)
 		return nil, attemptadapter.ErrOperation
 	}
-	if !s.phaseAllows(request["operation"].(string), request["body"].(map[string]any)) {
+	// Model handler returns saved replies before checking finalization; new calls
+	// remain forbidden. This permits delivery retries without provider replay.
+	if !s.phaseAllows(request["operation"].(string), request["body"].(map[string]any)) && request["operation"] != "engine.model_generate" {
 		return s.stateEnvelope(raw, sequence, stateDenied("STATE_CHANGED"))
 	}
 	if validationErr := s.target().Protocol().ValidateRequestSizes(raw, s.sizes); validationErr != nil {
@@ -580,7 +582,9 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 		return nil, err
 	}
 	var result []byte
-	if !s.phaseAllows(request["operation"].(string), request["body"].(map[string]any)) {
+	// Model handler returns saved replies before checking finalization; new calls
+	// remain forbidden. This permits delivery retries without provider replay.
+	if !s.phaseAllows(request["operation"].(string), request["body"].(map[string]any)) && request["operation"] != "engine.model_generate" {
 		result, err = s.stateEnvelope(raw, sequence, stateDenied("STATE_CHANGED"))
 	} else {
 		handler := s.operationHandler(request["operation"].(string))

@@ -33,3 +33,35 @@ func TestProfileDiagnosticsIdentifyRuleWithoutPrivateValues(t *testing.T) {
 		})
 	}
 }
+
+func TestReservationProfileDefaultsAndOverrides(t *testing.T) {
+	raw := []byte(`{"api_version":"operator.dev/model-provider-profile/v1alpha1","id":"model","provider":"openai-chat","codec_id":"openai-chat-text-tools-v1","model":"test","endpoint":"https://example.test/chat/completions","authentication":"api-key-env","api_key_env":"MODEL_KEY","maximum_prompt_tokens":100000,"maximum_completion_tokens":1024,"maximum_response_bytes":4096,"codec_options":{}}`)
+	p, err := Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Settings().ReservationBufferPercent != 20 || p.Settings().ReservationMinimumBuffer != 256 {
+		t.Fatal(p.Settings())
+	}
+	q, err := Parse(p.JSON())
+	if err != nil || q.Digest() != p.Digest() {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	_ = json.Unmarshal(raw, &fields)
+	for _, tc := range []struct {
+		percent, minimum int64
+		valid            bool
+	}{{0, 0, true}, {100, 512, true}, {-1, 0, false}, {101, 0, false}, {20, -1, false}} {
+		fields["reservation_buffer_percent"] = tc.percent
+		fields["reservation_minimum_buffer_tokens"] = tc.minimum
+		data, _ := json.Marshal(fields)
+		q, err = Parse(data)
+		if (err == nil) != tc.valid {
+			t.Fatal(tc, err)
+		}
+		if tc.valid && (q.Settings().ReservationBufferPercent != tc.percent || q.Settings().ReservationMinimumBuffer != tc.minimum || q.Digest() == p.Digest()) {
+			t.Fatal("defaults erased explicit policy", tc)
+		}
+	}
+}

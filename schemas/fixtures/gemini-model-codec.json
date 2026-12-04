@@ -128,7 +128,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -272,7 +280,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -416,7 +432,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -560,7 +584,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -704,7 +736,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -848,7 +888,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -1000,7 +1048,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -1154,7 +1210,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -1290,7 +1354,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -1398,7 +1470,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -1778,7 +1858,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -1919,7 +2007,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2057,7 +2153,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2196,7 +2300,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2335,7 +2447,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2474,7 +2594,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2613,7 +2741,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2752,7 +2888,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -2891,7 +3035,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3030,7 +3182,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3169,7 +3329,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3308,7 +3476,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3447,7 +3623,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3586,7 +3770,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3725,7 +3917,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -3864,7 +4064,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4003,7 +4211,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4131,7 +4347,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99900,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4292,7 +4516,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4420,7 +4652,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4575,7 +4815,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4774,7 +5022,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,
@@ -4910,7 +5166,15 @@
         "remaining_prompt_tokens": 32668,
         "near_prompt_limit": false,
         "remaining_model_tokens": 99840,
-        "remaining_model_turns": 9
+        "remaining_model_turns": 9,
+        "reservation": {
+          "method": "maximum-input-fallback",
+          "estimated_input_tokens": 0,
+          "buffer_tokens": 0,
+          "input_tokens": 32768,
+          "fallback_reason": "counting_failed"
+        },
+        "budget_overrun_tokens": 0
       }
     },
     "valid": true,

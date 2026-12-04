@@ -95,6 +95,8 @@ const ModelContextBudgetSchema = "urn:operator:schema:model-context-budget:v1alp
 
 const ModelContextLimitsSchema = "urn:operator:schema:model-context-limits:v1alpha1"
 
+const ModelReservationSchema = "urn:operator:schema:model-reservation:v1alpha1"
+
 const ModelToolArgumentsSchema = "urn:operator:schema:model-tool-arguments:v1alpha1"
 
 const ModelToolNotExecutedResultSchema = "urn:operator:schema:model-tool-not-executed-result:v1alpha1"

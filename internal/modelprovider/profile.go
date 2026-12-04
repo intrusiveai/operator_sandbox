@@ -19,6 +19,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
+	"github.com/intrusiveai/operator_sandbox/internal/modelestimate"
 )
 
 const Version = "operator.dev/model-provider-profile/v1alpha1"
@@ -31,24 +32,26 @@ var id = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 // Settings never crosses into guest inputs. The full request endpoint, cloud
 // scope and credential reference are administrator-owned and frozen before launch.
 type Settings struct {
-	APIKeyEnvironment       string          `json:"api_key_env,omitempty"`
-	AWSProfile              string          `json:"aws_profile,omitempty"`
-	APIVersion              string          `json:"api_version"`
-	ID                      string          `json:"id"`
-	Provider                string          `json:"provider"`
-	Codec                   string          `json:"codec_id"`
-	Model                   string          `json:"model"`
-	Endpoint                string          `json:"endpoint,omitempty"`
-	CACertificatesPEM       string          `json:"ca_certificates_pem,omitempty"`
-	Region                  string          `json:"region,omitempty"`
-	APIVersionHeader        string          `json:"anthropic_version,omitempty"`
-	Authentication          string          `json:"authentication"`
-	CredentialID            string          `json:"credential_id,omitempty"`
-	ContextWarningPercent   int64           `json:"context_warning_percent,omitempty"`
-	MaximumPromptTokens     int64           `json:"maximum_prompt_tokens"`
-	MaximumCompletionTokens int64           `json:"maximum_completion_tokens"`
-	MaximumResponseBytes    int64           `json:"maximum_response_bytes"`
-	CodecOptions            json.RawMessage `json:"codec_options"`
+	APIKeyEnvironment        string          `json:"api_key_env,omitempty"`
+	AWSProfile               string          `json:"aws_profile,omitempty"`
+	APIVersion               string          `json:"api_version"`
+	ID                       string          `json:"id"`
+	Provider                 string          `json:"provider"`
+	Codec                    string          `json:"codec_id"`
+	Model                    string          `json:"model"`
+	Endpoint                 string          `json:"endpoint,omitempty"`
+	CACertificatesPEM        string          `json:"ca_certificates_pem,omitempty"`
+	Region                   string          `json:"region,omitempty"`
+	APIVersionHeader         string          `json:"anthropic_version,omitempty"`
+	Authentication           string          `json:"authentication"`
+	CredentialID             string          `json:"credential_id,omitempty"`
+	ReservationBufferPercent int64           `json:"reservation_buffer_percent,omitempty"`
+	ReservationMinimumBuffer int64           `json:"reservation_minimum_buffer_tokens,omitempty"`
+	ContextWarningPercent    int64           `json:"context_warning_percent,omitempty"`
+	MaximumPromptTokens      int64           `json:"maximum_prompt_tokens"`
+	MaximumCompletionTokens  int64           `json:"maximum_completion_tokens"`
+	MaximumResponseBytes     int64           `json:"maximum_response_bytes"`
+	CodecOptions             json.RawMessage `json:"codec_options"`
 }
 
 type Profile struct {
@@ -129,6 +132,18 @@ func Parse(raw []byte) (*Profile, error) {
 	_ = json.Unmarshal(raw, &fields)
 	if _, present := fields["context_warning_percent"]; !present {
 		s.ContextWarningPercent = 80
+	}
+	if _, present := fields["reservation_buffer_percent"]; !present {
+		s.ReservationBufferPercent = modelestimate.DefaultBufferPercent
+	}
+	if _, present := fields["reservation_minimum_buffer_tokens"]; !present {
+		s.ReservationMinimumBuffer = modelestimate.DefaultMinimumBuffer
+	}
+	if s.ReservationBufferPercent < 0 || s.ReservationBufferPercent > 100 {
+		return nil, profileRule("/reservation_buffer_percent", "range", "Use an integer from 0 through 100.")
+	}
+	if s.ReservationMinimumBuffer < 0 || s.ReservationMinimumBuffer > contracts.MaxSafeInteger/2 {
+		return nil, profileRule("/reservation_minimum_buffer_tokens", "range", "Use a nonnegative JSON-safe integer no greater than 4503599627370495.")
 	}
 	if s.ContextWarningPercent < 1 || s.ContextWarningPercent > 99 {
 		return nil, profileRule("/context_warning_percent", "range", "Use an integer from 1 through 99.")
@@ -223,6 +238,8 @@ func Parse(raw []byte) (*Profile, error) {
 	if _, err := privatePolicy(s, "sha256:"+strings.Repeat("0", 64), []byte("[]")); err != nil {
 		return nil, err
 	}
+	fields["reservation_buffer_percent"], _ = json.Marshal(s.ReservationBufferPercent)
+	fields["reservation_minimum_buffer_tokens"], _ = json.Marshal(s.ReservationMinimumBuffer)
 	fields["context_warning_percent"], _ = json.Marshal(s.ContextWarningPercent)
 	resolved, err := json.Marshal(fields)
 	if err != nil {
