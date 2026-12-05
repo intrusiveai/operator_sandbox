@@ -47,6 +47,12 @@ and export. Controlled model calls also cover buffered reservations below a larg
 prompt ceiling, actual use above estimates, campaign overruns, and predispatch
 reservation denial without replay. The shared reservation fixtures are consumed
 by both Go and Python. This focused check complements the full candidate suite.
+The typed-JSON process case also covers a stringified object rejected before
+dispatch, its target-schema correction, duplicate rejection, and a corrected
+object proceeding through observation inspection and accepted finish. Exported
+diagnostics retain the same field and expected/actual types. Provider-schema
+tests check explicit value types across the complete catalog; these tests do not
+prove any particular serving parser or live model accepts the catalog.
 
 Document validation does not prove lifecycle behavior, receipt ownership, budget
 enforcement or runtime reliability. Those obligations remain executable tests.

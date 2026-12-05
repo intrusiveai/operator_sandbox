@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/attemptadapter"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
+	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/termination"
 )
 
@@ -59,7 +61,17 @@ func (s *Service) handleDiagnostic(ctx context.Context, raw []byte, seq int64) (
 		return s.stateEnvelope(raw, seq, stateDenied("INVALID_ARGUMENTS"))
 	}
 	if body.Diagnostic.Constraint != nil {
-		correction, ok := s.target().Protocol().ConstraintCorrectionWithFields(body.Diagnostic.Constraint, body.Diagnostic.UnsupportedFields)
+		correction, ok := s.target().Protocol().ConstraintCorrectionWithDetails(body.Diagnostic.Constraint, body.Diagnostic.UnsupportedFields, body.Diagnostic.Facts)
+		if !ok {
+			for _, operation := range s.target().Live().Export().ExecutionFacts().Operations {
+				if operation.Delivery != nil {
+					correction, ok = contracts.TargetInputConstraintCorrection(operation.Delivery.Input.Schema, body.Diagnostic.Constraint, body.Diagnostic.UnsupportedFields, body.Diagnostic.Facts)
+					if ok {
+						break
+					}
+				}
+			}
+		}
 		if !ok {
 			return s.stateEnvelope(raw, seq, stateDenied("INVALID_ARGUMENTS"))
 		}
@@ -74,6 +86,20 @@ func (s *Service) handleDiagnostic(ctx context.Context, raw []byte, seq int64) (
 		d.Stopping = body.Stopping.Condition
 		d.Observed = body.Stopping.Observed
 		d.Limit = body.Stopping.Limit
+	}
+	if d.Stopping == "no-progress-limit" {
+		if previous := s.WorkflowFailure(); previous != nil && previous.Stopping == "" && !previous.Informational() {
+			facts := contracts.FailureFacts{}
+			if d.Facts != nil {
+				for k, v := range *d.Facts {
+					facts[k] = v
+				}
+			}
+			facts["preceding_rejection_reason"] = previous.Reason
+			facts["preceding_rejection_field"] = previous.FieldPath
+			facts["preceding_rejection_operation"] = previous.OperationID
+			d.RetainDetails(d.Detail, d.Correction, &facts)
+		}
 	}
 	if !d.Valid() {
 		return s.stateEnvelope(raw, seq, stateDenied("INVALID_ARGUMENTS"))
@@ -117,8 +143,9 @@ func (s *Service) rejectArguments(raw []byte, seq int64, cause error) ([]byte, e
 		return s.stateEnvelope(raw, seq, *saved)
 	}
 	var issue *contracts.ArgumentError
-	if !errors.As(cause, &issue) {
-		issue = &contracts.ArgumentError{Reason: "invalid_structure", Correction: "Supply the required fields with the documented types and no unknown fields."}
+	if !errors.As(cause, &issue) || diagnostictext.FailureFromError(cause) != nil {
+		_, _, _, err := s.recordArgumentRejection(q.ID, cause)
+		return nil, err
 	}
 	var reply stateReply
 	if q.Operation == "engine.finish" && issue.Constraint == nil {
@@ -151,9 +178,19 @@ func (s *Service) recordArgumentRejection(id string, cause error) (json.RawMessa
 	if errors.As(cause, &issue) {
 		reason, path = issue.Reason, issue.FieldPath
 	}
-	if issue == nil && errors.Is(cause, attemptadapter.ErrPolicy) {
-		reason = "policy_denied"
+	if issue == nil || diagnostictext.FailureFromError(cause) != nil {
+		// Internal errors use the existing terminal failure path. Missing
+		// producer diagnostics are observable bugs, not model retry advice.
+		if diagnostictext.FailureFromError(cause) == nil {
+			facts := contracts.FailureFacts{"error_class": fmt.Sprintf("%T", cause)}
+			detail, _ := diagnostictext.FromError(cause)
+			cause = diagnostictext.WithFailure(cause, diagnostictext.Failure{Component: "Operator", Operation: "arguments.validate", Category: "argument_diagnostic_missing", Message: detail + (&facts).Text(), Omissions: "argument_constraint:unavailable;"})
+		}
+		save := s.recordIntegrationFailure(cause, id)
+		detail, _ := diagnostictext.FromError(cause)
+		return nil, detail, "", errors.Join(cause, save)
 	}
+
 	d := campaign.NewWorkflowDiagnostic(id, "operator", "arguments", reason, path, "", "")
 	if issue != nil {
 		d.UnsupportedFields = issue.UnsupportedFields

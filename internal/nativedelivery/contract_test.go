@@ -3,9 +3,30 @@
 package nativedelivery
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/intrusiveai/operator_sandbox/contracts"
 )
+
+func TestTargetSchemaTypeDiagnostic(t *testing.T) {
+	body := Body{MediaType: "application/json", Encoding: "json", MaxBytes: 1024, Schema: map[string]any{"type": "object", "required": []any{"message"}, "properties": map[string]any{"message": map[string]any{"type": "string"}}}}
+	err := ValidateBytes(body, []byte(`"{\"message\":\"hi\"}"`))
+	var issue *contracts.ArgumentError
+	if !errors.As(err, &issue) || issue.Constraint == nil || issue.Constraint.Keyword != "type" || (*issue.Facts)["expected_type"] != "object" || (*issue.Facts)["actual_type"] != "string" {
+		t.Fatal(err)
+	}
+	if !strings.Contains(issue.Correction, "JSON value itself") || strings.Contains(issue.Correction, "hi") {
+		t.Fatal(issue)
+	}
+	if err := ValidateBytes(body, []byte(`{"message":"hi"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateBytes(body, []byte(`{}`)); err == nil {
+		t.Fatal("required field weakened")
+	}
+}
 
 func TestContractAndBodyValidation(t *testing.T) {
 	input := Body{MediaType: "application/json", Encoding: "json", MaxBytes: 1024, Basis: "source-derived",

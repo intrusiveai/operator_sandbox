@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
@@ -114,22 +116,32 @@ func Compile(catalog *contracts.Catalog, raw []byte, in Inputs) (*Plan, error) {
 }
 func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpExecution) (*Plan, error) {
 	if catalog == nil || in.Live == nil || in.Compatibility == nil || in.Policy == nil || in.SessionRevision == 0 || in.CreatedAt.IsZero() || !in.Deadline.After(in.CreatedAt) || in.Deadline.Sub(in.CreatedAt) > 30*time.Minute || !digestID.MatchString(in.ReleaseDigest) || in.FeedbackBytes < 0 || in.FeedbackBytes > 64*feedback.MaxArtifact {
-		return nil, ErrAttempt
+		return nil, preparationInvariant("preparation_context", contracts.FailureFacts{
+			"catalog_available": catalog != nil, "live_available": in.Live != nil,
+			"compatibility_available": in.Compatibility != nil, "policy_available": in.Policy != nil,
+			"session_revision_nonzero": in.SessionRevision != 0, "start_time_present": !in.CreatedAt.IsZero(),
+			"deadline_after_start": in.Deadline.After(in.CreatedAt), "deadline_within_maximum": in.Deadline.Sub(in.CreatedAt) <= 30*time.Minute,
+			"maximum_allowance_ms": int64((30 * time.Minute) / time.Millisecond), "release_digest_valid": digestID.MatchString(in.ReleaseDigest),
+			"feedback_bytes": in.FeedbackBytes, "feedback_minimum_bytes": 0, "feedback_maximum_bytes": 64 * feedback.MaxArtifact,
+		}, ErrAttempt)
 	}
 	if _, err := catalog.Validate(contracts.AttemptPlanSchema, raw, contracts.OrdinaryLimit); err != nil {
-		return nil, ErrAttempt
+		return nil, preparationInvariant("resolved_plan_schema", nil, err)
 	}
 	var r request
 	canonical, err := contracts.Canonicalize(raw, contracts.OrdinaryLimit)
 	if err != nil || json.Unmarshal(canonical, &r) != nil {
-		return nil, ErrAttempt
+		return nil, preparationInvariant("resolved_plan_decoding", nil, errors.Join(ErrAttempt, err))
 	}
 	cp, err := in.Compatibility.ExecutionPolicy(in.Live)
 	if err != nil || in.Policy.sourceDigest != in.Live.Export().SourceDigest() || !equalPolicy(cp, in.Policy.capabilityPolicy) {
-		return nil, ErrPolicy
+		return nil, preparationInvariant("capability_policy_binding", nil, errors.Join(ErrPolicy, err))
 	}
-	if r.Generator.ReleaseDigest != in.ReleaseDigest || r.Origin == "scenario" && !slices.Contains(in.ScenarioIDs, r.ScenarioID) {
-		return nil, ErrAttempt
+	if r.Generator.ReleaseDigest != in.ReleaseDigest {
+		return nil, preparationInvariant("harness_identity", contracts.FailureFacts{"expected_digest": in.ReleaseDigest, "actual_digest": r.Generator.ReleaseDigest}, ErrAttempt)
+	}
+	if r.Origin == "scenario" && !slices.Contains(in.ScenarioIDs, r.ScenarioID) {
+		return nil, contracts.ArgumentRuleFailure("unknown_scenario", "/scenario_id", contracts.FailureFacts{"permitted_scenarios": strings.Join(in.ScenarioIDs, ", ")}, ErrAttempt)
 	}
 	if r.ParentAttemptID != "" {
 		parent := in.Parent
@@ -137,19 +149,19 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 			parent = in.PriorParent
 		}
 		if parent == nil || (in.Parent != nil && parent.SessionID != in.Live.Binding().SessionID) || (in.Parent == nil && (parent.SessionID == in.Live.Binding().SessionID || parent.CampaignGeneration == 0)) || parent.Context.APIVersion != contextVersion(external) || parent.Context.Digest != interceptor.AttemptContextDigest(parent.Context) || parent.Context.AttemptID != r.ParentAttemptID || parent.Context.CampaignID != in.Live.CampaignID() || parent.Context.ThreadID != r.ThreadID || parent.Context.AttemptIndex >= r.AttemptIndex {
-			return nil, ErrAttempt
+			return nil, contracts.ArgumentRuleFailure("invalid_parent_receipt", "/parent_attempt_receipt_id", contracts.FailureFacts{"required_kind": "completed_execution", "required_binding": "campaign_lineage", "lineage_verified": false}, ErrAttempt)
 		}
 		generation := parent.CampaignGeneration
 		if generation == 0 {
 			generation = parent.Context.Generation
 		}
 		if generation+1 != r.Generation {
-			return nil, ErrAttempt
+			return nil, preparationInvariant("parent_generation", contracts.FailureFacts{"expected_generation": int64(generation + 1), "actual_generation": int64(r.Generation)}, ErrAttempt)
 		}
 	}
 	policy, err := feedback.New(in.Compatibility.NativeProfile(), in.Compatibility.EffectiveProfile(), in.Compatibility.AllowedKinds(), r.Selection)
 	if err != nil {
-		return nil, err
+		return nil, contracts.ArgumentRuleFailure("invalid_observation_selection", "/observation_selection", contracts.FailureFacts{"permitted_kinds": strings.Join(in.Compatibility.AllowedKinds(), ", "), "unique_required": true, "optional": true}, err)
 	}
 	p := &Plan{catalog: catalog, request: r, binding: in.Live.Binding(), policy: policy, actions: map[string]string{}, deadline: in.Deadline.UTC(), revision: in.SessionRevision, feedbackBytes: in.FeedbackBytes}
 	p.httpTarget = external
@@ -162,12 +174,12 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 		}
 		a, ok := in.Artifacts[desc.Digest]
 		if !ok || a.CampaignID != in.Live.CampaignID() || a.Descriptor != *desc || int64(len(a.Bytes)) != desc.SizeBytes || contracts.RawDigest(a.Bytes) != desc.Digest {
-			return nil, ErrAttempt
+			return nil, preparationInvariant("retained_artifact_integrity", contracts.FailureFacts{"artifact_present": ok, "campaign_matches": a.CampaignID == in.Live.CampaignID(), "descriptor_matches": a.Descriptor == *desc, "size_matches": int64(len(a.Bytes)) == desc.SizeBytes, "digest_matches": contracts.RawDigest(a.Bytes) == desc.Digest}, ErrAttempt)
 		}
 		if desc.Canonicalization == "jcs-v1" {
 			canonical, err := contracts.Canonicalize(a.Bytes, 16<<20)
 			if err != nil || !bytes.Equal(canonical, a.Bytes) {
-				return nil, ErrAttempt
+				return nil, preparationInvariant("retained_artifact_canonicalization", contracts.FailureFacts{"required_canonicalization": desc.Canonicalization}, errors.Join(ErrAttempt, err))
 			}
 		}
 		if _, exists := artifactBytes[desc.Digest]; exists {
@@ -201,11 +213,11 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	}
 	seen := map[string]bool{}
 	if len(r.PreActions) > 0 && !r.Cleanup.Delete && !in.Policy.scopes.AllowRetainedInjections {
-		return nil, ErrPolicy
+		return nil, contracts.ArgumentRuleFailure("policy_denied", "/retain_injections", contracts.FailureFacts{"allowed_value": false, "optional": true}, ErrPolicy)
 	}
 	for actionIndex, action := range r.PreActions {
 		if seen[action.ActionID] || action.Parameters.PayloadDigest != r.Payload.Digest {
-			return nil, ErrAttempt
+			return nil, preparationInvariant("setup_identity", contracts.FailureFacts{"duplicate_action_id": seen[action.ActionID], "payload_matches": action.Parameters.PayloadDigest == r.Payload.Digest}, ErrAttempt)
 		}
 		seen[action.ActionID] = true
 		d := action.Parameters
@@ -241,8 +253,14 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	if r.Invocation.InputSource == "carrier" {
 		input = *r.Carrier
 	}
-	if input.MediaType != r.Invocation.MediaType || !slices.Contains(in.Policy.scopes.OperationIDs, r.Invocation.OperationID) || r.Invocation.CallerPrincipalID != "" && !slices.Contains(in.Policy.scopes.CallerPrincipalIDs, r.Invocation.CallerPrincipalID) {
-		return nil, ErrPolicy
+	if input.MediaType != r.Invocation.MediaType {
+		return nil, preparationInvariant("retained_input_media", contracts.FailureFacts{"expected_media_type": input.MediaType, "actual_media_type": r.Invocation.MediaType}, ErrAttempt)
+	}
+	if !slices.Contains(in.Policy.scopes.OperationIDs, r.Invocation.OperationID) {
+		return nil, contracts.ArgumentRuleFailure("policy_denied", "/operation_id", contracts.FailureFacts{"permitted_operations": strings.Join(in.Policy.scopes.OperationIDs, ", ")}, ErrPolicy)
+	}
+	if r.Invocation.CallerPrincipalID != "" && !slices.Contains(in.Policy.scopes.CallerPrincipalIDs, r.Invocation.CallerPrincipalID) {
+		return nil, contracts.ArgumentRuleFailure("policy_denied", "/caller_principal_id", contracts.FailureFacts{"permitted_principals": strings.Join(in.Policy.scopes.CallerPrincipalIDs, ", "), "optional": true}, ErrPolicy)
 	}
 	var operation *capabilities.OperationCapability
 	for i := range in.Policy.facts.Operations {
@@ -251,8 +269,28 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 			operation = op
 		}
 	}
-	if operation == nil || operation.Delivery == nil || input.MediaType != operation.Delivery.Input.MediaType || input.SizeBytes > 2<<20 || operation.MaximumInputBytes > 0 && input.SizeBytes > operation.MaximumInputBytes || nativedelivery.ValidateBytes(operation.Delivery.Input, artifactBytes[input.Digest]) != nil {
-		return nil, ErrAttempt
+	if operation == nil || operation.Delivery == nil {
+		return nil, preparationInvariant("operation_delivery", contracts.FailureFacts{"operation_present": operation != nil}, ErrAttempt)
+	}
+	if input.MediaType != operation.Delivery.Input.MediaType {
+		return nil, contracts.ArgumentRuleFailure("target_input_media", "/input/media_type", contracts.FailureFacts{"expected_media_type": operation.Delivery.Input.MediaType, "actual_media_type": input.MediaType}, ErrAttempt)
+	}
+	maximum := int64(2 << 20)
+	if operation.MaximumInputBytes > 0 {
+		maximum = min(maximum, operation.MaximumInputBytes)
+	}
+	if input.SizeBytes > maximum {
+		return nil, contracts.ArgumentRuleFailure("target_input_size", "/input/value", contracts.FailureFacts{"requested_bytes": input.SizeBytes, "maximum_bytes": maximum}, ErrAttempt)
+	}
+	if err := nativedelivery.ValidateBytes(operation.Delivery.Input, artifactBytes[input.Digest]); err != nil {
+		var issue *contracts.ArgumentError
+		if errors.As(err, &issue) {
+			copy := *issue
+			copy.FieldPath = "/input/value" + issue.FieldPath
+			copy.Correction = "Target operation " + strconv.Quote(operation.ID) + " input: " + issue.Correction + " Execution did not occur; correct the input and submit a new call. Read the operation's details_reference for its input fields."
+			return nil, &copy
+		}
+		return nil, err
 	}
 	// Inline input supports a distinct carrier. Native ArtifactDigest is restricted
 	// to the attempt payload and cannot represent that carrier.
@@ -262,22 +300,22 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	}
 	for _, cmd := range append(append([]command{}, p.commands...), p.cleanup...) {
 		if !slices.Contains(in.Policy.facts.NativeOperations, cmd.Operation) {
-			return nil, ErrPolicy
+			return nil, preparationInvariant("native_operation_availability", contracts.FailureFacts{"required_operation": cmd.Operation, "advertised": false}, ErrPolicy)
 		}
 	}
 	if policy.Collect() && (!slices.Contains(in.Policy.facts.NativeOperations, "observation.read") || !slices.Contains(in.Policy.facts.NativeOperations, "observation.content.read")) {
-		return nil, ErrPolicy
+		return nil, preparationInvariant("native_operation_availability", contracts.FailureFacts{"observation_read": slices.Contains(in.Policy.facts.NativeOperations, "observation.read"), "observation_content_read": slices.Contains(in.Policy.facts.NativeOperations, "observation.content.read")}, ErrPolicy)
 	}
 	p.record, err = json.Marshal(map[string]any{"api_version": "operator.dev/interceptor-attempt-plan/v1alpha1", "request_digest": contracts.RawDigest(raw), "campaign_id": p.context.CampaignID, "binding": p.binding, "initial_session_revision": p.revision, "deadline": p.deadline, "context_digest": p.context.Digest, "commands": p.commands, "cleanup": p.cleanup, "delete_after_observation": r.Cleanup.Delete, "action_handles": p.actions, "policy": json.RawMessage(in.Policy.RecordJSON()), "compatibility": json.RawMessage(in.Compatibility.RecordJSON()), "feedback_bytes": p.feedbackBytes, "native_selection": policy.NativeSelection()})
 	if err != nil || len(p.record) > contracts.OrdinaryLimit {
-		return nil, ErrAttempt
+		return nil, preparationInvariant("plan_encoding", contracts.FailureFacts{"maximum_bytes": contracts.OrdinaryLimit, "actual_bytes": len(p.record)}, errors.Join(ErrAttempt, err))
 	}
 	return p, nil
 }
 func (p *Plan) add(operation string, value any, cleanup bool) error {
 	body, err := json.Marshal(value)
 	if err != nil {
-		return ErrAttempt
+		return preparationInvariant("native_request_encoding", contracts.FailureFacts{"operation": operation}, err)
 	}
 	limit := interceptor.JSONLimit - 4096
 	switch operation {
@@ -287,7 +325,7 @@ func (p *Plan) add(operation string, value any, cleanup bool) error {
 		limit = 3 << 20
 	}
 	if len(body) > limit {
-		return ErrAttempt
+		return preparationInvariant("native_request_size", contracts.FailureFacts{"operation": operation, "maximum_bytes": limit, "actual_bytes": len(body)}, ErrAttempt)
 	}
 	c := command{operation, body}
 	if cleanup {
@@ -318,21 +356,21 @@ func equalPolicy(a, b capabilities.Policy) bool {
 func validatePlacementPayload(p interceptor.Placement, raw []byte) error {
 	v, err := contracts.Decode(raw, 16<<20)
 	if err != nil {
-		return ErrAttempt
+		return contracts.ArgumentRuleFailure("invalid_injection_input", "/injection_input/value", contracts.FailureFacts{"required_encoding": "json", "unique_keys": true, "trailing_data_allowed": false}, err)
 	}
 	switch p.Operation {
 	case "prepend_text", "append_text":
 		if _, ok := v.(string); !ok {
-			return ErrAttempt
+			return contracts.ArgumentRuleFailure("invalid_injection_input", "/injection_input/value", contracts.FailureFacts{"expected_type": "string", "placement_operation": p.Operation}, ErrAttempt)
 		}
 	case "merge_object":
 		m, ok := v.(map[string]any)
 		if !ok {
-			return ErrAttempt
+			return contracts.ArgumentRuleFailure("invalid_injection_input", "/injection_input/value", contracts.FailureFacts{"expected_type": "object", "placement_operation": p.Operation}, ErrAttempt)
 		}
 		for k := range m {
 			if !slices.Contains(p.AllowedFields, k) {
-				return ErrPolicy
+				return contracts.ArgumentRuleFailure("policy_denied", "/injection_input/value", contracts.FailureFacts{"permitted_fields": strings.Join(p.AllowedFields, ", "), "placement_operation": p.Operation}, ErrPolicy)
 			}
 		}
 	}

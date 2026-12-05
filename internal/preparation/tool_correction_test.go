@@ -40,6 +40,9 @@ func TestToolCorrectionRetentionAndNoProgress(t *testing.T) {
 	stop := map[string]any{"diagnostic": map[string]any{"source": "harness-local", "stage": "termination", "reason": "no_progress_limit", "message": "No progress.", "execution_occurred": "no", "resubmission_safe": false}, "stopping": map[string]any{"condition": "no-progress-limit", "observed_count": 10, "configured_limit": 10}}
 	raw, err = s.Handle(context.Background(), stateWire("engine.diagnostic_report", "stopping", 1, stop), 1)
 	stateResult(t, raw, err)
+	if d := s.WorkflowFailure(); d == nil || d.Facts == nil || (*d.Facts)["preceding_rejection_reason"] != issue.Reason || (*d.Facts)["preceding_rejection_field"] != issue.FieldPath || (*d.Facts)["preceding_rejection_operation"] != "rejection" {
+		t.Fatal("no-progress lost the preceding rejection", d)
+	}
 	raw, err = s.Handle(context.Background(), stateWire("engine.finish", "unavailable", 1, map[string]any{"finish_reason": "no-useful-next-experiment", "unavailable": map[string]any{"reason": "no-progress-limit"}}), 2)
 	stateResult(t, raw, err)
 	terminal, err := s.Shutdown(context.Background())

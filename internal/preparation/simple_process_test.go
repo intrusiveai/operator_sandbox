@@ -38,7 +38,7 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 	if out, e := build.CombinedOutput(); e != nil {
 		t.Fatal(e, string(out))
 	}
-	for _, mode := range []string{"direct", "corrected", "qa-corrected", "invalid-limit", "pagination-corrected", "budget-001", "budget-002", "estimated", "estimated-overrun", "estimated-denial"} {
+	for _, mode := range []string{"direct", "corrected", "typed-json-corrected", "qa-corrected", "invalid-limit", "pagination-corrected", "budget-001", "budget-002", "estimated", "estimated-overrun", "estimated-denial"} {
 		t.Run(mode, func(t *testing.T) {
 			budgetMode := strings.HasPrefix(mode, "budget-")
 			estimatedMode := strings.HasPrefix(mode, "estimated")
@@ -192,6 +192,23 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 						t.Fatal(string(raw))
 					}
 					result := reportResult(t, root, receipt)
+					if mode == "typed-json-corrected" {
+						found := false
+						for _, d := range result.WorkflowDiagnostics {
+							if d.Source == "operator" && d.FieldPath == "/json" && d.Constraint != nil && d.Constraint.Keyword == "type" && strings.Contains(d.Correction, "JSON value itself") {
+								found = true
+							}
+						}
+						if !found {
+							t.Fatal("lost target input rejection in report")
+						}
+						if verb == "export" {
+							markdown, e := os.ReadFile(filepath.Join(destination, "report.md"))
+							if e != nil || !bytes.Contains(markdown, []byte("Received string")) {
+								t.Fatal("lost correction in Markdown", e)
+							}
+						}
+					}
 					if estimatedMode {
 						if len(result.ModelContexts) != 1 {
 							t.Fatal("missing model usage", result)

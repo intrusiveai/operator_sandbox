@@ -91,6 +91,24 @@ base64, and `artifact` a committed artifact handle where allowed. JSON null is a
 supplied value, subject to the target contract. Native objects MUST NOT be encoded
 as JSON strings to avoid schema work; legitimate string-valued JSON stays valid.
 
+Every model-value position in authoritative schemas and provider projections
+MUST explicitly declare a type, enum/constant or typed alternatives. Arbitrary
+JSON MUST use `anyOf` with object, array, string, number, integer, boolean and
+null branches; overlapping number/integer branches MUST NOT use `oneOf`.
+Conditional rule operands may inherit their enclosing value type. Placement
+values MUST declare object. Generation MUST preserve recursive runtime bounds
+and MUST NOT depend on a serving parser treating an untyped field as JSON.
+
+Operator MUST reject incompatible target input without coercion. The producer
+MUST preserve the failing schema rule, model-facing field and expected/observed
+types, including JSON-string versus object/array mistakes. Target-schema
+constraint identifiers MUST resolve only to admitted target input contracts.
+Corrections MUST include safe bounded required-field/type metadata where
+available and identify the operation's input details reference. Missing argument
+diagnostics MUST retain the error class as an internal failure, never fabricate a
+model-correctable cause. Corrected submissions require a new identity; neither
+rejection nor correction may replay an executed attempt.
+
 JSON uses `application/json`; any explicit JSON media type MUST equal that value.
 Text defaults to `text/plain`; binary requires `media_type`; artifact handles
 forbid overriding media type. Artifact publication requires explicit `media_type`

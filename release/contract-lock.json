@@ -1,7 +1,7 @@
 {
   "api_version": "operator.dev/host-contract-lock/v2",
   "package": {
-    "package_version": "0.14.0",
-    "package_digest": "sha256:53fad12323035d6ee49813d0eb4063086428c7ae4af6e8e820c81ec6e771b723"
+    "package_version": "0.14.1",
+    "package_digest": "sha256:3b05ee724678cc12520ab62de5f8bb9819fc1c1516ff1ee26d440b311ee231d9"
   }
 }

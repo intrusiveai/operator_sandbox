@@ -85,6 +85,8 @@ func (c *Catalog) schemaArgumentIssue(err error) *ArgumentError {
 	parts := append([]string{}, e.InstanceLocation...)
 	var fields []string
 	switch k := e.ErrorKind.(type) {
+	case *kind.Type:
+		result.Facts = &FailureFacts{"expected_type": strings.Join(k.Want, " or "), "actual_type": k.Got}
 	case *kind.Required:
 		fields = append(fields, k.Missing...)
 	case *kind.AdditionalProperties:
@@ -110,11 +112,60 @@ func (c *Catalog) schemaArgumentIssue(err error) *ArgumentError {
 	}
 	uri, path, _ := strings.Cut(e.SchemaURL, "#")
 	ref := &SchemaConstraint{Schema: uri, Path: path, Keyword: keyword}
-	if correction, ok := c.ConstraintCorrectionWithFields(ref, result.UnsupportedFields); ok {
+	if correction, ok := c.constraintCorrection(ref, result.UnsupportedFields, result.Facts); ok {
 		result.Correction = correction
 		result.Constraint = ref
 	}
 	return result
+}
+
+// TargetInputSchemaID binds a diagnostic rule to the reviewed target schema,
+// rather than a model-supplied expectation or an installed tool-schema rule.
+func TargetInputSchemaID(schema map[string]any) string {
+	raw, _ := json.Marshal(schema)
+	return "urn:operator:target-input:" + RawDigest(raw)
+}
+
+// TargetInputArgumentIssue reuses the shared formatter with an admitted target
+// schema. Callers must not provide submitted payloads as the schema.
+func TargetInputArgumentIssue(schema map[string]any, cause error) *ArgumentError {
+	raw, _ := json.Marshal(schema)
+	c := &Catalog{sources: map[string][]byte{TargetInputSchemaID(schema): raw}}
+	issue := c.schemaArgumentIssue(cause)
+	issue.Cause = cause
+	issue.Reason = "target_input_invalid"
+	if required, ok := schema["required"].([]any); ok {
+		props, _ := schema["properties"].(map[string]any)
+		entries := []string{}
+		omitted := 0
+		for _, value := range required {
+			name, ok := value.(string)
+			if _, safe := SafeArgumentPath("/" + strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")); !ok || !safe || len(name) > 64 || len(entries) >= 8 {
+				omitted++
+				continue
+			}
+			prop, _ := props[name].(map[string]any)
+			kind, _ := prop["type"].(string)
+			if kind == "" {
+				kind = "see input contract"
+			}
+			entries = append(entries, strconv.Quote(name)+": "+kind)
+		}
+		sort.Strings(entries)
+		if len(entries) > 0 {
+			issue.Correction += " Required input fields (names/types): " + strings.Join(entries, ", ") + "."
+		}
+		if omitted > 0 {
+			issue.Correction += fmt.Sprintf(" %d required fields omitted for safety or size; read the operation's details_reference.", omitted)
+		}
+	}
+	return issue
+}
+
+func TargetInputConstraintCorrection(schema map[string]any, ref *SchemaConstraint, fields *UnsupportedFields, facts *FailureFacts) (string, bool) {
+	raw, _ := json.Marshal(schema)
+	c := &Catalog{sources: map[string][]byte{TargetInputSchemaID(schema): raw}}
+	return c.constraintCorrection(ref, fields, facts)
 }
 
 func (p *Protocol) ConstraintCorrection(ref *SchemaConstraint) (string, bool) {
@@ -123,10 +174,16 @@ func (p *Protocol) ConstraintCorrection(ref *SchemaConstraint) (string, bool) {
 func (p *Protocol) ConstraintCorrectionWithFields(ref *SchemaConstraint, fields *UnsupportedFields) (string, bool) {
 	return p.catalog.ConstraintCorrectionWithFields(ref, fields)
 }
+func (p *Protocol) ConstraintCorrectionWithDetails(ref *SchemaConstraint, fields *UnsupportedFields, facts *FailureFacts) (string, bool) {
+	return p.catalog.constraintCorrection(ref, fields, facts)
+}
 func (c *Catalog) ConstraintCorrection(ref *SchemaConstraint) (string, bool) {
 	return c.ConstraintCorrectionWithFields(ref, nil)
 }
 func (c *Catalog) ConstraintCorrectionWithFields(ref *SchemaConstraint, fields *UnsupportedFields) (string, bool) {
+	return c.constraintCorrection(ref, fields, nil)
+}
+func (c *Catalog) constraintCorrection(ref *SchemaConstraint, fields *UnsupportedFields, facts *FailureFacts) (string, bool) {
 	if ref == nil || len(ref.Path) > 2048 {
 		return "", false
 	}
@@ -185,7 +242,18 @@ func (c *Catalog) ConstraintCorrectionWithFields(ref *SchemaConstraint, fields *
 		}
 		return unsupportedCorrection(n, fields), true
 	}
-	return schemaCorrection(n, ref.Keyword), true
+	correction := schemaCorrection(n, ref.Keyword)
+	if ref.Keyword == "type" && facts != nil {
+		actual, _ := (*facts)["actual_type"].(string)
+		switch actual {
+		case "null", "object", "array", "string", "number", "boolean":
+			correction += " Received " + actual + "."
+			if actual == "string" && (n["type"] == "object" || n["type"] == "array") {
+				correction += " Send the JSON value itself, not a JSON-encoded string."
+			}
+		}
+	}
+	return correction, true
 }
 
 func schemaCorrection(n map[string]any, k string) string {

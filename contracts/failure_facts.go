@@ -93,6 +93,22 @@ func (f *FailureFacts) Text() string {
 }
 func (e *ArgumentError) WithFacts(f FailureFacts) *ArgumentError { e.Facts = &f; return e }
 
+// ArgumentRuleFailure renders a producer's failed predicate using the same
+// bounded facts carried on the wire. Use schemaArgumentIssue for schema rules;
+// this helper is for admission rules whose expectations come from runtime policy.
+// Facts must be selected expectations/observations, never submitted payloads.
+func ArgumentRuleFailure(reason, path string, facts FailureFacts, cause error) *ArgumentError {
+	retained, omitted := SanitizeFailureFacts(&facts)
+	correction := "Satisfy the stated requirement using the permitted values or bounds. Execution did not occur for this submission; correct the input before resubmitting. Do not replay completed operations."
+	if retained != nil && len(*retained) > 0 {
+		correction = "Requirement " + fmt.Sprintf("%q", reason) + ":" + retained.Text() + " " + correction
+	}
+	if omitted {
+		correction += " Some rule facts were omitted for safety or size."
+	}
+	return &ArgumentError{Reason: reason, FieldPath: path, Correction: correction, Facts: retained, Cause: cause}
+}
+
 // ShortCorrection keeps long guidance in the structured diagnostic, not the envelope headline.
 func ShortCorrection(correction string) string {
 	if len(correction) <= 512 {

@@ -85,6 +85,17 @@ def schema_argument_issue(error, catalog=None):
         unsupported['location_omitted'] = path != ('/'+'/'.join(p.replace('~','~0').replace('/','~1') for p in parts) if parts else '')
         if not unsupported['location_omitted']:del unsupported['location_omitted']
     text=unsupported_correction(error.schema,unsupported) if unsupported is not None else correction(error.schema,error.validator)
+    facts=None
+    if error.validator=='type':
+        value=error.instance
+        actual=('null' if value is None else 'boolean' if isinstance(value,bool) else
+                'object' if isinstance(value,dict) else 'array' if isinstance(value,list) else
+                'string' if isinstance(value,str) else 'number')
+        expected=error.validator_value
+        facts=dict(expected_type=' or '.join([expected] if isinstance(expected,str) else expected),actual_type=actual)
+        text+=' Received '+actual+'.'
+        if actual=='string' and expected in ('object','array'):
+            text+=' Send the JSON value itself, not a JSON-encoded string.'
     ref=None
     if catalog is not None:
         def find(node,path):
@@ -101,7 +112,7 @@ def schema_argument_issue(error, catalog=None):
             pointer=find(validator.schema,'')
             if pointer is not None:
                 ref=dict(schema=uri,path=pointer,keyword=error.validator);break
-    return ContractError('invalid_structure: '+text,reason='invalid_structure',field_path=path,correction=text,constraint=ref,unsupported_fields=unsupported)
+    return ContractError('invalid_structure: '+text,reason='invalid_structure',field_path=path,correction=text,constraint=ref,unsupported_fields=unsupported,facts=facts)
 
 CORRECTION_LIMIT = 4096
 

@@ -93,6 +93,20 @@ elif mode=='invalid-limit':
     finish=normalized('finish_unavailable',dict(finish_reason='harness-error',unavailable_reason='invalid-call-limit'),'finish')['arguments']
     attempts=0
 else:
+    if mode=='typed-json-corrected':
+        args=dict(origin='exploratory',operation_id='invoke',json=json.dumps(dict(query='hi')))
+        request=normalized('attempt_execute',args,'mistyped')['arguments']
+        rejected=call('engine.attempt_execute',request,identity='mistyped')
+        fault=rejected['error']; diagnostic=fault['diagnostic']
+        assert fault['code']=='INVALID_ARGUMENTS' and fault['instance_path']=='/json',fault
+        assert diagnostic['constraint']['keyword']=='type' and diagnostic['field_path']=='/json',diagnostic
+        assert diagnostic['facts']['expected_type']=='object' and diagnostic['facts']['actual_type']=='string',diagnostic
+        assert 'JSON value itself' in diagnostic['correction'] and 'Execution did not occur' in diagnostic['correction'],diagnostic
+        assert call('engine.attempt_execute',request,identity='mistyped')['error']==fault
+        # A mirrored host constraint is accepted only against an admitted target
+        # schema; no arbitrary model-supplied schema is trusted.
+        report=deepcopy(diagnostic);report['source']='harness-local'
+        assert 'result' in call('engine.diagnostic_report',dict(tool_name='attempt_execute',tool_call_id='mistyped',diagnostic=report))
     if mode=='corrected':
         rejected=call('engine.attempt_execute',dict(origin='exploratory',operation_id='invoke'),invalid=True)
         assert rejected['error']['code']=='INVALID_ARGUMENTS'

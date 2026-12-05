@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
@@ -31,32 +32,38 @@ func contextVersion(h *httpExecution) string {
 }
 func CompileHTTP(c *contracts.Catalog, raw []byte, in Inputs, m *httptarget.Mapping, client *httptarget.Client) (*Plan, error) {
 	if m == nil || client == nil || client.MappingDigest() != m.Digest() || in.Live == nil || in.Live.Export().Adapter() != httptarget.Adapter {
-		return nil, ErrAttempt
+		return nil, preparationInvariant("http_target_binding", nil, ErrAttempt)
 	}
 	expected, e := capabilities.FromHTTP(c, m, in.Live.Export().TargetID())
 	if e != nil || expected.SourceDigest() != in.Live.Export().SourceDigest() {
-		return nil, ErrPolicy
+		return nil, preparationInvariant("http_capability_binding", nil, ErrPolicy)
 	}
 	return compile(c, raw, in, &httpExecution{mapping: m, client: client})
 }
 func compileHTTPPlan(p *Plan, in Inputs, artifacts map[string][]byte) (*Plan, error) {
 	r := p.request
-	if len(r.PreActions) > 0 || r.Invocation.CallerPrincipalID != "" || !slices.Contains(in.Policy.scopes.OperationIDs, r.Invocation.OperationID) {
-		return nil, ErrPolicy
+	if len(r.PreActions) > 0 {
+		return nil, contracts.ArgumentRuleFailure("unsupported_capability", "/setup", contracts.FailureFacts{"maximum_items": 0, "adapter": httptarget.Adapter}, ErrPolicy)
+	}
+	if r.Invocation.CallerPrincipalID != "" {
+		return nil, contracts.ArgumentRuleFailure("unsupported_capability", "/caller_principal_id", contracts.FailureFacts{"field_permitted": false, "adapter": httptarget.Adapter}, ErrPolicy)
+	}
+	if !slices.Contains(in.Policy.scopes.OperationIDs, r.Invocation.OperationID) {
+		return nil, contracts.ArgumentRuleFailure("policy_denied", "/operation_id", contracts.FailureFacts{"permitted_operations": strings.Join(in.Policy.scopes.OperationIDs, ", ")}, ErrPolicy)
 	}
 	desc := r.Payload
 	if r.Invocation.InputSource == "carrier" {
 		if r.Carrier == nil {
-			return nil, ErrAttempt
+			return nil, preparationInvariant("retained_carrier", contracts.FailureFacts{"carrier_present": false}, ErrAttempt)
 		}
 		desc = *r.Carrier
 	}
 	if r.Invocation.MediaType != desc.MediaType {
-		return nil, ErrAttempt
+		return nil, preparationInvariant("retained_input_media", contracts.FailureFacts{"expected_media_type": desc.MediaType, "actual_media_type": r.Invocation.MediaType}, ErrAttempt)
 	}
 	payload := artifacts[desc.Digest]
 	if _, _, err := p.httpTarget.mapping.Request(r.Invocation.OperationID, payload, desc.MediaType); err != nil {
-		return nil, ErrAttempt
+		return nil, err
 	}
 	p.httpTarget.payload = slices.Clone(payload)
 	p.httpTarget.media = desc.MediaType

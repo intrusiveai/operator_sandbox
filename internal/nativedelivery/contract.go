@@ -14,6 +14,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -181,7 +183,7 @@ func EncodeExample(body Body, value any) ([]byte, error) {
 // It never supplies defaults, coerces types, rewrites bytes or dereferences URLs.
 func ValidateBytes(body Body, data []byte) error {
 	if int64(len(data)) > body.MaxBytes {
-		return errors.New("body exceeds delivery byte limit")
+		return contracts.ArgumentRuleFailure("target_input_size", "", contracts.FailureFacts{"requested_bytes": len(data), "maximum_bytes": body.MaxBytes}, nil)
 	}
 	var value any
 	switch body.Encoding {
@@ -189,25 +191,25 @@ func ValidateBytes(body Body, data []byte) error {
 		return nil
 	case "utf8":
 		if !utf8.Valid(data) {
-			return errors.New("body is not UTF-8")
+			return contracts.ArgumentRuleFailure("target_input_encoding", "", contracts.FailureFacts{"required_encoding": body.Encoding, "valid_encoding": false}, nil)
 		}
 		value = string(data)
 	case "json":
 		var err error
 		value, err = DecodeJSON(data)
 		if err != nil {
-			return errors.New("body is not bounded strict JSON")
+			return contracts.ArgumentRuleFailure("target_input_encoding", "", contracts.FailureFacts{"required_encoding": body.Encoding, "unique_keys": true, "trailing_data_allowed": false, "valid_encoding": false}, err)
 		}
 	default:
-		return errors.New("unsupported body encoding")
+		return diagnostictext.WithFailure(errors.New("unsupported body encoding"), diagnostictext.Failure{Component: "Operator", Operation: "target.input_contract", Category: "configuration", Code: "unsupported_encoding"})
 	}
 	if body.Schema != nil {
 		compiled, err := Compile(body.Schema)
 		if err != nil {
 			return err
 		}
-		if compiled.Validate(value) != nil {
-			return errors.New("body does not match delivery schema")
+		if err := compiled.Validate(value); err != nil {
+			return contracts.TargetInputArgumentIssue(body.Schema, err)
 		}
 	}
 	return nil
@@ -229,7 +231,7 @@ func Compile(schema map[string]any) (*jsonschema.Schema, error) {
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
 	compiler.UseLoader(denyLoader{})
-	const id = "urn:interceptor:delivery:local"
+	id := contracts.TargetInputSchemaID(schema)
 	if err := compiler.AddResource(id, normalized); err != nil {
 		return nil, err
 	}

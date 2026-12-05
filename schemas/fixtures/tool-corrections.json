@@ -103,7 +103,7 @@
     "contains": [
       "Expected string"
     ],
-    "correction": "Expected string."
+    "correction": "Expected string. Received number."
   },
   {
     "name": "required",

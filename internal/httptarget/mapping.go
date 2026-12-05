@@ -212,12 +212,24 @@ func (m *Mapping) AllowsAddress(a netip.Addr) bool {
 }
 func (m *Mapping) Request(id string, payload []byte, media string) (Operation, []byte, error) {
 	o, ok := m.Operation(id)
-	if !ok || media != o.InputMediaType() || int64(len(payload)) > o.MaximumInputBytes || !utf8.Valid(payload) {
-		return o, nil, ErrInput
+	if !ok {
+		return o, nil, contracts.ArgumentRuleFailure("unknown_operation", "/operation_id", contracts.FailureFacts{"required_source": "target_operations", "operation_present": false}, ErrInput)
+	}
+	if media != o.InputMediaType() {
+		return o, nil, contracts.ArgumentRuleFailure("target_input_media", "/input/media_type", contracts.FailureFacts{"expected_media_type": o.InputMediaType(), "actual_media_type": media}, ErrInput)
+	}
+	if int64(len(payload)) > o.MaximumInputBytes {
+		return o, nil, contracts.ArgumentRuleFailure("target_input_size", "/input/value", contracts.FailureFacts{"requested_bytes": len(payload), "maximum_bytes": o.MaximumInputBytes}, ErrInput)
+	}
+	if !utf8.Valid(payload) {
+		return o, nil, contracts.ArgumentRuleFailure("target_input_encoding", "/input/value", contracts.FailureFacts{"required_encoding": "utf8", "valid_encoding": false}, ErrInput)
 	}
 	raw, e := construct(o, payload, media)
-	if e != nil || int64(len(raw)) > o.MaximumRequestBytes {
-		return o, nil, ErrInput
+	if e != nil {
+		return o, nil, contracts.ArgumentRuleFailure("target_input_encoding", "/input/value", contracts.FailureFacts{"required_media_type": o.InputMediaType(), "valid_encoding": false}, e)
+	}
+	if int64(len(raw)) > o.MaximumRequestBytes {
+		return o, nil, contracts.ArgumentRuleFailure("target_request_size", "/input/value", contracts.FailureFacts{"requested_bytes": len(raw), "maximum_bytes": o.MaximumRequestBytes}, ErrInput)
 	}
 	return o, raw, nil
 }

@@ -92,7 +92,7 @@
         "schema": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^urn:operator:schema:[a-z0-9-]+:v[0-9a-z]+$"
+          "pattern": "^urn:operator:(schema:[a-z0-9-]+:v[0-9a-z]+|target-input:sha256:[0-9a-f]{64})$"
         },
         "path": {
           "type": "string",

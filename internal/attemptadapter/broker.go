@@ -203,6 +203,7 @@ func (b *Broker) reject(q wireRequest, code string) (reply, error) {
 }
 func (b *Broker) attempt(ctx context.Context, q wireRequest, deadline time.Time) (reply, error) {
 	started := time.Now()
+	originalBody := q.Body
 	if _, _, lookupErr := b.config.Attempts.Tools().Lookup(q.ID); lookupErr == nil {
 		return b.saveRejectedAttempt(q, reply{})
 	}
@@ -211,6 +212,7 @@ func (b *Broker) attempt(ctx context.Context, q wireRequest, deadline time.Time)
 	}
 	resolved, err := b.config.ResolveAttempt(ctx, q.ID, q.Body)
 	if err != nil {
+		err = modelAttemptIssue(err, originalBody)
 		if b.config.Writer.Fence().Err() != nil {
 			return reply{}, err
 		}
@@ -292,6 +294,7 @@ func (b *Broker) attempt(ctx context.Context, q wireRequest, deadline time.Time)
 	}
 	plan, guard, err := b.config.Prepare(ctx, q.Body, deadline)
 	if err != nil {
+		err = modelAttemptIssue(err, originalBody)
 		rejectionCause = err
 		if errors.Is(err, ErrPolicy) {
 			return reject("POLICY_DENIED")

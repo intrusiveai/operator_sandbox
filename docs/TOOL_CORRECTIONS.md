@@ -45,12 +45,15 @@ handles in `observations`. Readable observation handles remain available for
 pagination; follow returned `continuation.arguments` and cite only inspected
 ranges. Hypotheses can be declared directly without preregistration.
 
-Diagnostic `constraint` fields contain an installed schema identifier, JSON
-Pointer and validation keyword. Operator reconstructs the explanation from its
-approved schema bytes. Producer explanations and corrections are retained after
+Diagnostic `constraint` fields contain an installed schema identifier or a
+content-addressed admitted target-input schema identifier, JSON Pointer and
+validation keyword. Operator reconstructs the expectation from its approved
+schema or the selected target's verified input schema; arbitrary submitted
+schemas are never accepted. Type failures also retain expected and observed JSON
+types without copying the rejected value. Producer explanations and corrections are retained after
 credential filtering and
 size bounds, attributed to Harness rather than asserted as host observations.
-Operator does not reinterpret a reason through a reason-to-message table. Unknown
+Runtime admission checks supply the failed rule and bounded expected/observed facts to a shared renderer. Limits and permitted values come from the active policy or configuration. Operator does not reinterpret a reason through a reason-to-message table. Unknown
 but syntactically valid reasons remain identifiable. Invalid internal resolution
 data is a product error; the model
 must not supply hidden campaign identities or canonical receipt fields to fix it.
@@ -67,6 +70,31 @@ The contract includes schema-rule references and no-progress reporting. Deploy a
 matching Harness pinned to the version and exact document hash in
 `release/contract-lock.json`; no source-commit equality is required. Existing
 campaign evidence is not rewritten and failed campaigns never resume.
+
+## Direct JSON input and parser compatibility
+
+`attempt_execute.json`, `artifact_publish.json` and injection `json` explicitly
+declare all JSON types. They accept objects, arrays, strings, numbers, booleans
+and null; target-specific validation still decides which values an operation
+accepts. Send an object as `"json": {"message": "hi"}`, not as an encoded string
+such as `"json": "{\"message\":\"hi\"}"`. Operator does not unwrap strings.
+
+When the target requires an object, the latter is rejected before dispatch with
+the `/json` field, the `type` constraint, expected `object`, actual `string`, and
+instructions to send the JSON value itself. Bounded required field names/types
+and the operation's `details_reference` help construct a correction. Submit a new call for the correction; Harness assigns its operation identity and the previous rejection remains
+retained history. The same protections apply to committed input artifacts.
+
+Schemas cannot restore information lost by an upstream text-only tool parser.
+For example, a parser may convert an unquoted textual `123` or `true` into a
+number or boolean even when the intended JSON value was a string. Preserve native
+JSON types in the serving parser. Operator never guesses the intended type.
+
+An argument rejection without a producer-owned rule/correction is a product
+failure. Operator records its error class and any safe producer explanation,
+closes execution, and preserves owned cleanup rather than issuing an unexplained
+`invalid_arguments` retry instruction. No-progress reports retain the preceding
+rejection's reason, field and operation separately from the stopping counter.
 
 Invalid-call exhaustion uses the existing `invalid-call-limit` condition and
 `invalid_call_limit` reason. Harness reports stage `termination`, actual observed

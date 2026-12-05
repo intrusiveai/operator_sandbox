@@ -3,6 +3,7 @@ package attemptadapter
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
+	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 	"github.com/intrusiveai/operator_sandbox/internal/nativedelivery"
 	"github.com/intrusiveai/operator_sandbox/schemas"
@@ -150,8 +152,15 @@ func TestCompileRejectsInvalidRequestsBeforeEffects(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, raw, in := fixture(t)
-			if _, err := Compile(c, mutate(raw, change), in); err == nil {
+			_, err := Compile(c, mutate(raw, change), in)
+			if err == nil {
 				t.Fatal("invalid attempt compiled")
+			}
+			if diagnostictext.FailureFromError(err) == nil {
+				var issue *contracts.ArgumentError
+				if !errors.As(err, &issue) || issue.Correction == "" {
+					t.Fatalf("argument rejection lost its rule: %T %v", err, err)
+				}
 			}
 		})
 	}
@@ -180,8 +189,12 @@ func TestCompileRejectsInvalidRequestsBeforeEffects(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c, raw, in := fixture(t)
 			change(&in)
-			if _, err := Compile(c, raw, in); err == nil {
+			_, err := Compile(c, raw, in)
+			if err == nil {
 				t.Fatal("invalid facts compiled")
+			}
+			if failure := diagnostictext.FailureFromError(err); failure == nil || failure.Code == "" {
+				t.Fatalf("internal invariant lost its rule: %T %v", err, err)
 			}
 		})
 	}
