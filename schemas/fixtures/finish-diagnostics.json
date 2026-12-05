@@ -10,7 +10,7 @@
       ]
     },
     "path": "/uncertainties/0",
-    "correction": "Supply an uncertainty object with required kind and description; put explanatory prose in description. Expected object."
+    "correction": "Supply an uncertainty object with required kind and description; put explanatory prose in description. Expected object. Received string. Send the JSON value itself, not a JSON-encoded string."
   },
   {
     "name": "missing kind",

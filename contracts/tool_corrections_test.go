@@ -49,7 +49,7 @@ func TestSharedActionableToolCorrections(t *testing.T) {
 				t.Fatal("leak")
 			}
 			if e.Constraint != nil {
-				correction, ok := p.ConstraintCorrectionWithFields(e.Constraint, e.UnsupportedFields)
+				correction, ok := p.ConstraintCorrectionWithDetails(e.Constraint, e.UnsupportedFields, e.Facts)
 				if !ok || correction != e.Correction {
 					t.Fatal("unreconstructible constraint", e)
 				}

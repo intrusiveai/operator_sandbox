@@ -53,8 +53,10 @@ func TestSharedSelectedTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range cases {
+		// Explicit JSON type alternatives add parser hints to the full six-surface
+		// catalog. Keep a bounded size regression check for the actual declaration.
 		b, err := p.ModelToolsSelected(c.Codec, c.Operations, c.Surfaces)
-		if err != nil || len(b) != c.Size || RawDigest(b) != c.Digest || len(b) > 55000 {
+		if err != nil || len(b) != c.Size || RawDigest(b) != c.Digest || len(b) > 70000 {
 			t.Fatal(c.Codec, c.Surfaces, err)
 		}
 	}

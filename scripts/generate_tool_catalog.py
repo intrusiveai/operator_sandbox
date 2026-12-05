@@ -6,6 +6,34 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]/'schemas'
 ID='urn:operator:schema:model-tool-arguments:v1alpha1'
 
+def json_value(description=None):
+    """Explicit parser hints without narrowing the accepted JSON values."""
+    schema={'anyOf':[{'type':kind} for kind in ('object','array','string','number','integer','boolean','null')]}
+    if description is not None: schema['description']=description
+    return schema
+
+
+def type_model_values(node, value_bearing=True):
+    """Annotate value positions, not object maps or Boolean rule operands.
+
+    An unconstrained branch remains any JSON; integer overlaps number only in
+    anyOf. Never turn this union into oneOf or coerce supplied string values.
+    """
+    if not isinstance(node,dict): return node
+    out=deepcopy(node)
+    for group in ('properties','patternProperties'):
+        if group in out:
+            out[group]={key:type_model_values(value) for key,value in out[group].items()}
+    for key in ('items','additionalProperties','propertyNames','contains'):
+        if isinstance(out.get(key),dict): out[key]=type_model_values(out[key])
+    for key in ('anyOf','oneOf','allOf','prefixItems'):
+        if key in out: out[key]=[type_model_values(v, key=='prefixItems' or key in ('anyOf','oneOf') and 'type' not in out) for v in out[key]]
+    for key in ('if','then','else','not'):
+        if key in out: out[key]=type_model_values(out[key],False)
+    if value_bearing and not any(k in out for k in ('type','enum','const','anyOf','oneOf')):
+        out.update(json_value())
+    return out
+
 
 def field(schema, description):
     return dict(deepcopy(schema), description=description)
@@ -30,7 +58,7 @@ def build():
         if '$ref' in value:
             uri,_,fragment=value['$ref'].partition('#');uri=uri or base
             if compact and fragment in ('/$defs/json0','/$defs/json1','/$defs/json2','/$defs/json3'):
-                return {'description':'Bounded JSON value. Runtime validates the selector-specific nesting, property, item and string limits; invalid values are rejected.'}
+                return json_value('Bounded JSON value. Runtime validates the selector-specific nesting, property, item and string limits; invalid values are rejected.')
             key=(uri,fragment)
             if key in trail or uri not in documents:raise ValueError('unresolvable/cyclic tool schema')
             target=documents[uri]
@@ -59,7 +87,7 @@ def build():
         return dict(type='array',maxItems=limit,uniqueItems=True,items=item,description=meaning)
     # Shared model-facing bounds accepted by Bedrock Ergo. These character
     # limits do not replace decoded-byte, configured or target-input checks.
-    content=dict(json=dict(description='Direct JSON content for the target operation or artifact.'),text=dict(type='string',maxLength=716800,description='Direct UTF-8 text content.'),base64=dict(type='string',maxLength=955736,description='Base64-encoded content; supply its media_type.'),artifact=field(handle,'Committed artifact handle returned by artifact_publish.'),media_type=field(media,'Media type of the supplied content.'))
+    content=dict(json=json_value('Direct JSON content for the target operation or artifact; supply the value itself, not a JSON-encoded string.'),text=dict(type='string',maxLength=716800,description='Direct UTF-8 text content.'),base64=dict(type='string',maxLength=955736,description='Base64-encoded content; supply its media_type.'),artifact=field(handle,'Committed artifact handle returned by artifact_publish.'),media_type=field(media,'Media type of the supplied content.'))
     def choice(keys):return dict(oneOf=[dict(required=[key]) for key in keys])
     def content_rules(artifact=True):
         keys=['json','text','base64']+(['artifact'] if artifact else [])
@@ -76,6 +104,7 @@ def build():
             for x in v:native_keys(x)
         elif isinstance(v,dict):
             props=v.get('properties',{})
+            if 'placement' in props: props['placement']['type']='object'
             if {'service','collection','key'} <= props.keys():
                 record_key=dict(deepcopy(props['key']),description='Existing record key from the selected state collection details_reference.')
                 database_key=dict(description='Exactly the database policy key columns, with non-null scalar values.',type='object',minProperties=1,maxProperties=16,propertyNames=dict(type='string',minLength=1,maxLength=128),additionalProperties={'type':['string','number','boolean']})
@@ -98,7 +127,7 @@ def build():
     props['retain_injections']['description']='Omit without nonempty setup; even false is forbidden then. With setup, default false; true retains injections until deletion or cleanup.'
     props['observations']['description']='Permitted observation kinds to collect; omission selects the configured feedback default.'
     props['injection']=field(object_schema({k:deepcopy(v) for k,v in content.items() if k in ('json','artifact')},[]), 'Injection content: exactly one direct json or committed application/json artifact of purpose payload. Text and base64 are not accepted.')
-    props['injection']['properties']['json']['description']='Direct JSON injection content, at most 16 nested containers and 1 MiB canonical bytes; selected surface limits may be smaller.'
+    props['injection']['properties']['json']['description']='Direct JSON injection value, not JSON-encoded text; at most 16 nested containers and 1 MiB canonical bytes; selected surface limits may be smaller.'
     props['injection']['properties']['artifact']['description']='Committed application/json artifact of purpose payload; other purposes are forbidden.'
     props['injection']['oneOf']=[{'required':['json']},{'required':['artifact']}]
     attempt=object_schema(props,['origin','operation_id'])
@@ -203,15 +232,16 @@ def build():
         return out
     branches=[]
     for name,description,operations,arguments in sorted(entries):
+        arguments=type_model_values(arguments)
         branch=object_schema(dict(name={'const':name},arguments=arguments))
         provider=compact_schema(arguments)
         # A JSON value's precise recursive bounds are checked at runtime.
         def compact_json(v):
             if isinstance(v,list):return [compact_json(x) for x in v]
             if not isinstance(v,dict):return v
-            if 'oneOf' in v and any(isinstance(x,dict) and x.get('type')=='null' for x in v['oneOf']):return {'description':'JSON; runtime checks nesting and size.'}
+            if 'oneOf' in v and any(isinstance(x,dict) and x.get('type')=='null' for x in v['oneOf']):return json_value('JSON; runtime checks nesting and size.')
             out={k:compact_json(x) for k,x in v.items() if k!='x-operator-correction'}
-            if out.get('type')=='array' and out.get('items',{}).get('description') == out.get('description'):
+            if out.get('type')=='array' and 'items' in out and out['items'].get('description') == out.get('description'):
                 out['items'].pop('description',None)
             return out
         provider=compact_json(provider)

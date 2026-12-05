@@ -11,6 +11,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
+	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 )
 
@@ -32,7 +33,7 @@ func (s *Service) resolveAttempt(ctx context.Context, id string, raw []byte) ([]
 	digest := contracts.RawDigest(canonical)
 	if old, ok := s.resolvedAttempts[id]; ok {
 		if old.InputDigest != digest {
-			return nil, campaign.ErrConflict
+			return nil, contracts.ArgumentRuleFailure("idempotency_conflict", "", contracts.FailureFacts{"request_identity_reused": true, "arguments_match": false, "required_arguments_digest": old.InputDigest}, campaign.ErrConflict)
 		}
 		return append([]byte(nil), old.Plan...), nil
 	}
@@ -102,7 +103,7 @@ func (s *Service) resolveAttempt(ctx context.Context, id string, raw []byte) ([]
 	plan["invocation"] = invocation
 	encoded := marshal(plan)
 	if _, err = s.target().Protocol().Catalog().Validate(contracts.AttemptPlanSchema, encoded, contracts.ControlLimit); err != nil {
-		return nil, err
+		return nil, diagnostictext.Context(err, "Operator", "attempt.normalize", id)
 	}
 	if _, err = s.writer.AppendStored(campaign.Entry{RunRevision: s.attempts.Status().RunRevision, Kind: "attempt.resolved", Metadata: marshal(map[string]any{"operation_id": id, "input_digest": digest, "attempt_id": attemptID, "attempt_index": index}), Content: []campaign.Content{{Role: "resolved-plan", MediaType: "application/json", Bytes: encoded}}}, "", false); err != nil {
 		return nil, s.retentionFailure(id, "input", err)
