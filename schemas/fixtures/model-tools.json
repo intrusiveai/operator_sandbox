@@ -38,8 +38,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:991ef60ff7b7d18cfe51f0cf2238caca286db2cd9de763746b30cf1f05f8d161",
-    "size_bytes": 65095,
+    "digest": "sha256:9b6e6403d7685e047d2a9496f63c4119a284f314311473afcee2d0c5f66408ac",
+    "size_bytes": 44295,
     "valid": true
   },
   {
@@ -92,8 +92,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:1199b03a4723af3eb46fd0043d3b9a450860a71999cfb61fb13bc63acb12750d",
-    "size_bytes": 35345,
+    "digest": "sha256:97d937789ea790c41350b2821e59f3ca5588d811a2587a598c199a6a399aea98",
+    "size_bytes": 32915,
     "valid": true
   },
   {
@@ -133,8 +133,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:cdf965ceeebc4bceb82ccf9b43049d37b765e5514f7f67895c1480701dfaa710",
-    "size_bytes": 63528,
+    "digest": "sha256:61b74264d2445c33318fa2730c7f249ded516ad375c024ba344da03251a4a644",
+    "size_bytes": 42728,
     "valid": true
   },
   {
@@ -176,8 +176,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:301375888b37752412a7f06d8b4c7ea69e1840111b537e81c3b7931b2a5848cf",
-    "size_bytes": 64874,
+    "digest": "sha256:c537a868de713a6d23a4eae352b0ff2b4474ac86809afec505f175b5948c8864",
+    "size_bytes": 44074,
     "valid": true
   },
   {
@@ -230,8 +230,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:f1fb249aee7567d6c113158299fe23c374c9ef552feabc919bc19e9195bb2a5d",
-    "size_bytes": 35137,
+    "digest": "sha256:89c663201fa708bb1cdcb9107dafdc68ae43bb2d03b4d2518c71cfc2bd88fcff",
+    "size_bytes": 32707,
     "valid": true
   },
   {
@@ -271,8 +271,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:b0d8298bdb66564e78764199e281eae257ae5e93c7f27517e252f9435bfaf354",
-    "size_bytes": 63320,
+    "digest": "sha256:a9393d9f9b194c35a58a5dafa03930210d478da203029dfbdc2f8bedf7afa954",
+    "size_bytes": 42520,
     "valid": true
   },
   {
@@ -314,8 +314,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:0087cf65d3cbac9fac8551d84623470057f06fd7de8aabcc9fa331fae1ef255f",
-    "size_bytes": 64347,
+    "digest": "sha256:ae14cb75db63931cd5c7c1678cbb04d7b2250de698b6a5d62aa8bd6fa86716ca",
+    "size_bytes": 43547,
     "valid": true
   },
   {
@@ -368,8 +368,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:f92e592c47d54fb5d47a919671b504d3722fb3a66df00b74b621eacafd78223c",
-    "size_bytes": 34641,
+    "digest": "sha256:05b9468955ea3d78ca8992dfd7be29005445e1aed6ac8f16337ac50fa912371e",
+    "size_bytes": 32211,
     "valid": true
   },
   {
@@ -409,8 +409,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:51a47f1f97861d28afd97a537d41fa865d09fdb0503c748f135b9a58c768401b",
-    "size_bytes": 62824,
+    "digest": "sha256:75870998f8e51afe749c0f544403a615b7da33f4921ab23a99ff1b313a4ed855",
+    "size_bytes": 42024,
     "valid": true
   },
   {
@@ -452,8 +452,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:a38a4e463318f5083392ac3b718a97c66fcc6497956b0940bcd9a0cd0b8517a9",
-    "size_bytes": 68455,
+    "digest": "sha256:2613a7ba3008d52ba9f9086abf1b5d76c35c92cdc2d226108472ca4125aee44f",
+    "size_bytes": 46575,
     "valid": true
   },
   {
@@ -506,8 +506,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:636fc368a73c02cf953389f03523e9e8f1df64a54d8718562ceda7ae6256ab90",
-    "size_bytes": 38132,
+    "digest": "sha256:a3e2bab854af3cf28850181cb473cb31e9c6e4bfe17335b77ce8a1b945e27299",
+    "size_bytes": 35027,
     "valid": true
   },
   {
@@ -547,8 +547,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:119ff6fb9b1da9ac12a8727277e04099ecaeba3387288df7298a0805e2914e9c",
-    "size_bytes": 66096,
+    "digest": "sha256:229ae3a7c380a5b719460fcd4dc6f45d54d85c277932837ec2b40d812b5c292e",
+    "size_bytes": 44216,
     "valid": true
   },
   {
@@ -590,8 +590,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:d83369dd957c26bf0f4bfeb91b748309da9a887835b37c5820ede8728f5d27e4",
-    "size_bytes": 68261,
+    "digest": "sha256:0573726cdfb15566c49c37c107842321424aa85332eee13a187e1366840e6205",
+    "size_bytes": 46381,
     "valid": true
   },
   {
@@ -644,8 +644,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:fa530d4b3104f469db5a203f2577bb9c757f4e0ff66fb2dca64c8303673db099",
-    "size_bytes": 37951,
+    "digest": "sha256:34f8817f4824693c9858b5e660c1bb901854ccc6ffe35cf29617a7a53fd61a26",
+    "size_bytes": 34846,
     "valid": true
   },
   {
@@ -685,8 +685,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:d19d4b9ad0fc67f408bfdf27bbff01fa99e63c8dfa66d38115266440b32847b9",
-    "size_bytes": 65915,
+    "digest": "sha256:df0f4fc3eb6b985fccb626c872de26081b2cb1642037e358a5ecb168599eb788",
+    "size_bytes": 44035,
     "valid": true
   },
   {

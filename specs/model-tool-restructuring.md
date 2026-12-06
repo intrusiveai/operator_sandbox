@@ -95,8 +95,10 @@ Every model-value position in authoritative schemas and provider projections
 MUST explicitly declare a type, enum/constant or typed alternatives. Arbitrary
 JSON MUST use `anyOf` with object, array, string, number, integer, boolean and
 null branches; overlapping number/integer branches MUST NOT use `oneOf`.
-Conditional rule operands may inherit their enclosing value type. Placement
-values MUST declare object. Generation MUST preserve recursive runtime bounds
+Everything inside conditional rule operands (`if`, `then`, `else`, `not`)
+inherits its enclosing value type and MUST NOT repeat the union. Object property
+names are strings and MUST NOT carry the union. Placement values MUST declare
+object. Generation MUST preserve recursive runtime bounds
 and MUST NOT depend on a serving parser treating an untyped field as JSON.
 
 Operator MUST reject incompatible target input without coercion. The producer
@@ -333,6 +335,15 @@ cross-field rules that cannot be expressed natively MUST remain enforced by the
 shared validator and concisely described. Strict mode is not evidence of valid
 references or authority. Do not switch it on without projection compatibility
 tests. Compact arbitrary JSON declarations without removing runtime bounds.
+
+Recursively bounded JSON values (the setup `*_equal` matchers) MUST be authored
+as one node per level, using keywords that each apply to one type and no
+overlapping `oneOf`. Runtime rejection then names the broken limit (depth,
+items, properties, property-name length or string length) at the offending path.
+Both model-facing projections MUST declare each such value once, as the arbitrary
+JSON union with a description of the limits, derived from the authoritative
+schema. `properties.arguments` keeps the recursive rule and remains the
+validation authority. A catalog size test MUST catch regressions.
 
 The paired context-cost requirements apply to Operator's generated catalog and
 Harness's complete model requests. Measure per-tool/catalog bytes, descriptions,

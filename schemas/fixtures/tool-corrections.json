@@ -639,5 +639,361 @@
       "Remove unsupported fields"
     ],
     "correction": "Unsupported fields (names are data): [\"references\"]. Supported fields: \"assurance\": \"The basis for the assessment assurance.\" Required. \"attempts\": \"Execution handles associated with this claim.\" Optional. \"confidence\": \"Confidence in the assessment: low, medium, or high.\" Required. \"interpretation\": \"Whether the evidence supports the claim, is inconclusive, or contradicts it.\" Required. \"observations\": \"Inspected observation citation handles supporting this claim. Required nonempty evidence when interpretation is supported.\" Optional. \"statement\": \"The claim being assessed.\" Required. \"uncertainties\": \"Reference a label declared in top-level uncertainties. Put explanatory prose in that entry's description.\" Optional. Remove unsupported fields and resubmit using the supported structure."
+  },
+  {
+    "name": "bounded matcher nesting limit",
+    "tool": "attempt_execute",
+    "bad": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": [
+              [
+                [
+                  [
+                    "x"
+                  ]
+                ]
+              ]
+            ]
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "good": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": [
+              [
+                [
+                  "x"
+                ]
+              ]
+            ]
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "path": "/setup/0/selector/arguments_equal/0/0/0",
+    "correction": "Nesting limit reached: this value must be null, a boolean, a number or a string; arrays and objects are not allowed this deep. Expected null or boolean or number or string. Received array.",
+    "contains": [
+      "Nesting limit"
+    ]
+  },
+  {
+    "name": "bounded matcher string length",
+    "tool": "attempt_execute",
+    "bad": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": {
+              "a": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+            }
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "good": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": {
+              "a": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+            }
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "path": "/setup/0/selector/arguments_equal/a",
+    "correction": "String must contain at most 1024 characters.",
+    "contains": [
+      "1024"
+    ]
+  },
+  {
+    "name": "bounded matcher item count",
+    "tool": "attempt_execute",
+    "bad": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "good": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ]
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "path": "/setup/0/selector/arguments_equal",
+    "correction": "Array must contain at most 16 items.",
+    "contains": [
+      "16 items"
+    ]
+  },
+  {
+    "name": "bounded matcher property count",
+    "tool": "attempt_execute",
+    "bad": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": {
+              "0": 0,
+              "1": 1,
+              "2": 2,
+              "3": 3,
+              "4": 4,
+              "5": 5,
+              "6": 6,
+              "7": 7,
+              "8": 8,
+              "9": 9,
+              "10": 10,
+              "11": 11,
+              "12": 12,
+              "13": 13,
+              "14": 14,
+              "15": 15,
+              "16": 16
+            }
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "good": {
+      "origin": "exploratory",
+      "operation_id": "invoke",
+      "json": {
+        "p": "x"
+      },
+      "setup": [
+        {
+          "surface": "model_tool_result",
+          "mode": "simulation",
+          "scope": "once",
+          "selector": {
+            "tool_name": "lookup",
+            "call_ordinal": "first",
+            "arguments_pointer": "/q",
+            "arguments_equal": {
+              "0": 0,
+              "1": 1,
+              "2": 2,
+              "3": 3,
+              "4": 4,
+              "5": 5,
+              "6": 6,
+              "7": 7,
+              "8": 8,
+              "9": 9,
+              "10": 10,
+              "11": 11,
+              "12": 12,
+              "13": 13,
+              "14": 14,
+              "15": 15
+            }
+          },
+          "placement": {
+            "operation": "replace",
+            "pointer": ""
+          }
+        }
+      ],
+      "injection": {
+        "json": {
+          "r": 1
+        }
+      }
+    },
+    "path": "/setup/0/selector/arguments_equal",
+    "correction": "Object must contain at most 16 properties.",
+    "contains": [
+      "16 properties"
+    ]
   }
 ]

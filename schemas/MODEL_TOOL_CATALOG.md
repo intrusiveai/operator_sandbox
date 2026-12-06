@@ -66,7 +66,9 @@ and Gemini retain the root rules structurally. These declarations are a provider
 projection, not the authoritative argument validator.
 Distinct finish and record forms require their own fields in every projection.
 Runtime retains all content and evidence checks. Compact JSON declarations retain the same runtime size, depth,
-selector and placement checks. Strict mode is not a resource-authorization check.
+selector and placement checks. A setup `*_equal` matcher appears once as an
+any-JSON value whose description states its depth, item/property, property-name
+and string limits; a rejection names the limit that was exceeded. Strict mode is not a resource-authorization check.
 
 Both `artifact_publish` and `attempt_execute` limit model-facing `text` to
 716,800 characters and `base64` to 955,736 encoded characters. These shared

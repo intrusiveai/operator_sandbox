@@ -433,95 +433,94 @@
       }
     },
     "json0": {
-      "oneOf": [
-        {
-          "type": "null"
-        },
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "number",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-        },
-        {
-          "type": "string",
-          "maxLength": 1024
-        }
-      ]
+      "type": [
+        "null",
+        "boolean",
+        "number",
+        "string"
+      ],
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991,
+      "maxLength": 1024,
+      "x-operator-correction": "Nesting limit reached: this value must be null, a boolean, a number or a string; arrays and objects are not allowed this deep."
     },
     "json1": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/json0"
-        },
-        {
-          "type": "array",
-          "maxItems": 16,
-          "items": {
-            "$ref": "#/$defs/json0"
-          }
-        },
-        {
-          "type": "object",
-          "maxProperties": 16,
-          "propertyNames": {
-            "maxLength": 128
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/json0"
-          }
-        }
-      ]
+      "type": [
+        "null",
+        "boolean",
+        "number",
+        "string",
+        "array",
+        "object"
+      ],
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991,
+      "maxLength": 1024,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/json0"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 128,
+        "x-operator-correction": "Object property names are limited in length."
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/json0"
+      }
     },
     "json2": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/json0"
-        },
-        {
-          "type": "array",
-          "maxItems": 16,
-          "items": {
-            "$ref": "#/$defs/json1"
-          }
-        },
-        {
-          "type": "object",
-          "maxProperties": 16,
-          "propertyNames": {
-            "maxLength": 128
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/json1"
-          }
-        }
-      ]
+      "type": [
+        "null",
+        "boolean",
+        "number",
+        "string",
+        "array",
+        "object"
+      ],
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991,
+      "maxLength": 1024,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/json1"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 128,
+        "x-operator-correction": "Object property names are limited in length."
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/json1"
+      }
     },
     "json3": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/json0"
-        },
-        {
-          "type": "array",
-          "maxItems": 16,
-          "items": {
-            "$ref": "#/$defs/json2"
-          }
-        },
-        {
-          "type": "object",
-          "maxProperties": 16,
-          "propertyNames": {
-            "maxLength": 128
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/json2"
-          }
-        }
-      ]
+      "type": [
+        "null",
+        "boolean",
+        "number",
+        "string",
+        "array",
+        "object"
+      ],
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991,
+      "maxLength": 1024,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/json2"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 128,
+        "x-operator-correction": "Object property names are limited in length."
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/json2"
+      }
     },
     "modelSelector": {
       "type": "object",
