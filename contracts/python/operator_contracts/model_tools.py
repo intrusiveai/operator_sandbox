@@ -23,9 +23,7 @@ def model_tools(protocol,codec,operations,surfaces=None):
             if 'allOf' in parameters:
                 parameters['allOf']=[rule for rule in parameters['allOf'] if 'setup' not in rule.get('if',{}).get('properties',{})]
         if name=='attempt_execute' and 'engine.injection_delete' in operations and surfaces:
-            injection=parameters['properties']['setup']['items']
-            injection['properties']['surface']={'enum':surfaces}
-            injection['oneOf']=[branch for branch in injection['oneOf'] if branch['properties']['surface']['const'] in surfaces]
+            parameters['properties']['setup']['items']['properties']['surface']={'enum':surfaces}
         if codec=='openai-chat-text-tools-v1':tools.append(dict(type='function',function=dict(name=name,description=description,parameters=parameters,strict=False)))
         elif codec=='openai-responses-text-tools-v1':tools.append(dict(type='function',name=name,description=description,parameters=parameters,strict=False))
         elif codec=='anthropic-messages-text-tools-v1':tools.append(dict(name=name,description=description,input_schema=parameters))
@@ -77,13 +75,32 @@ def validate_tool_arguments(protocol,name,raw):
     return value
 
 
+def tool_guide_names(protocol):
+    """Every tool-guide reference: one per tool plus its section guides."""
+    document=protocol._catalog._validators[MODEL_TOOL_ARGUMENTS_SCHEMA].schema
+    names=[]
+    for branch in document['oneOf']:
+        tool=branch['properties']['name']['const']
+        names+=[tool]+[tool+'.'+section for section in branch.get('x-operator-guides',{})]
+    return sorted(names)
+
+
 def tool_guidance(protocol,name):
+    """A tool's model-facing declaration and examples, or one section guide.
+
+    Runtime validation of the complete arguments remains authoritative.
+    """
     document=protocol._catalog._validators[MODEL_TOOL_ARGUMENTS_SCHEMA].schema
     for branch in document['oneOf']:
-        if branch['properties']['name']['const']==name:
-            guide = dict(tool=name,description=branch['description'],arguments=branch['properties']['arguments'],guidance="Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch.")
+        tool=branch['properties']['name']['const']
+        sections=branch.get('x-operator-guides',{})
+        if name==tool:
+            guide = dict(tool=tool,description=branch['description'],arguments=branch['x-operator-provider-parameters'],guidance="Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch.")
+            if sections: guide['section_guides']=['tool-guide:'+tool+'.'+section for section in sorted(sections)]
             if 'x-operator-guidance' in branch: guide['examples'] = deepcopy(branch['x-operator-guidance'])
             return _canonical_value(guide,ORDINARY_LIMIT)
+        if name.startswith(tool+'.') and name[len(tool)+1:] in sections:
+            return _canonical_value(dict(tool=tool,guide=name,**sections[name[len(tool)+1:]]),ORDINARY_LIMIT)
     require(False)
 
 

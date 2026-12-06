@@ -98,16 +98,16 @@ func (t *Target) addContextReferences() error {
 	if err != nil {
 		return err
 	}
-	tools, err := t.protocol.ModelToolNames()
+	guides, err := t.protocol.ToolGuideNames()
 	if err != nil {
 		return err
 	}
-	for _, tool := range tools {
-		raw, err := t.protocol.ToolGuidance(tool)
+	for _, guide := range guides {
+		raw, err := t.protocol.ToolGuidance(guide)
 		if err != nil {
 			return err
 		}
-		resources["tool-guide:"+tool] = raw
+		resources["tool-guide:"+guide] = raw
 	}
 	for id, raw := range resources {
 		digest := contracts.RawDigest(raw)

@@ -59,11 +59,17 @@ class ModelToolsTest(unittest.TestCase):
                     self.assertEqual(parameters['type'],'object')
                     self.assertFalse(set(parameters)&{'oneOf','anyOf','allOf'})
                     Draft202012Validator.check_schema(parameters)
-            # Root restrictions must not erase nested evidence or injection rules.
-            self.assertIn('allOf',args['finish']['properties']['claims']['items'])
+            # Root restrictions must not erase nested rules of detailed fields.
+            self.assertIn('allOf',args['finish']['properties']['objectives']['items'])
+            # Optional finish sections and setup surfaces are outlines that name their guides.
+            self.assertEqual(args['finish']['properties']['claims']['items'],{'type':'object'})
+            self.assertIn('tool-guide:finish.claims',args['finish']['properties']['claims']['description'])
             if surfaces:
                 self.assertIn('oneOf',args['attempt_execute']['properties']['injection'])
-                self.assertEqual(len(args['attempt_execute']['properties']['setup']['items']['oneOf']),len(surfaces))
+                item=args['attempt_execute']['properties']['setup']['items']
+                self.assertEqual(item['properties']['surface'],{'enum':surfaces})
+                self.assertNotIn('oneOf',item)
+                self.assertIn('tool-guide:attempt_execute.setup.<surface>',item['description'])
 
     def test_shared_model_tool_input_bounds(self):
         for case in json.loads((ROOT/'fixtures/model-tool-input-bounds.json').read_text()):
@@ -94,7 +100,7 @@ class ModelToolsTest(unittest.TestCase):
             for case in cases:
                 if 'object_root_valid' not in case:continue
                 with self.subTest(codec=codec,case=case['name']):
-                    expected=case['object_root_valid'] if codec in ('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1') else case['valid']
+                    expected=case['object_root_valid'] if codec in ('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1') else case.get('provider_valid',case['valid'])
                     self.assertEqual(validators[case['tool']].is_valid(case['arguments']),expected)
                     if case['valid']:
                         self.protocol.validate_tool_arguments(case['tool'],encoded(case['arguments']))

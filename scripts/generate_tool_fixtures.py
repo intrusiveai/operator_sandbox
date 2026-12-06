@@ -129,7 +129,11 @@ arg('hypothesis scenario association','record_hypothesis',dict(origin='scenario'
 # OpenAI and Anthropic's root-object subset cannot express these cross-field conditions.
 # Adjacent descriptions are tested independently; runtime still rejects them.
 object_root_documented = {'hypothesis missing scenario','hypothesis forbidden scenario','setup requires injection','no irrelevant injection','no cleanup flags without setup','missing scenario','forbidden scenario','conflicting input','supported progress missing citations','conclusion media mismatch','artifact missing content','artifact conflicting content','artifact JSON wrong media','completed with coverage gap'}
+# Setup selectors and finish optional sections are outlines in every projection;
+# their item rules are in on-demand tool guides and runtime still rejects them.
+guide_documented = {'database disallows method','database disallows tool_name','database disallows turn_id','missing conditional evidence claims','missing conditional evidence hypotheses','missing conditional evidence coverage'}
 for case in cases:
  if case['name'] in object_root_documented or case['name'].startswith('invalid invocation content '):case['object_root_valid']=True
+ if case['name'] in guide_documented:case.update(object_root_valid=True,provider_valid=True)
 (ROOT/'fixtures/model-tools.json').write_text(json.dumps(cases,indent=2,ensure_ascii=False)+'\n')
 print(len(cases),'fixed tool fixtures')

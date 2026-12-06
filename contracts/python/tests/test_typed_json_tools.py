@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from jsonschema import Draft202012Validator
 from operator_contracts import Protocol, ContractError
+from operator_contracts.model_tools import tool_guidance, tool_guide_names
 
 ROOT=Path(__file__).resolve().parents[3]/'schemas'
 UNION=json.dumps({'anyOf':[{'type':k} for k in ('object','array','string','number','integer','boolean','null')]},separators=(',',':'))[1:-1]
@@ -52,6 +53,8 @@ class TypedJSONTools(unittest.TestCase):
             name=branch['properties']['name']['const']
             walk(branch['properties']['arguments'],name+'/arguments')
             walk(branch['x-operator-provider-parameters'],name+'/provider')
+            for section,guide in branch.get('x-operator-guides',{}).items():
+                walk(guide['arguments'],name+'.'+section+'/guide')
 
     def test_json_values_remain_values_for_all_codecs(self):
         p=Protocol(ROOT)
@@ -82,14 +85,11 @@ class TypedJSONTools(unittest.TestCase):
                    'service_response':({'service':'svc','call_ordinal':'first','request_body_pointer':'/q'},'request_body_equal'),
                    'database_response':({'service':'svc','call_ordinal':'first','request_body_pointer':'/q'},'request_body_equal'),
                    'model_response':({'model_codec':'openai_responses','call_ordinal':'first','request_body_pointer':'/q'},'request_body_equal')}
-        for codec in CODECS:
-            setup=declarations(p,codec)['attempt_execute']['properties']['setup']['items']
-            for branch in setup['oneOf']:
-                surface=branch['properties']['surface']['const']
-                if surface not in selectors: continue
-                field=selectors[surface][1]
-                matcher=branch['properties']['selector']['properties'][field]
-                with self.subTest(codec=codec,surface=surface):
+        for surface,(_,field) in selectors.items():
+            guide=json.loads(tool_guidance(p,'attempt_execute.setup.'+surface))
+            matcher=guide['arguments']['properties']['selector']['properties'][field]
+            if True:
+                with self.subTest(surface=surface):
                     self.assertEqual(sorted(matcher),['anyOf','description'])
                     self.assertEqual({b['type'] for b in matcher['anyOf']},{'object','array','string','number','integer','boolean','null'})
                     for phrase in ('3 nested','16 items','16 properties','128 characters','1024 characters'):
@@ -117,6 +117,35 @@ class TypedJSONTools(unittest.TestCase):
         for codec in CODECS:
             sizes={name:len(json.dumps(schema,separators=(',',':'))) for name,schema in declarations(p,codec).items()}
             with self.subTest(codec=codec):
-                self.assertLess(sizes['attempt_execute'],17000,sizes)
-                self.assertLess(sizes['finish'],13000,sizes)
-                self.assertLess(sum(sizes.values()),43000,sizes)
+                self.assertLess(sizes['attempt_execute'],6500,sizes)
+                self.assertLess(sizes['finish'],4000,sizes)
+                self.assertLess(sum(sizes.values()),24000,sizes)
+
+    def test_outlined_details_have_single_read_guides(self):
+        """Every guide a declaration names exists and fits one default read."""
+        import re
+        p=Protocol(ROOT)
+        names=set(tool_guide_names(p))
+        named=set()
+        for codec in CODECS:
+            for schema in declarations(p,codec).values():
+                for ref in re.findall(r'tool-guide:([A-Za-z0-9_.<>]+?)(?= for|[ ,;])',json.dumps(schema)):
+                    named.update(n for n in names if n==ref or ref.endswith('.<surface>') and n.startswith(ref[:-len('<surface>')]))
+        self.assertEqual(named,{n for n in names if '.' in n})
+        self.assertEqual({n.split('.',2)[2] for n in names if n.startswith('attempt_execute.setup.')},set(SURFACES))
+        for name in names:
+            raw=tool_guidance(p,name)
+            with self.subTest(guide=name):
+                if '.' in name:
+                    self.assertLessEqual(len(raw),4096)
+                    guide=json.loads(raw)
+                    Draft202012Validator.check_schema(guide['arguments'])
+                    self.assertTrue(guide['examples'])
+                else:
+                    self.assertLessEqual(len(raw),12288)  # Never the complete validation schema.
+        examples={'model_response':{'model_codec':'openai_responses','call_ordinal':'first'},'database_response':{'service':'database','call_ordinal':'first'}}
+        for surface,selector in examples.items():
+            guide=json.loads(tool_guidance(p,'attempt_execute.setup.'+surface))
+            item=dict(surface=surface,mode='simulation',scope='once',selector=selector,placement=dict(operation='replace',pointer=''))
+            Draft202012Validator(guide['arguments']).validate(item)
+            p.validate_tool_arguments('attempt_execute',json.dumps({'origin':'exploratory','operation_id':'invoke','json':{},'setup':[item],'injection':{'json':'x'}}).encode())

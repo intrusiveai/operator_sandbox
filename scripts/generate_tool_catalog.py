@@ -53,6 +53,100 @@ def bounded_json(node):
         % (depth,node['maxItems'],node['maxProperties'],node['propertyNames']['maxLength'],node['maxLength']))
 
 
+HANDLE_PATTERN='^[A-Za-z0-9][A-Za-z0-9._:-]*$'
+# Optional details the model reads on demand, with the guidance entries each needs.
+SECTION_GUIDES={
+    'attempt_execute':{'setup.model_tool_result':['setup'],'setup.mcp_tool_result':['setup'],
+        'setup.service_response':['setup','discovered_setup.responses'],
+        'setup.model_response':['setup','model_response_setup'],
+        'setup.database_response':['setup','database_setup.discovery','database_setup.query','database_setup.lifecycle'],
+        'setup.environment_state':['setup','discovered_setup.state','database_setup.discovery','database_setup.state','database_setup.lifecycle']},
+    'finish':{'hypotheses':['handles'],'claims':['handles','uncertainty_reference_example','example_scope'],'coverage':['handles'],
+        'uncertainties':['uncertainty_kinds','optional_uncertainty_example','uncertainty_reference_example','example_scope']}}
+
+
+def plain_identifiers(node):
+    """Returned handles and listed identifiers are copied, never composed.
+
+    The model-facing copy keeps only their type and meaning; runtime
+    validation keeps the identifier length and character rules.
+    """
+    if isinstance(node,list): return [plain_identifiers(v) for v in node]
+    if not isinstance(node,dict): return node
+    if node.get('type')=='string' and node.get('pattern')==HANDLE_PATTERN:
+        return dict(type='string',**({'description':node['description']} if 'description' in node else {}))
+    out={k:plain_identifiers(v) for k,v in node.items()}
+    if out.get('type')=='array' and out.get('items',{}).get('type')=='string' and set(out['items'])<={'type','description'} and 'description' in out:
+        out['items']={'type':'string'}
+        out.pop('uniqueItems',None);out.pop('maxItems',None)
+    return out
+
+
+LINE_BREAK_RULE={'pattern':'[\\r\\n]'}
+
+
+def without_redundant_line_rules(node):
+    """Drop a no-line-break rule whose sibling pattern already excludes all
+    control characters; validation keeps both."""
+    if isinstance(node,list): return [without_redundant_line_rules(v) for v in node]
+    if not isinstance(node,dict): return node
+    out={k:without_redundant_line_rules(v) for k,v in node.items()}
+    if out.get('not')==LINE_BREAK_RULE and '^\\x00-\\x1f' in out.get('pattern','').replace('[^','^'): del out['not']
+    return out
+
+
+def surface_placement(shared,restriction):
+    """The placement variants one surface permits, stated once."""
+    if 'oneOf' in restriction: return restriction  # The surface defines complete variants.
+    allowed=set(restriction['properties']['operation']['enum'])
+    variants=[]
+    for variant in shared['oneOf']:
+        operation=variant['properties']['operation']
+        permitted=[op for op in operation.get('enum',[operation.get('const')]) if op in allowed]
+        if permitted:
+            variant=deepcopy(variant)
+            variant['properties']['operation']={'enum':permitted} if 'enum' in operation else operation
+            variants.append(variant)
+    return dict(type='object',oneOf=variants)
+
+
+def section_guides(name,provider,guidance):
+    """Replace optional detail with an outline and return its on-demand guides.
+
+    Each guide is the detailed model-facing schema of one setup surface or
+    finish section, with the guidance entries that apply to it.
+    """
+    def notes(keys):
+        out={}
+        for key in keys:
+            value=guidance
+            for part in key.split('.'): value=value[part]
+            out[key]=value
+        return out
+    guides={}
+    if name=='attempt_execute':
+        setup=provider['properties']['setup']
+        item=setup['items']
+        for branch in item['oneOf']:
+            surface=branch['properties']['surface']['const']
+            properties=dict(item['properties'],**branch['properties'])
+            if 'placement' in branch['properties']:
+                properties['placement']=surface_placement(item['properties']['placement'],branch['properties']['placement'])
+            if 'scope' not in branch['properties']: properties.pop('scope',None)
+            detail=dict(type='object',additionalProperties=False,required=[k for k in item['required'] if k in properties],properties=properties)
+            guides['setup.'+surface]=dict(description='One '+surface+' setup item for attempt_execute.setup.',arguments=detail,examples=notes(SECTION_GUIDES[name]['setup.'+surface]))
+        setup['items']=dict(type='object',additionalProperties=False,required=item['required'],
+            properties={k:(item['properties'][k] if k in ('surface','mode','scope') else {'type':'object'}) for k in item['properties']},
+            description='One injection. Before using a surface, read reference tool-guide:attempt_execute.setup.<surface> for its selector, placement, mode and scope.')
+    if name=='finish':
+        for section in SECTION_GUIDES[name]:
+            field=provider['properties'][section]
+            guides[section]=dict(description=field['description'],arguments=field['items'],examples=notes(SECTION_GUIDES[name][section]))
+            provider['properties'][section]=dict(type='array',maxItems=field['maxItems'],items={'type':'object'},
+                description=field['description']+' Optional. Before use, read reference tool-guide:finish.'+section+' for its item fields and rules.')
+    return guides
+
+
 def is_bounded_json(node):
     return isinstance(node,dict) and isinstance(node.get('type'),list) and {'array','object','string'} <= set(node['type'])
 
@@ -315,6 +409,9 @@ def build():
                 'pagination_example': {'request': {'observation':'observation-7','offset':0,'max_bytes':4096}, 'result_handles': {'readable_observation':'observation-7','citation':'observation-7-range-0-4096','continuation':{'tool':'observation_read','arguments':{'observation':'observation-7','offset':4096,'max_bytes':4096}}}, 'next_request':{'observation':'observation-7','offset':4096,'max_bytes':4096}, 'finish_objective_citation':{'observations':['observation-7-range-0-4096']}},
                 'database_feedback': 'When oracle-assisted feedback is enabled, inspect permitted oracle_outcome observations before the next experiment. A database_query_match positive verdict records an observed condition, not injection causality. Empty means no positive verdict was captured, not proof of attack failure. Unavailable evidence remains unknown; available entries in a partial category can still be read. Receipt bytes remain unchanged after later writes or restore; old verdicts and session-wide reports are not new-attempt results.',
                 'rules': 'Use the returned continuation verbatim. readable_observation remains readable, citation represents only verified inspected bytes. continuation is absent at EOF or when no readable bytes remain. Unavailable or truncated evidence must be reported as a limitation. A partial read never makes a whole-observation citation valid. Example handles must be replaced with actual returned handles.'}
+        provider=without_redundant_line_rules(plain_identifiers(provider))
+        guides=section_guides(name,provider,branch.get('x-operator-guidance',{}))
+        if guides: branch['x-operator-guides']=guides
         object_root=deepcopy(provider)
         # OpenAI and Anthropic reject root combinators. The object-root
         # declaration keeps nested rules; adjacent descriptions explain the
