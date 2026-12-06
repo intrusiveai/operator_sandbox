@@ -29,7 +29,8 @@ Do not introduce runtime negotiation or a second compatibility check.
   its complete instructions in the current task and returns a short confirmation,
   without pagination. Other references retain byte reads and continuation. This
   declaration MUST explain `tool-guide:<tool_name>` discovery once; other tool
-  descriptions SHOULD NOT repeat it.
+  descriptions SHOULD NOT repeat it, except that an outlined field MUST name the
+  section guide that carries its detail.
 - `observation_read` MUST distinguish readable handles from inspected citation
   handles and explain continuation. Its guide MUST include a working pagination
   example and limitations for partial, truncated and unavailable evidence.

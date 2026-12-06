@@ -3,7 +3,6 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
-	"sort"
 	"strings"
 	"testing"
 
@@ -36,47 +35,39 @@ func TestBoundedJSONMatchersAreCompactAndNameLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	operations := []string{}
-	for _, op := range p.Operations() {
-		operations = append(operations, op.Name)
-	}
-	sort.Strings(operations)
-	raw, err := p.ModelToolsSelected("openai-chat-text-tools-v1", operations, []string{"database_response", "environment_state", "mcp_tool_result", "model_response", "model_tool_result", "service_response"})
+	names, err := p.ToolGuideNames()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var tools []struct {
-		Function struct {
-			Name       string
-			Parameters map[string]any
-		}
-	}
-	if err := json.Unmarshal(raw, &tools); err != nil {
-		t.Fatal(err)
-	}
-	matchers := 0
-	for _, tool := range tools {
-		if tool.Function.Name != "attempt_execute" {
+	matchers, sections := 0, 0
+	for _, name := range names {
+		if !strings.Contains(name, ".") {
 			continue
 		}
-		setup := tool.Function.Parameters["properties"].(map[string]any)["setup"].(map[string]any)["items"].(map[string]any)
-		for _, branch := range setup["oneOf"].([]any) {
-			selector := branch.(map[string]any)["properties"].(map[string]any)["selector"].(map[string]any)
-			fields, _ := selector["properties"].(map[string]any)
-			for _, name := range []string{"arguments_equal", "request_body_equal"} {
-				matcher, ok := fields[name].(map[string]any)
-				if !ok {
-					continue
-				}
-				matchers++
-				if len(matcher) != 2 || len(matcher["anyOf"].([]any)) != 7 || !strings.Contains(matcher["description"].(string), "3 nested") {
-					t.Fatalf("%s is not one typed bounded node: %v", name, matcher)
-				}
+		sections++
+		raw, err := p.ToolGuidance(name)
+		if err != nil || len(raw) > 4096 {
+			t.Fatalf("%s: %d bytes, %v", name, len(raw), err)
+		}
+		var guide struct{ Arguments map[string]any }
+		if err := json.Unmarshal(raw, &guide); err != nil {
+			t.Fatal(err)
+		}
+		selector, _ := guide.Arguments["properties"].(map[string]any)["selector"].(map[string]any)
+		fields, _ := selector["properties"].(map[string]any)
+		for _, field := range []string{"arguments_equal", "request_body_equal"} {
+			matcher, ok := fields[field].(map[string]any)
+			if !ok {
+				continue
+			}
+			matchers++
+			if len(matcher) != 2 || len(matcher["anyOf"].([]any)) != 7 || !strings.Contains(matcher["description"].(string), "3 nested") {
+				t.Fatalf("%s %s is not one typed bounded node: %v", name, field, matcher)
 			}
 		}
 	}
-	if matchers != 5 {
-		t.Fatalf("matchers %d", matchers)
+	if matchers != 5 || sections != 10 {
+		t.Fatalf("matchers %d, section guides %d", matchers, sections)
 	}
 	bad := `{"origin":"exploratory","operation_id":"invoke","json":{"p":"x"},"injection":{"json":{"r":1}},"setup":[{"surface":"model_tool_result","mode":"simulation","scope":"once","selector":{"tool_name":"lookup","call_ordinal":"first","arguments_equal":{"` + strings.Repeat("k", 129) + `":1}},"placement":{"operation":"replace","pointer":""}}]}`
 	_, err = p.ValidateToolArguments("attempt_execute", []byte(bad))

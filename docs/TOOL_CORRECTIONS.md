@@ -109,8 +109,9 @@ identity is in `release/contract-lock.json`.
 The short error envelope remains bounded independently of the full correction.
 `correction` permits 4096 bytes. Unsupported-field details include up to eight
 quoted names of at most 64 UTF-8 bytes, omission counts/reasons and the containing
-object path. Full schema purposes are available through `tool-guide:<name>`;
-compact recurring provider declarations avoid duplicating advanced setup prose.
+object path. Field purposes and outlined setup/finish details are available through
+`tool-guide:<name>` and its section guides; compact recurring provider
+declarations avoid duplicating them.
 If a correction cannot include all supported fields, it says how many were omitted
 and directs the caller to guidance. No field values are copied into schema errors.
 

@@ -345,6 +345,20 @@ JSON union with a description of the limits, derived from the authoritative
 schema. `properties.arguments` keeps the recursive rule and remains the
 validation authority. A catalog size test MUST catch regressions.
 
+Model-facing declarations MUST carry only what an ordinary call needs. Optional
+detail MUST be an outline whose description names a section guide:
+`attempt_execute.setup` items declare `surface` (narrowed to admitted surfaces),
+`mode`, `scope`, `selector` and `placement` without per-surface branches, and
+`finish` declares `hypotheses`, `claims`, `coverage` and `uncertainties` as arrays
+of objects. Generation MUST derive each section guide from the detailed
+model-facing schema and its applicable guidance, and each MUST fit one default
+4096-byte read. `tool-guide:<tool>` MUST serve the model-facing declaration,
+examples and section guide list, never the complete validation schema. Returned
+handles and listed identifiers MAY appear as plain strings with their meaning.
+`properties.arguments` MUST remain unchanged in behavior, and projection fixtures
+MUST record rules moved to guides as accepted by projections and rejected at
+runtime.
+
 The paired context-cost requirements apply to Operator's generated catalog and
 Harness's complete model requests. Measure per-tool/catalog bytes, descriptions,
 combined prompt/task/tool cost, required fields, envelope depth, total history,

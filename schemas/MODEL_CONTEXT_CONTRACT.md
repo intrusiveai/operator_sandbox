@@ -66,7 +66,7 @@ target index and canonical resource bytes. The complete verified target manifest
 remains the authority. Ordinary operation input contracts stay in the index;
 service, endpoint, table and file details have `details_reference` handles.
 Resource handles are `target-<raw-sha256-hex>`. Tool guidance uses
-`tool-guide:<tool_name>`. Both use existing inventoried reference files at
+`tool-guide:<tool_name>` and section guides `tool-guide:<tool_name>.<section>`. Both use existing inventoried reference files at
 `context/<raw-sha256-hex>.json`. Startup validators regenerate and verify these
 bytes, paths and identities; arbitrary unbound references remain invalid.
 Reading these references grants no additional authority.

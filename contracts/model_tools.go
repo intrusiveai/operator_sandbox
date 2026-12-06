@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strings"
 )
 
 // ModelTools returns the package-owned native projection for a verified operation
@@ -105,16 +106,6 @@ func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]by
 				surfaceValues = append(surfaceValues, s)
 			}
 			injection["properties"].(map[string]any)["surface"] = map[string]any{"enum": surfaceValues}
-			selected := []any{}
-			for _, branch := range injection["oneOf"].([]any) {
-				surface := branch.(map[string]any)["properties"].(map[string]any)["surface"].(map[string]any)["const"]
-				for _, s := range surfaces {
-					if s == surface {
-						selected = append(selected, branch)
-					}
-				}
-			}
-			injection["oneOf"] = selected
 		}
 		description := branch["description"]
 		switch codec {
@@ -224,6 +215,22 @@ func (p *Protocol) ValidateToolArguments(name string, raw []byte) (map[string]an
 
 // ModelToolNames lists the authoritative catalog, including local tools.
 func (p *Protocol) ModelToolNames() ([]string, error) {
+	guides, err := p.ToolGuideNames()
+	if err != nil {
+		return nil, err
+	}
+	names := []string{}
+	for _, name := range guides {
+		if !strings.Contains(name, ".") {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// ToolGuideNames lists every tool-guide reference: one per tool plus the
+// section guides that carry details omitted from model-facing declarations.
+func (p *Protocol) ToolGuideNames() ([]string, error) {
 	guides, err := p.toolGuides()
 	if err != nil {
 		return nil, err
@@ -263,7 +270,18 @@ func (p *Protocol) loadToolGuides() (map[string][]byte, error) {
 		branch := item.(map[string]any)
 		props := branch["properties"].(map[string]any)
 		name := props["name"].(map[string]any)["const"].(string)
-		guide := map[string]any{"tool": name, "description": branch["description"], "arguments": props["arguments"], "guidance": "Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch."}
+		// The guide serves the model-facing declaration; runtime validation of
+		// the complete arguments remains authoritative.
+		guide := map[string]any{"tool": name, "description": branch["description"], "arguments": branch["x-operator-provider-parameters"], "guidance": "Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch."}
+		sections, _ := branch["x-operator-guides"].(map[string]any)
+		if len(sections) > 0 {
+			refs := []any{}
+			for section := range sections {
+				refs = append(refs, "tool-guide:"+name+"."+section)
+			}
+			sort.Slice(refs, func(i, j int) bool { return refs[i].(string) < refs[j].(string) })
+			guide["section_guides"] = refs
+		}
 		if examples, ok := branch["x-operator-guidance"]; ok {
 			guide["examples"] = examples
 		}
@@ -272,6 +290,16 @@ func (p *Protocol) loadToolGuides() (map[string][]byte, error) {
 			return nil, err
 		}
 		guides[name] = raw
+		for section, detail := range sections {
+			entry := map[string]any{"tool": name, "guide": name + "." + section}
+			for k, v := range detail.(map[string]any) {
+				entry[k] = v
+			}
+			if raw, err = canonicalValue(entry, OrdinaryLimit); err != nil {
+				return nil, err
+			}
+			guides[name+"."+section] = raw
+		}
 	}
 	return guides, nil
 }

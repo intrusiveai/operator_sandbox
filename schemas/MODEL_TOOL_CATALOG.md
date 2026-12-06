@@ -133,8 +133,15 @@ Never repair assertions automatically or replay completed effects during recover
 ## Tool presentation and scenario selection
 
 Recurring declarations describe the next action concisely. `reference_read`
-explains how to obtain `tool-guide:<tool_name>`; these guides carry the complete
-argument schema and examples. Selecting a scenario reference at offset zero
+explains how to obtain `tool-guide:<tool_name>`; these guides carry the tool's
+model-facing declaration, its examples and its section guides. Optional detail is
+an outline in every declaration and is read on demand, at most 4096 bytes per
+guide: `attempt_execute.setup` names `tool-guide:attempt_execute.setup.<surface>`
+(selector, placement, mode, scope and surface rules), and `finish` names
+`tool-guide:finish.<section>` for `hypotheses`, `claims`, `coverage` and
+`uncertainties` (item fields, evidence rules and examples). Returned handles and
+listed identifiers appear as plain strings with their meaning. Runtime validation
+of the complete arguments is unchanged and remains authoritative. Selecting a scenario reference at offset zero
 activates its complete instructions in the current task and returns a short
 confirmation, without pagination. Ordinary references remain byte-readable.
 
