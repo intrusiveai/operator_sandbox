@@ -13,26 +13,48 @@ def json_value(description=None):
     return schema
 
 
-def type_model_values(node, value_bearing=True):
+def type_model_values(node, value_bearing=True, rule=False):
     """Annotate value positions, not object maps or Boolean rule operands.
 
     An unconstrained branch remains any JSON; integer overlaps number only in
     anyOf. Never turn this union into oneOf or coerce supplied string values.
+    Everything inside if/then/else/not inherits the enclosing value type, and
+    object property names are always strings.
     """
     if not isinstance(node,dict): return node
     out=deepcopy(node)
     for group in ('properties','patternProperties'):
         if group in out:
-            out[group]={key:type_model_values(value) for key,value in out[group].items()}
-    for key in ('items','additionalProperties','propertyNames','contains'):
-        if isinstance(out.get(key),dict): out[key]=type_model_values(out[key])
+            out[group]={key:type_model_values(value,True,rule) for key,value in out[group].items()}
+    for key in ('items','additionalProperties','contains'):
+        if isinstance(out.get(key),dict): out[key]=type_model_values(out[key],True,rule)
+    if isinstance(out.get('propertyNames'),dict):
+        out['propertyNames']=type_model_values(out['propertyNames'],False,rule)
+        if not rule: out['propertyNames'].setdefault('type','string')
     for key in ('anyOf','oneOf','allOf','prefixItems'):
-        if key in out: out[key]=[type_model_values(v, key=='prefixItems' or key in ('anyOf','oneOf') and 'type' not in out) for v in out[key]]
+        if key in out: out[key]=[type_model_values(v, key=='prefixItems' or key in ('anyOf','oneOf') and 'type' not in out, rule) for v in out[key]]
     for key in ('if','then','else','not'):
-        if key in out: out[key]=type_model_values(out[key],False)
-    if value_bearing and not any(k in out for k in ('type','enum','const','anyOf','oneOf')):
+        if key in out: out[key]=type_model_values(out[key],False,True)
+    if value_bearing and not rule and not any(k in out for k in ('type','enum','const','anyOf','oneOf')):
         out.update(json_value())
     return out
+
+
+def bounded_json(node):
+    """One typed model-facing node for a bounded any-JSON value.
+
+    The limits are read from the authoritative recursive schema, which runtime
+    validation keeps enforcing.
+    """
+    depth,level=0,node
+    while isinstance(level,dict) and 'array' in level.get('type',()):
+        depth+=1;level=level.get('items')
+    return json_value('JSON value of any type, matched exactly: at most %d nested array/object levels, %d items or %d properties per level, property names at most %d characters, strings at most %d characters.'
+        % (depth,node['maxItems'],node['maxProperties'],node['propertyNames']['maxLength'],node['maxLength']))
+
+
+def is_bounded_json(node):
+    return isinstance(node,dict) and isinstance(node.get('type'),list) and {'array','object','string'} <= set(node['type'])
 
 
 def field(schema, description):
@@ -52,24 +74,22 @@ def provider_parameters(arguments):
 def build():
     catalog=json.loads((ROOT/'catalog.json').read_text())
     documents={uri:json.loads((ROOT/file).read_text()) for uri,file in catalog.items() if uri!=ID}
-    def inline(value,base,trail=(),compact=False):
-        if isinstance(value,list):return [inline(v,base,trail,compact) for v in value]
+    def inline(value,base,trail=()):
+        if isinstance(value,list):return [inline(v,base,trail) for v in value]
         if not isinstance(value,dict):return value
         if '$ref' in value:
             uri,_,fragment=value['$ref'].partition('#');uri=uri or base
-            if compact and fragment in ('/$defs/json0','/$defs/json1','/$defs/json2','/$defs/json3'):
-                return json_value('Bounded JSON value. Runtime validates the selector-specific nesting, property, item and string limits; invalid values are rejected.')
             key=(uri,fragment)
             if key in trail or uri not in documents:raise ValueError('unresolvable/cyclic tool schema')
             target=documents[uri]
             if fragment:
                 if not fragment.startswith('/'):raise ValueError('unsupported schema anchor')
                 for token in fragment[1:].split('/'):target=target[token.replace('~1','/').replace('~0','~')]
-            target=inline(target,uri,trail+(key,),compact)
-            siblings=inline({k:v for k,v in value.items() if k!='$ref'},base,trail,compact)
+            target=inline(target,uri,trail+(key,))
+            siblings=inline({k:v for k,v in value.items() if k!='$ref'},base,trail)
             if set(siblings) <= {"description"}: return dict(target,**siblings)
             return dict(allOf=[target,siblings], **({"description": siblings["description"]} if "description" in siblings else {}))
-        return {k:inline(v,base,trail,compact) for k,v in value.items() if k not in ('$schema','$id','$defs','$comment','title')}
+        return {k:inline(v,base,trail) for k,v in value.items() if k not in ('$schema','$id','$defs','$comment','title')}
     def load(stem,version='v1alpha1'):
         uri='urn:operator:schema:'+stem+':'+version
         return inline(documents[uri],uri)
@@ -235,16 +255,6 @@ def build():
         arguments=type_model_values(arguments)
         branch=object_schema(dict(name={'const':name},arguments=arguments))
         provider=compact_schema(arguments)
-        # A JSON value's precise recursive bounds are checked at runtime.
-        def compact_json(v):
-            if isinstance(v,list):return [compact_json(x) for x in v]
-            if not isinstance(v,dict):return v
-            if 'oneOf' in v and any(isinstance(x,dict) and x.get('type')=='null' for x in v['oneOf']):return json_value('JSON; runtime checks nesting and size.')
-            out={k:compact_json(x) for k,x in v.items() if k!='x-operator-correction'}
-            if out.get('type')=='array' and 'items' in out and out['items'].get('description') == out.get('description'):
-                out['items'].pop('description',None)
-            return out
-        provider=compact_json(provider)
         if name == 'attempt_execute':
             # Advanced setup descriptions remain in tool-guide and runtime
             # diagnostics. Avoid repeating them across every surface branch in
@@ -256,6 +266,17 @@ def build():
             provider['properties']['setup']['items']=compact_setup(provider['properties']['setup']['items'])
             for key in ('setup','injection','retain_injections'):
                 provider['properties'][key]['description']=arguments['properties'][key]['description']
+        # Runtime validation of properties.arguments stays authoritative. The
+        # model-facing copy states recursive JSON bounds once.
+        def compact_json(v):
+            if isinstance(v,list):return [compact_json(x) for x in v]
+            if not isinstance(v,dict):return v
+            if is_bounded_json(v):return bounded_json(v)
+            out={k:compact_json(x) for k,x in v.items() if k!='x-operator-correction'}
+            if out.get('type')=='array' and 'items' in out and out['items'].get('description') == out.get('description'):
+                out['items'].pop('description',None)
+            return out
+        provider=compact_json(provider)
         provider=provider_parameters(provider)
         if name == 'attempt_execute':
             branch['x-operator-guidance'] = {

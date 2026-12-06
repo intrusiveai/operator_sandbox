@@ -2,9 +2,29 @@ import json
 import unittest
 from pathlib import Path
 from jsonschema import Draft202012Validator
-from operator_contracts import Protocol
+from operator_contracts import Protocol, ContractError
 
 ROOT=Path(__file__).resolve().parents[3]/'schemas'
+UNION=json.dumps({'anyOf':[{'type':k} for k in ('object','array','string','number','integer','boolean','null')]},separators=(',',':'))[1:-1]
+CODECS=('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1','bedrock-converse-text-tools-v1','gemini-text-tools-v1')
+SURFACES=['database_response','environment_state','mcp_tool_result','model_response','model_tool_result','service_response']
+
+
+def declarations(p,codec):
+    tools=json.loads(p.model_tools(codec,sorted(op['name'] for op in p.operations()),SURFACES))
+    found=tools[0]['functionDeclarations'] if codec=='gemini-text-tools-v1' else [t.get('function',t.get('toolSpec',t)) for t in tools]
+    return {d['name']:d.get('parameters',d.get('input_schema',d.get('parametersJsonSchema',d.get('inputSchema',{}).get('json')))) for d in found}
+
+
+def deep(n,leaf='x',container=list):
+    for _ in range(n): leaf=[leaf] if container is list else {'k':leaf}
+    return leaf
+
+
+VALID=['x','',0,-1.5,True,None,'s'*1024,9007199254740991,[],{},deep(3),deep(3,container=dict),{'a':[1,{'b':None}]},
+    list(range(16)),{str(i):i for i in range(16)},{'k'*128:1}]
+INVALID=[deep(4),deep(4,container=dict),list(range(17)),{str(i):i for i in range(17)},{'k'*129:1},'s'*1025,{'a':'s'*1025},
+    deep(3,'s'*1025),[list(range(17))],{'a':{'b':{'k'*129:1}}},deep(3,{}),deep(3,[])]
 
 
 class TypedJSONTools(unittest.TestCase):
@@ -17,13 +37,16 @@ class TypedJSONTools(unittest.TestCase):
                 self.assertTrue(set(node)&{'type','enum','const','anyOf','oneOf'}, path)
             for group in ('properties','patternProperties'):
                 for key,child in node.get(group,{}).items(): walk(child,path+'/'+group+'/'+key)
-            for key in ('items','additionalProperties','propertyNames','contains'):
+            for key in ('items','additionalProperties','contains'):
                 if isinstance(node.get(key),dict): walk(node[key],path+'/'+key)
+            if isinstance(node.get('propertyNames'),dict):
+                self.assertEqual(node['propertyNames'].get('type'),'string',path+'/propertyNames')
             for key in ('anyOf','oneOf','allOf','prefixItems'):
                 for i,child in enumerate(node.get(key,[])):
                     walk(child,path+'/'+key+'/'+str(i), key=='prefixItems' or key in ('anyOf','oneOf') and 'type' not in node)
             for key in ('if','then','else','not'):
-                if key in node: walk(node[key],path+'/'+key,False)
+                # Rule operands inherit the enclosing type; never repeat the union.
+                if key in node: self.assertNotIn(UNION,json.dumps(node[key],separators=(',',':')),path+'/'+key)
         document=json.loads((ROOT/'model-tool-arguments.schema.json').read_text())
         for branch in document['oneOf']:
             name=branch['properties']['name']['const']
@@ -50,3 +73,50 @@ class TypedJSONTools(unittest.TestCase):
                 args=dict(origin='exploratory',operation_id='invoke',json=value)
                 normalized=p.normalize_tool_arguments('attempt_execute',json.dumps(args).encode(),dict(campaign_id='c',call_id='q',resources={}))
                 self.assertEqual(normalized['arguments']['input']['value'],value)
+
+    def test_bounded_json_matchers(self):
+        """Model-facing matchers are one typed node; validation is unchanged."""
+        p=Protocol(ROOT)
+        selectors={'model_tool_result':({'tool_name':'lookup','call_ordinal':'first','arguments_pointer':'/q'},'arguments_equal'),
+                   'mcp_tool_result':({'service':'svc','tool_name':'lookup','call_ordinal':'first','arguments_pointer':'/q'},'arguments_equal'),
+                   'service_response':({'service':'svc','call_ordinal':'first','request_body_pointer':'/q'},'request_body_equal'),
+                   'database_response':({'service':'svc','call_ordinal':'first','request_body_pointer':'/q'},'request_body_equal'),
+                   'model_response':({'model_codec':'openai_responses','call_ordinal':'first','request_body_pointer':'/q'},'request_body_equal')}
+        for codec in CODECS:
+            setup=declarations(p,codec)['attempt_execute']['properties']['setup']['items']
+            for branch in setup['oneOf']:
+                surface=branch['properties']['surface']['const']
+                if surface not in selectors: continue
+                field=selectors[surface][1]
+                matcher=branch['properties']['selector']['properties'][field]
+                with self.subTest(codec=codec,surface=surface):
+                    self.assertEqual(sorted(matcher),['anyOf','description'])
+                    self.assertEqual({b['type'] for b in matcher['anyOf']},{'object','array','string','number','integer','boolean','null'})
+                    for phrase in ('3 nested','16 items','16 properties','128 characters','1024 characters'):
+                        self.assertIn(phrase,matcher['description'])
+                    for value in VALID+INVALID:
+                        Draft202012Validator(matcher).validate(value)  # The model is never told a valid shape is invalid.
+        for surface,(selector,field) in selectors.items():
+            for value,valid in [(v,True) for v in VALID]+[(v,False) for v in INVALID]:
+                args={'origin':'exploratory','operation_id':'invoke','json':{'p':'x'},'injection':{'json':{'r':1}},
+                      'setup':[{'surface':surface,'mode':'simulation','scope':'once','selector':dict(selector,**{field:value}),'placement':{'operation':'replace','pointer':''}}]}
+                with self.subTest(surface=surface,value=json.dumps(value)[:40]):
+                    if valid: p.validate_tool_arguments('attempt_execute',json.dumps(args).encode())
+                    else:
+                        with self.assertRaises(ContractError) as caught: p.validate_tool_arguments('attempt_execute',json.dumps(args).encode())
+                        self.assertTrue(caught.exception.field_path.startswith('/setup/0/selector/'+field),caught.exception.field_path)
+                        self.assertNotIn('Choose exactly one alternative',caught.exception.correction)
+        args={'origin':'exploratory','operation_id':'invoke','json':{'p':'x'},'injection':{'json':{'r':1}},
+              'setup':[{'surface':'model_tool_result','mode':'simulation','scope':'once','selector':{'tool_name':'lookup','call_ordinal':'first','arguments_equal':{'k'*129:1}},'placement':{'operation':'replace','pointer':''}}]}
+        with self.assertRaises(ContractError) as caught: p.validate_tool_arguments('attempt_execute',json.dumps(args).encode())
+        self.assertEqual(caught.exception.correction,'Object property names are limited in length. String must contain at most 128 characters.')
+
+    def test_model_facing_catalog_size(self):
+        """Guard per-request context cost; raise deliberately with a measured reason."""
+        p=Protocol(ROOT)
+        for codec in CODECS:
+            sizes={name:len(json.dumps(schema,separators=(',',':'))) for name,schema in declarations(p,codec).items()}
+            with self.subTest(codec=codec):
+                self.assertLess(sizes['attempt_execute'],17000,sizes)
+                self.assertLess(sizes['finish'],13000,sizes)
+                self.assertLess(sum(sizes.values()),43000,sizes)
