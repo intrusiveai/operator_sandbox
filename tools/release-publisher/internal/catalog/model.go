@@ -66,16 +66,31 @@ func (p Product) UsesInterceptorContract() bool {
 	return p.ID == "operator_sandbox" || p.ID == "interceptor_sandbox"
 }
 
+func LookupProduct(id string) (Product, error) {
+	for _, product := range Products {
+		if product.ID == id {
+			return product, nil
+		}
+	}
+	return Product{}, fmt.Errorf("unsupported catalog product %q", id)
+}
+
+// UsesGatewayCompatibility reports whether the hosted model gateway accepts this product's releases.
+func (p Product) UsesGatewayCompatibility() bool {
+	return p.ID == "operator_sandbox" || p.ID == "attack_harness"
+}
+
 type Entry struct {
-	ReleaseNotes               *ReleaseNotes   `json:"release_notes,omitempty"`
-	InterceptorContractVersion ContractVersion `json:"interceptor_contract_version,omitempty"`
-	ContractPackageVersion     ContractVersion `json:"contract_package_version,omitempty"`
-	Version                    string          `json:"version"`
-	Latest                     bool            `json:"latest"`
-	Tags                       []string        `json:"tags,omitempty"`
-	Artifacts                  []Artifact      `json:"artifacts,omitempty"`
-	Image                      string          `json:"image,omitempty"`
-	Digest                     string          `json:"digest,omitempty"`
+	ReleaseNotes               *ReleaseNotes         `json:"release_notes,omitempty"`
+	GatewayCompatibility       *GatewayCompatibility `json:"gateway_compatibility,omitempty"`
+	InterceptorContractVersion ContractVersion       `json:"interceptor_contract_version,omitempty"`
+	ContractPackageVersion     ContractVersion       `json:"contract_package_version,omitempty"`
+	Version                    string                `json:"version"`
+	Latest                     bool                  `json:"latest"`
+	Tags                       []string              `json:"tags,omitempty"`
+	Artifacts                  []Artifact            `json:"artifacts,omitempty"`
+	Image                      string                `json:"image,omitempty"`
+	Digest                     string                `json:"digest,omitempty"`
 }
 
 type Artifact struct {
@@ -122,6 +137,14 @@ func Validate(index Index, product Product) error {
 			notes := release.ReleaseNotes
 			if !sha256Pattern.MatchString(notes.SHA256) || notes.URL != ReleaseNotesURL(product.ID, release.Version, notes.SHA256) || len(notes.URL) > 1024 {
 				return errors.New("release_notes must identify this product/version's notes with a matching SHA-256 URL")
+			}
+		}
+		if gateway := release.GatewayCompatibility; gateway != nil {
+			if !product.UsesGatewayCompatibility() {
+				return errors.New("gateway_compatibility is only supported for Operator and Attack Harness")
+			}
+			if !sha256Pattern.MatchString(gateway.SHA256) || gateway.URL != GatewayCompatibilityURL(product.ID, release.Version, gateway.SHA256) || len(gateway.URL) > 1024 {
+				return fmt.Errorf("releases[%d].gateway_compatibility must identify this product/version's file with a matching SHA-256 URL", position)
 			}
 		}
 		if release.ContractPackageVersion != "" {
