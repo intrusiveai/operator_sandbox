@@ -158,14 +158,76 @@ func TestHashesSurviveTheWireEncoding(t *testing.T) {
 	}
 }
 
-func TestSampleIsACampaignsFirstRequest(t *testing.T) {
-	p := protocol(t)
-	prompt := []byte("You conduct authorized campaigns <safely> & carefully.\n")
-	raw, err := Sample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+// The publisher checks only the sample's shape, so this is the check that the
+// gateway accepts it: its prompt and every tool are in the same release's file.
+func TestSampleIsTheProbeAndItsReleaseFileListsIt(t *testing.T) {
+	raw, err := Sample()
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := Sample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+	again, err := Sample()
+	if err != nil || !bytes.Equal(raw, again) {
+		t.Fatal("the same release gave different sample bytes", err)
+	}
+	profile, err := Profile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe, err := livequalification.FirstRequest(profile)
+	if err != nil || !bytes.Equal(raw, probe) {
+		t.Fatal("the sample is not the probe's first request", err)
+	}
+	// The gateway's own shape checks (iservice internal/releases/sample.go),
+	// which the publisher repeats.
+	var shape struct {
+		Messages []struct {
+			Content any `json:"content"`
+		} `json:"messages"`
+		Tools []struct {
+			Function map[string]any `json:"function"`
+		} `json:"tools"`
+	}
+	if err = json.Unmarshal(raw, &shape); err != nil || len(raw) > 1<<20 || len(shape.Messages) == 0 || len(shape.Tools) == 0 || shape.Tools[0].Function == nil {
+		t.Fatalf("sample shape: %v", err)
+	}
+	if _, ok := shape.Messages[0].Content.(string); !ok {
+		t.Fatal("the first message has no string content")
+	}
+	request, err := decodeObject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt, err := SystemPrompt(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := ToolHashes(request)
+	if err != nil || len(tools) == 0 {
+		t.Fatal(tools, err)
+	}
+	compatibility, err := Compatibility(protocol(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f file
+	if err = json.Unmarshal(compatibility, &f); err != nil || !slices.Contains(f.Prompts, sum(prompt)) {
+		t.Fatal("the sample's prompt is not listed", err)
+	}
+	for name, hash := range tools {
+		if !slices.Contains(f.Tools[name], hash) {
+			t.Fatalf("the sample's tool %s is not listed", name)
+		}
+	}
+}
+
+func TestCampaignSampleIsACampaignsFirstRequest(t *testing.T) {
+	p := protocol(t)
+	prompt := []byte("You conduct authorized campaigns <safely> & carefully.\n")
+	raw, err := CampaignSample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := CampaignSample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
 	if err != nil || !bytes.Equal(raw, again) {
 		t.Fatal("sample is not stable", err)
 	}
@@ -206,11 +268,11 @@ func TestSampleIsACampaignsFirstRequest(t *testing.T) {
 		}
 	}
 	for _, bad := range [][2]string{{"0.1.7", "v0.1.7"}, {"v0.1.7", "latest"}, {"v0.1.7", ""}} {
-		if _, err := Sample(p, bad[0], bad[1], prompt); err == nil {
+		if _, err := CampaignSample(p, bad[0], bad[1], prompt); err == nil {
 			t.Fatal("accepted versions", bad)
 		}
 	}
-	if _, err := Sample(p, "v0.1.7", "v0.1.7", nil); err == nil {
+	if _, err := CampaignSample(p, "v0.1.7", "v0.1.7", nil); err == nil {
 		t.Fatal("accepted an empty prompt")
 	}
 }

@@ -24,7 +24,7 @@ import (
 // releaseCommand operates on explicit administrator-selected distribution files.
 // It never fetches releases or treats packaging as native runtime qualification.
 func releaseCommand(ctx context.Context, action string, args []string, stdout, stderr io.Writer) int {
-	if action == "gateway-compatibility" || action == "gateway-sample" {
+	if action == "gateway-compatibility" || action == "gateway-sample" || action == "gateway-campaign-sample" {
 		return gatewayRelease(action, args, stdout, stderr)
 	}
 	f := flag.NewFlagSet("release "+action, flag.ContinueOnError)
@@ -112,20 +112,24 @@ func gatewayRelease(action string, args []string, stdout, stderr io.Writer) int 
 	output := f.String("output", "", "new output file")
 	prompt := f.String("harness-prompt", "", "Attack Harness system prompt file, as shipped in its image at "+imagerelease.PromptPath)
 	harness := f.String("harness-version", "", "Attack Harness release version, such as v0.1.6-candidate.1.1")
-	sample := action == "gateway-sample"
-	if f.Parse(args) != nil || f.NArg() != 0 || *output == "" || sample != (*prompt != "") || sample != (*harness != "") {
-		fmt.Fprintln(stderr, "usage: operatorctl release gateway-compatibility --output FILE\n       operatorctl release gateway-sample --harness-prompt FILE --harness-version VERSION --output FILE")
+	campaign := action == "gateway-campaign-sample"
+	if f.Parse(args) != nil || f.NArg() != 0 || *output == "" || campaign != (*prompt != "") || campaign != (*harness != "") {
+		fmt.Fprintln(stderr, "usage: operatorctl release gateway-compatibility --output FILE\n       operatorctl release gateway-sample --output FILE\n       operatorctl release gateway-campaign-sample --harness-prompt FILE --harness-version VERSION --output FILE")
 		return 2
 	}
 	p, err := contracts.LoadProtocol(schemas.Files)
 	var raw []byte
-	if err == nil && action == "gateway-compatibility" {
+	switch {
+	case err != nil:
+	case action == "gateway-compatibility":
 		raw, err = gatewayrelease.Compatibility(p)
-	} else if err == nil {
+	case action == "gateway-sample":
+		raw, err = gatewayrelease.Sample()
+	default:
 		var text []byte
 		text, err = os.ReadFile(*prompt)
 		if err == nil {
-			raw, err = gatewayrelease.Sample(p, "v"+operatorVersion, *harness, text)
+			raw, err = gatewayrelease.CampaignSample(p, "v"+operatorVersion, *harness, text)
 		}
 	}
 	if err == nil {

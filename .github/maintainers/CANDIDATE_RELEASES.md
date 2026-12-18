@@ -418,13 +418,18 @@ Do not supply a version from the current checkout or edit it into the catalog by
 hand. Missing, malformed, or disagreeing build versions block publication.
 Promotion retains this version and the archive identities.
 
-Each catalog entry also carries `gateway_compatibility`, the file that tells the
-INTRUSIVE.AI model gateway which prompt and tools this release sends (see
-[model providers](../../docs/MODEL_PROVIDERS.md#intrusiveai-model-gateway)). The
-catalog job writes it by running `operatorctl release gateway-compatibility` from
-the downloaded Linux AMD64 archive, after checking that archive's SHA-256 against
-the entry. The file depends only on those bytes, so a candidate and its promotion
-submit the same file, which the publisher requires. Never write it by hand.
+Each catalog entry also carries two files for the INTRUSIVE.AI model gateway (see
+[model providers](../../docs/MODEL_PROVIDERS.md#intrusiveai-model-gateway)):
+`gateway_compatibility`, which tells the gateway which prompt and tools this
+release sends, and `gateway_sample`, the live-qualification probe request that the
+gateway's own release checks send. The catalog job writes both by running
+`operatorctl release gateway-compatibility` and `operatorctl release
+gateway-sample` from the downloaded Linux AMD64 archive, after checking that
+archive's SHA-256 against the entry. The files depend only on those bytes, so a
+candidate and its promotion submit the same files, which the publisher requires.
+Never write them by hand. The publisher checks only the sample's shape; the
+Sandbox's tests check that its compatibility file lists the sample's prompt and
+every tool.
 
 After publication, check `contract_package_version` in the public catalog against
 the release's `candidate.json`. After stable promotion, also check the website's
@@ -496,8 +501,8 @@ resulting run, and waits for success. This dispatch stays in **this repository**
 it runs at the release tag to satisfy the AWS trust policy. The tagged job
 independently rechecks the source, release state, artifact inventory, URLs, and
 digests, and verifies the notes against the tagged source. It writes the gateway
-compatibility file with the released binary, snapshots the notes, and runs
-`catalog prepare` on the entry, notes and gateway file before acquiring AWS
+compatibility file and sample with the released binary, snapshots the notes, and
+runs `catalog prepare` on the entry, notes and gateway files before acquiring AWS
 credentials. It
 then merges the entry using the committed local publisher. A dispatch
 acknowledgement, skipped run, failed run, or timeout does not count as publication.
@@ -510,8 +515,8 @@ upload a locally reconstructed full catalog. The publisher uses conditional S3
 writes with bounded retries so a concurrent publication does not overwrite
 another writer's changes. Notes and gateway files use create-only,
 content-addressed objects; their bytes and public delivery are verified before the
-catalog is updated. A published release's gateway file is never replaced; dropping
-it withdraws the release from the gateway. The publisher
+catalog is updated. A published release's gateway files are never replaced;
+dropping both withdraws the release from the gateway. The publisher
 checks stored bytes and headers, invalidates only the notes and catalog paths,
 and verifies the public responses. Final notes cannot be replaced or removed.
 

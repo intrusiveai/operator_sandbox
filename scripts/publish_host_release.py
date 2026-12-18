@@ -330,11 +330,11 @@ def catalog_context(github, tag, source):
     return expected
 
 
-def gateway_compatibility(github, tag, entry, output):
-    """Write the model gateway compatibility file with the released binary itself.
+def gateway_files(github, tag, entry, compatibility, sample):
+    """Write the model gateway's compatibility file and sample with the released binary itself.
 
-    The file is a function of the released bytes, so a candidate and its
-    promotion always submit the same file.
+    Both files are a function of the released bytes, so a candidate and its
+    promotion always submit the same files.
     """
     artifact = next(a for a in entry["artifacts"] if a["platform"] == GATEWAY_PLATFORM)
     with tempfile.TemporaryDirectory(prefix="operator-gateway-") as directory:
@@ -349,8 +349,9 @@ def gateway_compatibility(github, tag, entry, output):
             with tar.extractfile(member) as source:
                 binary.write_bytes(source.read())
         binary.chmod(0o700)
-        output.unlink(missing_ok=True)
-        subprocess.run([str(binary), "release", "gateway-compatibility", "--output", str(output)], check=True)
+        for command, output in (("gateway-compatibility", compatibility), ("gateway-sample", sample)):
+            output.unlink(missing_ok=True)
+            subprocess.run([str(binary), "release", command, "--output", str(output)], check=True)
 
 
 def sync_catalog(github, tag, source, timeout=1800):
@@ -485,9 +486,12 @@ def main():
     parser.add_argument("--tag")
     parser.add_argument("--notes-output", type=Path, help="snapshot verified source notes for catalog publication")
     parser.add_argument("--gateway-output", type=Path, help="write the release's model gateway compatibility file")
+    parser.add_argument("--gateway-sample-output", type=Path, help="write the release's model gateway sample")
     parser.add_argument("--version", help="release version for local notes-check")
     parser.add_argument("--required", action="store_true", help="require notes during local promotion PR checks")
     args = parser.parse_args()
+    if (args.gateway_output is None) != (args.gateway_sample_output is None):
+        parser.error("--gateway-output and --gateway-sample-output must be given together")
     if args.operation == "notes-check":
         if not args.version:
             parser.error("notes-check requires --version")
@@ -526,7 +530,7 @@ def main():
                 else:
                     args.notes_output.unlink(missing_ok=True)
             if args.gateway_output:
-                gateway_compatibility(github, args.tag, result, args.gateway_output)
+                gateway_files(github, args.tag, result, args.gateway_output, args.gateway_sample_output)
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 output.write("json=" + json.dumps(result, separators=(",", ":")) + "\n")
         else:

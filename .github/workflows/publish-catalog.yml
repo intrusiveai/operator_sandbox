@@ -41,7 +41,7 @@ jobs:
         with:
           go-version-file: tools/release-publisher/go.mod
           cache: false
-      - name: Verify catalog entry and write the model gateway file from the released binary
+      - name: Verify catalog entry and write the model gateway files from the released binary
         id: entry
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,6 +52,7 @@ jobs:
           --source "$GITHUB_SHA"
           --notes-output "$RUNNER_TEMP/release-notes.txt"
           --gateway-output "$RUNNER_TEMP/gateway-compatibility.json"
+          --gateway-sample-output "$RUNNER_TEMP/gateway-sample.json"
 
       - name: Validate catalog entry before assuming AWS role
         working-directory: tools/release-publisher
@@ -66,6 +67,7 @@ jobs:
           go run ./cmd/catalog-publisher catalog prepare --product operator_sandbox \
             --entry "$RUNNER_TEMP/catalog-entry.json" "${notes_args[@]}" \
             --gateway-compatibility "$RUNNER_TEMP/gateway-compatibility.json" \
+            --gateway-sample "$RUNNER_TEMP/gateway-sample.json" \
             --output "$RUNNER_TEMP/validated-entry.json"
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
@@ -81,4 +83,4 @@ jobs:
             notes="$RUNNER_TEMP/release-notes.txt"
           fi
           bash scripts/publish-catalog.sh "$RUNNER_TEMP/catalog-entry.json" operator_sandbox \
-            "$notes" "$RUNNER_TEMP/gateway-compatibility.json"
+            "$notes" "$RUNNER_TEMP/gateway-compatibility.json" "$RUNNER_TEMP/gateway-sample.json"
