@@ -4,6 +4,14 @@
 
 <!-- Explain the problem, resulting behavior, and any required upgrade steps. -->
 
+## Issue
+
+<!-- Every fix or feature needs a GitHub issue; create one first if none exists.
+GitHub closes issues only when a PR merges into main, so the candidate's promotion
+PR must repeat a Closes line for every fully resolved issue. -->
+
+Closes #
+
 ## Verification
 
 <!-- State what was exercised and any material limitations. -->

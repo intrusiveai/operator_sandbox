@@ -12,6 +12,12 @@ impact or promotion-only PRs whose component PRs already describe the changes.
 Do not exclude user-visible fixes, dependency updates, or compatibility requirements.
 Generate and review notes using [release-note preparation](.github/maintainers/RELEASE_NOTES.md).
 
+Every fix or feature branch MUST have a GitHub issue describing the problem and
+expected behavior; create one before starting work if none exists. Reference it in
+the PR description with `Closes #N`. Feature PRs merge into candidate branches, where
+GitHub does not close issues, so the candidate's promotion PR to `main` MUST repeat
+a `Closes #N` line for every fully resolved issue.
+
 ## Preparation diagnostics
 
 Error producers MUST expose safe, actionable failure facts through
