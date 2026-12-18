@@ -16,6 +16,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/contractstore"
 	"github.com/intrusiveai/operator_sandbox/internal/hostrun"
+	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
 	"github.com/intrusiveai/operator_sandbox/internal/skills"
 	"github.com/intrusiveai/operator_sandbox/internal/submission"
 )
@@ -171,5 +172,21 @@ credentials:
 	raw, _ := json.Marshal(first)
 	if strings.Contains(string(raw), "private.example") || strings.Contains(string(raw), "provider-key") {
 		t.Fatal("private configuration exposed")
+	}
+	// The INTRUSIVE.AI model gateway refuses changed prompts, so start does too.
+	put(filepath.Join(output, "input/scenario-bundle.json"), fixture("submitted-bundle.json"))
+	put(modelPath, bytes.Replace(model, []byte("https://private.example/"), []byte("https://api.east.us.intrusive.ai/v1/"), 1))
+	replaced := selected
+	replaced.PromptMode, replaced.AppendFiles, replaced.ReplacementFile = "replacement", []string{}, appendPath
+	for _, changed := range []hostrun.Selection{selected, replaced} {
+		_, err := hostrun.LoadInputs(context.Background(), paths.ConfigFile, paths, changed)
+		if !errors.Is(err, modelprovider.ErrGatewayPrompt) || !strings.Contains(err.Error(), "without --system-prompt and --system-prompt-append") {
+			t.Fatal("gateway accepted a changed prompt", changed.PromptMode, err)
+		}
+	}
+	shipped := selected
+	shipped.PromptMode, shipped.AppendFiles = "default", []string{}
+	if _, err := hostrun.LoadInputs(context.Background(), paths.ConfigFile, paths, shipped); err != nil {
+		t.Fatal("gateway refused the shipped prompt", err)
 	}
 }

@@ -38,6 +38,7 @@ type Client struct {
 	sign         func(context.Context, *http.Request, []byte) ([]string, error)
 	bearer       func(context.Context) (string, error)
 	googleBearer func(context.Context) (token, quota string, err error)
+	campaignID   string
 }
 
 func New(ctx context.Context, profile *Profile, resolver Resolver) (*Client, error) {
@@ -185,6 +186,11 @@ func (c *Client) GenerateWithEvidence(ctx context.Context, raw []byte) (body []b
 	if err = c.checkNative(native); err != nil {
 		return nil, observed, evidence, err
 	}
+	gateway := IsGateway(c.profile.Endpoint)
+	if gateway && c.campaignID == "" {
+		reason = "campaign_id_missing"
+		return nil, observed, evidence, ErrRequest
+	}
 
 	category, reason = "credential_preparation", "credential_unavailable"
 	header, prefix := "Authorization", "Bearer "
@@ -233,6 +239,9 @@ func (c *Client) GenerateWithEvidence(ctx context.Context, raw []byte) (body []b
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Accept-Encoding", "identity")
+	if gateway {
+		req.Header.Set(CampaignHeader, c.campaignID)
+	}
 	var signedSecrets []string
 	if c.sign != nil {
 		signedSecrets, err = c.sign(ctx, req, raw)

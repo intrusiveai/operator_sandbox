@@ -418,6 +418,14 @@ Do not supply a version from the current checkout or edit it into the catalog by
 hand. Missing, malformed, or disagreeing build versions block publication.
 Promotion retains this version and the archive identities.
 
+Each catalog entry also carries `gateway_compatibility`, the file that tells the
+INTRUSIVE.AI model gateway which prompt and tools this release sends (see
+[model providers](../../docs/MODEL_PROVIDERS.md#intrusiveai-model-gateway)). The
+catalog job writes it by running `operatorctl release gateway-compatibility` from
+the downloaded Linux AMD64 archive, after checking that archive's SHA-256 against
+the entry. The file depends only on those bytes, so a candidate and its promotion
+submit the same file, which the publisher requires. Never write it by hand.
+
 After publication, check `contract_package_version` in the public catalog against
 the release's `candidate.json`. After stable promotion, also check the website's
 **Operator / Attack Harness contract** and **Interceptor / Operator contract** indicators. Matching displayed versions do not replace
@@ -487,8 +495,10 @@ The parent release workflow uploads `release-index-entry.json`, dispatches
 resulting run, and waits for success. This dispatch stays in **this repository**;
 it runs at the release tag to satisfy the AWS trust policy. The tagged job
 independently rechecks the source, release state, artifact inventory, URLs, and
-digests, and verifies the notes against the tagged source. It snapshots the notes
-and runs `catalog prepare` before acquiring AWS credentials. It
+digests, and verifies the notes against the tagged source. It writes the gateway
+compatibility file with the released binary, snapshots the notes, and runs
+`catalog prepare` on the entry, notes and gateway file before acquiring AWS
+credentials. It
 then merges the entry using the committed local publisher. A dispatch
 acknowledgement, skipped run, failed run, or timeout does not count as publication.
 
@@ -498,8 +508,10 @@ two entries labeled exactly `release` are displayed. The publisher merges one
 entry and refuses to demote or replace the artifacts of a final version. Never
 upload a locally reconstructed full catalog. The publisher uses conditional S3
 writes with bounded retries so a concurrent publication does not overwrite
-another writer's changes. Notes use create-only, content-addressed objects; their
-bytes and public delivery are verified before the catalog is updated. The publisher
+another writer's changes. Notes and gateway files use create-only,
+content-addressed objects; their bytes and public delivery are verified before the
+catalog is updated. A published release's gateway file is never replaced; dropping
+it withdraws the release from the gateway. The publisher
 checks stored bytes and headers, invalidates only the notes and catalog paths,
 and verifies the public responses. Final notes cannot be replaced or removed.
 
@@ -559,7 +571,7 @@ publish or configure GitHub, AWS, the releases service, or the public website.
 
 ## Updating the local publisher
 
-`tools/release-publisher` is the complete catalog/notes export from the reviewed
+`tools/release-publisher` is the complete catalog, notes and gateway-file export from the reviewed
 releases commit recorded in `tools/release-publisher/publisher-source.json`.
 That manifest records the source revision and each file's SHA-256.
 The private module name is only a local Go import namespace; publication runs

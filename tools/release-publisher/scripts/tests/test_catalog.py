@@ -68,7 +68,12 @@ class CatalogTests(unittest.TestCase):
                 "sha256": digest * 64}]
         return result
 
-    def publish(self, entry, success=True, notes=b"Changes for this release.\n"):
+    def gateway_file(self, seed="a"):
+        """A valid model gateway compatibility file for this product."""
+        tools = {"run_command": ["b" * 64, "c" * 64]} if self.product == "operator_sandbox" else {}
+        return json.dumps({"schema_version": 1, "prompts": [seed * 64], "tools": tools}).encode()
+
+    def publish(self, entry, success=True, notes=b"Changes for this release.\n", gateway=None):
         path = self.path / "entry.json"
         path.write_text(json.dumps(entry))
         command = ["bash", str(ROOT / "scripts/publish-catalog.sh"), str(path), self.product]
@@ -76,6 +81,12 @@ class CatalogTests(unittest.TestCase):
             notes_path = self.path / "notes.txt"
             notes_path.write_bytes(notes)
             command.append(str(notes_path))
+        if gateway is not None:
+            if notes is None:
+                command.append("")  # An empty NOTES_FILE skips notes.
+            gateway_path = self.path / "gateway-compatibility.json"
+            gateway_path.write_bytes(gateway)
+            command.append(str(gateway_path))
         result = subprocess.run(command,
                                 cwd=ROOT, env=self.env, capture_output=True, text=True)
         if success:
@@ -147,33 +158,104 @@ class CatalogTests(unittest.TestCase):
         self.publish(final, notes=None, success=False)
         self.assertEqual(self.get(self.key), catalog)
 
-    def test_notes_failures_do_not_publish_catalog(self):
-        notes = b"Reviewed notes"
-        digest = hashlib.sha256(notes).hexdigest()
-        key = f"docs/release-notes/{self.product}/v1.0.0/{digest}.txt"
-        self.env["TEST_NOTES_CONFLICT"] = "1"
-        result = self.publish(self.entry(tag="release"), notes=notes, success=False)
+    def assert_upload_failures_block_catalog(self, key, body, publish):
+        """Every failed immutable upload must leave the catalog unpublished."""
+        self.env["TEST_CONFLICT_PREFIX"] = key
+        result = publish()
         self.assertIn("all five attempts", result.stderr)
-        del self.env["TEST_NOTES_CONFLICT"]
+        del self.env["TEST_CONFLICT_PREFIX"]
         self.assertFalse((self.bucket / self.key).exists())
         # Even successful S3 upload must not expose an entry if public delivery fails.
         self.env["RELEASE_ORIGIN"] = self.origin + "/missing"
-        self.publish(self.entry(tag="release"), notes=notes, success=False)
+        publish()
         self.assertFalse((self.bucket / self.key).exists())
         self.env["RELEASE_ORIGIN"] = self.origin
         # A conflicting existing object must not be silently accepted or overwritten.
         (self.bucket / key).write_bytes(b"wrong bytes")
-        self.publish(self.entry(tag="release"), notes=notes, success=False)
+        publish()
         self.assertFalse((self.bucket / self.key).exists())
         self.assertEqual((self.bucket / key).read_bytes(), b"wrong bytes")
         # Matching bytes with an unsafe content type are not a valid retry.
-        (self.bucket / key).write_bytes(notes)
+        (self.bucket / key).write_bytes(body)
         metadata = Path(self.env["TEST_METADATA"]) / hashlib.sha256(key.encode()).hexdigest()
         headers = json.loads(metadata.read_text())
         headers["ContentType"] = "text/html"
         metadata.write_text(json.dumps(headers))
-        self.publish(self.entry(tag="release"), notes=notes, success=False)
+        publish()
         self.assertFalse((self.bucket / self.key).exists())
+
+    def test_notes_failures_do_not_publish_catalog(self):
+        notes = b"Reviewed notes"
+        digest = hashlib.sha256(notes).hexdigest()
+        key = f"docs/release-notes/{self.product}/v1.0.0/{digest}.txt"
+        self.assert_upload_failures_block_catalog(
+            key, notes, lambda: self.publish(self.entry(tag="release"), notes=notes, success=False))
+
+    def test_gateway_compatibility_lifecycle(self):
+        gateway_files = self.bucket / "docs/gateway-compatibility"
+        if self.product == "interceptor_sandbox":
+            self.publish(self.entry(), notes=None, gateway=self.gateway_file(), success=False)
+            self.assertFalse(gateway_files.exists())
+            self.assertFalse((self.bucket / self.key).exists())
+            return
+        invalid = [b"", b"not json", b"[]", b'{"schema_version":1,"prompts":["' + b"a" * 64 + b'"]}',
+                   json.dumps({"schema_version": 2, "prompts": ["a" * 64], "tools": {}}).encode(),
+                   json.dumps({"schema_version": 1, "prompts": [], "tools": {}}).encode(),
+                   json.dumps({"schema_version": 1, "prompts": ["a" * 64, "a" * 64], "tools": {}}).encode(),
+                   json.dumps({"schema_version": 1, "prompts": ["A" * 64], "tools": {}}).encode(),
+                   json.dumps({"schema_version": 1, "prompts": ["a" * 64], "tools": {"x": ["b" * 64]}
+                               if self.product == "attack_harness" else {}}).encode(),
+                   self.gateway_file()[:-1] + b', "pad": "' + b" " * (1 << 20) + b'"}']
+        for body in invalid:
+            self.publish(self.entry(), notes=None, gateway=body, success=False)
+        self.assertFalse(gateway_files.exists())
+        self.assertFalse((self.bucket / self.key).exists())
+        # The field is optional, and a candidate may change its file before promotion.
+        first, second = self.gateway_file("a"), self.gateway_file("d")
+        self.publish(self.entry(), notes=None, gateway=first)
+        catalog = json.loads(self.get(self.key))
+        field = catalog["releases"][0]["gateway_compatibility"]
+        digest = hashlib.sha256(first).hexdigest()
+        self.assertEqual(field, {"url": f"/docs/gateway-compatibility/{self.product}/v1.0.0/{digest}.json", "sha256": digest})
+        self.assertEqual(self.get(field["url"].lstrip("/")), first)
+        key = field["url"].lstrip("/")
+        headers = json.loads((Path(self.env["TEST_METADATA"]) / hashlib.sha256(key.encode()).hexdigest()).read_text())
+        self.assertEqual((headers["ContentType"], headers["CacheControl"]), ("application/json", "public,max-age=31536000,immutable"))
+        # An entry naming a file is refused unless its bytes are submitted.
+        self.publish(dict(self.entry(), gateway_compatibility=field), notes=None, success=False)
+        self.publish(self.entry(), notes=None, gateway=second)
+        candidate = self.get(self.key)
+        # Promotion keeps the candidate's file; it cannot change or drop it.
+        self.publish(self.entry(tag="release"), gateway=first, success=False)
+        self.publish(self.entry(tag="release"), success=False)
+        self.assertEqual(self.get(self.key), candidate)
+        self.publish(self.entry(tag="release"), gateway=second)
+        final = self.get(self.key)
+        self.publish(self.entry(tag="release"), gateway=second)  # Identical retry.
+        self.assertEqual(self.get(self.key), final)
+        # A published file is never replaced with different bytes.
+        self.publish(self.entry(tag="release"), gateway=first, success=False)
+        self.assertEqual(self.get(self.key), final)
+        # Dropping the field withdraws the release from the gateway; the file stays.
+        published_key = json.loads(final)["releases"][0]["gateway_compatibility"]["url"].lstrip("/")
+        self.publish(self.entry(tag="release"))
+        withdrawn = json.loads(self.get(self.key))["releases"][0]
+        self.assertNotIn("gateway_compatibility", withdrawn)
+        self.assertEqual(withdrawn["tags"], ["release"])
+        self.assertEqual(self.get(published_key), second)
+        # A candidate published without a file may add one when promoted.
+        self.publish(self.entry("v2.0.0", digest="b"), notes=None)
+        self.publish(self.entry("v2.0.0", tag="release", digest="b"), gateway=first)
+        self.assertIn("gateway_compatibility", json.loads(self.get(self.key))["releases"][0])
+
+    def test_gateway_compatibility_failures_do_not_publish_catalog(self):
+        if self.product == "interceptor_sandbox":
+            return
+        body = self.gateway_file()
+        digest = hashlib.sha256(body).hexdigest()
+        key = f"docs/gateway-compatibility/{self.product}/v1.0.0/{digest}.json"
+        self.assert_upload_failures_block_catalog(
+            key, body, lambda: self.publish(self.entry(), notes=None, gateway=body, success=False))
 
     def test_interceptor_contract_lifecycle(self):
         if self.product == "attack_harness":

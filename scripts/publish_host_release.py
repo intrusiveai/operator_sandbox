@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
 import time
 import uuid
@@ -20,6 +21,9 @@ NOTES_LIMIT = 32 * 1024
 CATALOG_ASSET = "release-index-entry.json"
 INVENTORY_ASSET = "candidate.json"
 INVENTORY_LIMIT = 64 * 1024
+# The catalog job runs on this platform, so it can run that release binary.
+GATEWAY_PLATFORM = "linux/amd64"
+BINARY_MEMBER = "operator_sandbox/bin/operatorctl"
 
 
 def notes_path(version):
@@ -183,6 +187,11 @@ class GitHub:
             with (Path(directory) / INVENTORY_ASSET).open("rb") as stream:
                 return stream.read(INVENTORY_LIMIT + 1)
 
+    def download_asset(self, tag, name, directory):
+        subprocess.run(["gh", "release", "download", tag, "--repo", self.repository,
+                        "--pattern", name, "--dir", str(directory)], check=True)
+        return Path(directory) / name
+
     def release(self, tag):
         return self.api("releases/tags/" + tag, missing=True)
 
@@ -321,6 +330,29 @@ def catalog_context(github, tag, source):
     return expected
 
 
+def gateway_compatibility(github, tag, entry, output):
+    """Write the model gateway compatibility file with the released binary itself.
+
+    The file is a function of the released bytes, so a candidate and its
+    promotion always submit the same file.
+    """
+    artifact = next(a for a in entry["artifacts"] if a["platform"] == GATEWAY_PLATFORM)
+    with tempfile.TemporaryDirectory(prefix="operator-gateway-") as directory:
+        archive = github.download_asset(tag, artifact["filename"], directory)
+        if checksum(archive) != "sha256:" + artifact["sha256"]:
+            raise ValueError("downloaded " + artifact["filename"] + " differs from its catalog SHA-256")
+        binary = Path(directory) / "operatorctl"
+        with tarfile.open(archive, "r:gz") as tar:
+            member = tar.getmember(BINARY_MEMBER)
+            if not member.isreg():
+                raise ValueError(artifact["filename"] + " has no regular " + BINARY_MEMBER)
+            with tar.extractfile(member) as source:
+                binary.write_bytes(source.read())
+        binary.chmod(0o700)
+        output.unlink(missing_ok=True)
+        subprocess.run([str(binary), "release", "gateway-compatibility", "--output", str(output)], check=True)
+
+
 def sync_catalog(github, tag, source, timeout=1800):
     entry = catalog_entry(github, tag, source)
     with tempfile.TemporaryDirectory(prefix="operator-catalog-") as directory:
@@ -452,6 +484,7 @@ def main():
     parser.add_argument("--pr", type=int)
     parser.add_argument("--tag")
     parser.add_argument("--notes-output", type=Path, help="snapshot verified source notes for catalog publication")
+    parser.add_argument("--gateway-output", type=Path, help="write the release's model gateway compatibility file")
     parser.add_argument("--version", help="release version for local notes-check")
     parser.add_argument("--required", action="store_true", help="require notes during local promotion PR checks")
     args = parser.parse_args()
@@ -492,6 +525,8 @@ def main():
                     args.notes_output.write_bytes(notes.encode("utf-8"))
                 else:
                     args.notes_output.unlink(missing_ok=True)
+            if args.gateway_output:
+                gateway_compatibility(github, args.tag, result, args.gateway_output)
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 output.write("json=" + json.dumps(result, separators=(",", ":")) + "\n")
         else:

@@ -4,6 +4,8 @@ package livequalification
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"time"
 
@@ -56,7 +58,7 @@ func (q *Prepared) run(ctx context.Context, id Identity, sink Sink, factories ma
 			record.CacheHit = &event.CacheHit
 			return e.sink(record)
 		})
-		client, initErr := modelprovider.New(ctx, q.profile, audited)
+		client, initErr := probeClient(ctx, q.profile, audited)
 		if initErr != nil {
 			return e.failedCheck("run", "provider_initialization_failed")
 		}
@@ -72,6 +74,24 @@ func (q *Prepared) run(ctx context.Context, id Identity, sink Sink, factories ma
 		return ErrCheck
 	}
 	return nil
+}
+
+// probeClient connects to the profile's provider. The INTRUSIVE.AI model
+// gateway records usage per campaign, so each probe run has its own id.
+func probeClient(ctx context.Context, profile *modelprovider.Profile, resolver modelprovider.Resolver) (*modelprovider.Client, error) {
+	client, err := modelprovider.New(ctx, profile, resolver)
+	if err != nil {
+		return nil, err
+	}
+	var random [16]byte
+	if _, err = rand.Read(random[:]); err == nil {
+		err = client.SetCampaignID("qualification-" + hex.EncodeToString(random[:]))
+	}
+	if err != nil {
+		client.Close()
+		return nil, err
+	}
+	return client, nil
 }
 func wait(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)

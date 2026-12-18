@@ -12,11 +12,10 @@ import (
 // MergeCatalogEntry updates the S3 catalog without requiring a Git change.
 // New versions lead the catalog; updates preserve their existing position.
 func MergeCatalogEntry(productID string, current, entryJSON []byte) ([]byte, error) {
-	position := slices.IndexFunc(Products, func(p Product) bool { return p.ID == productID })
-	if position < 0 {
-		return nil, fmt.Errorf("unsupported catalog product %q", productID)
+	product, err := LookupProduct(productID)
+	if err != nil {
+		return nil, err
 	}
-	product := Products[position]
 	index := Index{SchemaVersion: 1, Product: product.ID, Kind: product.Kind, Releases: []Entry{}}
 	decode := func(raw []byte, target any) error {
 		decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -56,13 +55,23 @@ func MergeCatalogEntry(productID string, current, entryJSON []byte) ([]byte, err
 	if err := Validate(Index{SchemaVersion: 1, Product: product.ID, Kind: product.Kind, Releases: []Entry{entry}}, product); err != nil {
 		return nil, err
 	}
-	position = slices.IndexFunc(index.Releases, func(existing Entry) bool { return existing.Version == entry.Version })
+	position := slices.IndexFunc(index.Releases, func(existing Entry) bool { return existing.Version == entry.Version })
 	if position < 0 {
 		index.Releases = append([]Entry{entry}, index.Releases...)
 	} else {
 		existing := index.Releases[position]
 		if slices.Contains(existing.Tags, "release") && existing.ReleaseNotes != nil && (entry.ReleaseNotes == nil || *existing.ReleaseNotes != *entry.ReleaseNotes) {
 			return nil, errors.New("cannot replace or remove the notes of a published release")
+		}
+		if existing.GatewayCompatibility != nil && (entry.GatewayCompatibility == nil || *existing.GatewayCompatibility != *entry.GatewayCompatibility) {
+			// Candidates may change their file. A published release may only drop it,
+			// which is how a release is withdrawn from the model gateway.
+			if slices.Contains(existing.Tags, "release") && entry.GatewayCompatibility != nil {
+				return nil, errors.New("cannot replace the gateway compatibility file of a published release; omit gateway_compatibility to withdraw it")
+			}
+			if !slices.Contains(existing.Tags, "release") && slices.Contains(entry.Tags, "release") {
+				return nil, errors.New("promotion must keep the candidate's gateway compatibility file; publish a new candidate to change it")
+			}
 		}
 		for _, contract := range []struct {
 			name          string

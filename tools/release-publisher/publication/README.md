@@ -22,6 +22,16 @@ Use [publishing release notes](../docs/release-notes.md) for the file format,
 workflow input. Every new `release` publication requires notes; candidates may omit
 them. The publisher verifies notes in S3 and publicly before publishing the catalog.
 
+## Model gateway compatibility
+
+Operator Sandbox and Attack Harness may attach the file the hosted model gateway
+uses to recognize their releases. Use
+[publishing model gateway compatibility files](../docs/gateway-compatibility.md) for the
+file format, `catalog prepare --gateway-compatibility`, the shell script's fourth
+argument (pass `''` as the third when there are no notes), and the
+`gateway_compatibility_file` workflow input. The field is optional for every tag;
+dropping it from a published release withdraws that release from the gateway.
+
 ## Dependencies and offline verification
 
 Linux GitHub runner, Bash, Go 1.26.5 (see `go.mod`), AWS CLI v2 with conditional
@@ -43,7 +53,8 @@ python3 -m unittest discover -s scripts/tests
 Tests run actual merge/validation and publication scripts against simulated S3
 and a local HTTP server. They cover candidate creation/replacement, unchanged
 promotion, stale demotion/final replacement rejection, concurrent writes, bounded
-retries, history/order, required shared contract metadata, and contract continuity.
+retries, history/order, required shared contract metadata, contract continuity,
+release notes, and gateway compatibility files.
 They do not perform AWS writes or prove a live GitHub OIDC exchange.
 
 ## Catalog publication (all products)
@@ -56,8 +67,10 @@ is `repository_id`, `repository_owner_id`, `environment`, `ref`, `workflow_ref`.
 Assume the configured role with audience `sts.amazonaws.com`, then:
 
 ```sh
-bash scripts/publish-catalog.sh /absolute/path/release-index-entry.json operator_sandbox /absolute/path/release-notes.md
+bash scripts/publish-catalog.sh /absolute/path/release-index-entry.json operator_sandbox \
+  /absolute/path/release-notes.md /absolute/path/gateway-compatibility.json
 # Or interceptor_sandbox / attack_harness, matching this repository.
+# Interceptor never passes the fourth argument.
 ```
 
 Generate the entry from actual published artifacts:

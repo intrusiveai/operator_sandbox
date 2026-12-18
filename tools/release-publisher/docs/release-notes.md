@@ -77,6 +77,52 @@ When publishing a GitHub Release, use this same reviewed text rather than genera
 a second unreviewed body at publication time. Candidates may omit notes or carry a
 draft; promotion requires the reviewed final file.
 
+## Review the candidate-to-main PR's issue list
+
+Before merging a candidate release branch into `main`, prepare an explicit issue
+list in the promotion PR's description and confirm that `main` is the repository's
+default branch. Inspect the candidate's actual changes relative to the current
+target branch, including contributing PRs and direct commits. Collect associated
+issues from those changes and PR descriptions, then deduplicate them. Do not treat
+every issue mentioned in generated notes, a milestone, or a PR as resolved.
+
+For each proposed closure, verify that the included implementation satisfies the
+issue's acceptance criteria and that relevant qualification results support the
+claim. Exclude partial fixes, reverted changes, deferred work, and issues whose
+resolution is uncertain. Keep those issues as non-closing references with a short
+explanation of what remains. If no issues qualify, say so rather than inventing
+closing references.
+
+Add one explicit closing statement per fully resolved issue in the promotion PR
+description, using a qualified repository reference for issues in another repo:
+
+```markdown
+## Issues resolved
+
+Fixes #123
+Closes #456
+Fixes intrusiveai/operator_sandbox#789
+
+## Related work remaining open
+
+Related to #234 — remaining platform support is deferred.
+```
+
+Review this list before merge and refresh it whenever candidate changes affect
+issue resolution. Check the PR's linked issues agree with the intended closures;
+also inspect included commit messages for closing keywords that could close an
+issue intended to remain open. Resolve discrepancies before merging. After merge,
+verify the intended issue states and report any unexpected result.
+
+GitHub interprets PR-description closing keywords when the PR targets the default
+branch. Keywords in contributing PRs targeting a candidate branch do not perform
+that closure, so explicitly collect the verified references into the promotion PR.
+Closing keywords in commits can also close issues when those commits reach the
+default branch. See [GitHub's issue-linking rules](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue).
+Issue closure happens at merge time; generating notes or publishing a catalog does
+not close issues. Keep the issue list in the PR even if the public notes summarize
+the changes without private issue links.
+
 ## Submit the reviewed file
 
 Submit the nonempty UTF-8 text or Markdown file. Notes are delivered

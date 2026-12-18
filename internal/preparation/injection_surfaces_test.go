@@ -18,6 +18,45 @@ import (
 )
 
 func TestProductionLaunchAllInjectionSurfaces(t *testing.T) {
+	in, surfaces := allSurfacesInput(t)
+	target, err := preparation.Build(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch, err := target.BuildLaunch(launchConfig(t, target, "openai-chat-text-tools-v1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := in.Protocol.ValidateEngineContext(launch.Inputs.EngineContext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := value["model"].(map[string]any)["tool_selection"].(map[string]any)["injection_surfaces"]
+	var want any
+	json.Unmarshal(encode(surfaces), &want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("surfaces: %v", got)
+	}
+	if _, err := hostworker.StartupMessages(in.Protocol, launch.Manifest, launch.Inputs); err != nil {
+		t.Fatal(err)
+	}
+	parent := t.TempDir()
+	if err := os.Chmod(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := staging.Create(context.Background(), in.Protocol, parent, staging.Manifests{InputTree: launch.Inputs.InputTree, SkillSet: launch.Inputs.SkillSet, Skills: launch.Inputs.Skills}, launch.Contents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tree.Discard()
+	if err := tree.Verify(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// allSurfacesInput is a controlled target that admits every injection surface.
+func allSurfacesInput(t *testing.T) (preparation.Input, []string) {
+	t.Helper()
 	in := fixture(t)
 	// Combine captured native capabilities, preserving the native hash preimage's
 	// field order. This is a controlled target, not a new Interceptor export.
@@ -87,37 +126,5 @@ func TestProductionLaunchAllInjectionSurfaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparation.Build(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	launch, err := target.BuildLaunch(launchConfig(t, target, "openai-chat-text-tools-v1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := in.Protocol.ValidateEngineContext(launch.Inputs.EngineContext)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := value["model"].(map[string]any)["tool_selection"].(map[string]any)["injection_surfaces"]
-	var want any
-	json.Unmarshal(encode(surfaces), &want)
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("surfaces: %v", got)
-	}
-	if _, err := hostworker.StartupMessages(in.Protocol, launch.Manifest, launch.Inputs); err != nil {
-		t.Fatal(err)
-	}
-	parent := t.TempDir()
-	if err := os.Chmod(parent, 0700); err != nil {
-		t.Fatal(err)
-	}
-	tree, err := staging.Create(context.Background(), in.Protocol, parent, staging.Manifests{InputTree: launch.Inputs.InputTree, SkillSet: launch.Inputs.SkillSet, Skills: launch.Inputs.Skills}, launch.Contents)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tree.Discard()
-	if err := tree.Verify(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+	return in, surfaces
 }

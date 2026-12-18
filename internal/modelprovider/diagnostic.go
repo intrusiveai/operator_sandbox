@@ -67,6 +67,7 @@ var reasons = map[string]string{
 	"canceled":                       "The model request was canceled.",
 	"credential_unavailable":         "Model credentials could not be prepared.",
 	"request_invalid":                "The model request failed local validation.",
+	"campaign_id_missing":            "Requests to the INTRUSIVE.AI model gateway need the campaign id, and this model client was given none.",
 	"no_response":                    "No HTTP response was received.",
 	"read_failed":                    "The provider response could not be read completely.",
 	"response_too_large":             "The provider response exceeded its size limit.",

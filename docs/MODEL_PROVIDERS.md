@@ -157,6 +157,37 @@ Both Bedrock and Secrets Manager MUST share the named-profile behavior defined i
 [CREDENTIALS.md](CREDENTIALS.md#explicit-aws-named-profiles). Bedrock still uses its
 regional endpoint resolver and SigV4 signing, with no endpoint override or retry.
 
+## INTRUSIVE.AI model gateway
+
+Flint is reached through the INTRUSIVE.AI model gateway with the existing
+`openai-chat` provider and an INTRUSIVE.AI API key, using the model profile
+INTRUSIVE.AI supplies. Operator MUST treat an endpoint whose host ends in
+`.intrusive.ai` as the gateway; one function decides this for every rule below.
+
+- Every model request to the gateway MUST carry `X-Operator-Campaign-Id` with the
+  campaign id, so the gateway can record usage per campaign. Campaign ids already
+  have the gateway's required form (1 to 128 characters matching
+  `[A-Za-z0-9][A-Za-z0-9._:-]*`). Each `qualify --live` run against the gateway
+  MUST send its own generated id, `qualification-` followed by 32 hex digits.
+  A gateway request without an id MUST fail before dispatch.
+- Requests to any other endpoint MUST NOT carry the header; other vendors may
+  reject headers they do not know.
+- The gateway accepts only the system prompts and tools of supported releases, so
+  `campaign prepare|start` MUST refuse `--system-prompt` and `--system-prompt-append`
+  with a gateway profile instead of letting the first model call fail.
+
+The gateway learns each release's prompt and tool hashes from its catalog entry.
+`operatorctl release gateway-compatibility --output FILE` writes this release's
+file: the `qualify --live` probe prompt's SHA-256 and, for each tool, the SHA-256
+of its RFC 8785 canonical JSON for every form it can take (one per set of
+injection surfaces, the empty set included, plus the probe's tools). The release
+job runs it from the released binary. `operatorctl release gateway-sample
+--harness-prompt FILE --harness-version VERSION --output FILE` writes a sample
+campaign request for the gateway's own tests, using the Attack Harness prompt as
+shipped in its image at `/opt/operator/engine/share/default-system-prompt.txt`.
+Both commands use the same tool projection, prompt policy and codec as campaigns
+and refuse to replace an existing file.
+
 ## Google and Azure authentication
 
 `vertex-gemini` MUST accept `authentication:"secret-store"` with a

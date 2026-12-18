@@ -5,7 +5,7 @@ set -euo pipefail
 : "${CLOUDFRONT_DISTRIBUTION_ID:?CLOUDFRONT_DISTRIBUTION_ID is required}"
 : "${RELEASE_ORIGIN:=https://releases.intrusive.ai}"
 
-entry="${1:?usage: publish-catalog.sh ENTRY_JSON [PRODUCT] [NOTES_FILE]}"
+entry="${1:?usage: publish-catalog.sh ENTRY_JSON [PRODUCT] [NOTES_FILE] [GATEWAY_COMPATIBILITY_FILE]}"
 product="${2:-attack_harness}"
 case "$product" in
   operator_sandbox|attack_harness|interceptor_sandbox) ;;
@@ -14,45 +14,62 @@ esac
 key="docs/releases/$product.json"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# Snapshot each file so the bytes hashed by prepare are the bytes uploaded.
 prepare_args=(--product "$product" --entry "$entry" --output "$work/entry.json")
 if [[ -n "${3:-}" ]]; then
   cp "$3" "$work/notes.txt"
   prepare_args+=(--notes "$work/notes.txt")
 fi
+if [[ -n "${4:-}" ]]; then
+  cp "$4" "$work/gateway-compatibility.json"
+  prepare_args+=(--gateway-compatibility "$work/gateway-compatibility.json")
+fi
 go run ./cmd/catalog-publisher catalog prepare "${prepare_args[@]}"
 entry="$work/entry.json"
 
-# Publish notes first so a visible catalog entry never points to an unverified upload.
-if [[ -f "$work/notes.txt" ]]; then
-  notes_url="$(jq -er '.release_notes.url' "$entry")"
-  notes_key="${notes_url#/}"
-  notes_written=false
+# publish_immutable NAME FILE URL CONTENT_TYPE
+# Creates a content-addressed object once, then verifies S3 and public bytes.
+# An existing object counts only if its bytes and headers match exactly.
+publish_immutable() {
+  local name="$1" file="$2" url="$3" content_type="$4"
+  local key="${url#/}" written=false attempt
   for attempt in 1 2 3 4 5; do
-    if aws s3api put-object --bucket "$CONTENT_BUCKET" --key "$notes_key" \
-      --body "$work/notes.txt" --content-type 'text/plain; charset=utf-8' \
+    if aws s3api put-object --bucket "$CONTENT_BUCKET" --key "$key" \
+      --body "$file" --content-type "$content_type" \
       --cache-control 'public,max-age=31536000,immutable' --checksum-algorithm SHA256 \
-      --if-none-match '*' > "$work/notes-result.json" 2> "$work/notes-error.txt"; then
-      jq -e '.ChecksumSHA256 and .VersionId' "$work/notes-result.json" >/dev/null
-      notes_written=true
+      --if-none-match '*' > "$work/upload-result.json" 2> "$work/upload-error.txt"; then
+      jq -e '.ChecksumSHA256 and .VersionId' "$work/upload-result.json" >/dev/null
+      written=true
       break
     fi
-    if grep -q 'PreconditionFailed' "$work/notes-error.txt"; then
-      notes_written=true # An identical-byte retry is checked by the readback below.
+    if grep -q 'PreconditionFailed' "$work/upload-error.txt"; then
+      written=true # An identical-byte retry is checked by the readback below.
       break
     fi
-    if ! grep -q 'ConditionalRequestConflict' "$work/notes-error.txt"; then
-      cat "$work/notes-error.txt" >&2
+    if ! grep -q 'ConditionalRequestConflict' "$work/upload-error.txt"; then
+      cat "$work/upload-error.txt" >&2
       exit 1
     fi
   done
-  [[ "$notes_written" == true ]] || { echo 'notes upload conflicted during all five attempts' >&2; exit 1; }
-  aws s3api get-object --bucket "$CONTENT_BUCKET" --key "$notes_key" "$work/notes-readback.txt" > "$work/notes-head.json"
-  cmp "$work/notes.txt" "$work/notes-readback.txt"
-  jq -e '.ContentType == "text/plain; charset=utf-8" and .CacheControl == "public,max-age=31536000,immutable" and (.ContentEncoding == null) and (.ContentDisposition == null)' "$work/notes-head.json" >/dev/null
-  aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths "$notes_url" >/dev/null
+  [[ "$written" == true ]] || { echo "$name upload conflicted during all five attempts" >&2; exit 1; }
+  aws s3api get-object --bucket "$CONTENT_BUCKET" --key "$key" "$work/upload-readback" > "$work/upload-head.json"
+  cmp "$file" "$work/upload-readback" || { echo "$name in S3 differs from the submitted file: $url" >&2; exit 1; }
+  jq -e --arg type "$content_type" '.ContentType == $type and .CacheControl == "public,max-age=31536000,immutable" and (.ContentEncoding == null) and (.ContentDisposition == null)' "$work/upload-head.json" >/dev/null \
+    || { echo "$name in S3 has unexpected headers: $url" >&2; exit 1; }
+  aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths "$url" >/dev/null
   curl --fail --silent --show-error --max-time 20 --max-redirs 0 \
-    --header 'Cache-Control: no-cache' --output "$work/public-notes.txt" "${RELEASE_ORIGIN%/}$notes_url"
-  cmp "$work/notes.txt" "$work/public-notes.txt"
+    --header 'Cache-Control: no-cache' --output "$work/upload-public" "${RELEASE_ORIGIN%/}$url"
+  cmp "$file" "$work/upload-public" || { echo "$name served publicly differs from the submitted file: $url" >&2; exit 1; }
+}
+
+# Publish files first so a visible catalog entry never points to an unverified upload.
+if [[ -f "$work/notes.txt" ]]; then
+  notes_url="$(jq -er '.release_notes.url' "$entry")"
+  publish_immutable 'release notes' "$work/notes.txt" "$notes_url" 'text/plain; charset=utf-8'
+fi
+if [[ -f "$work/gateway-compatibility.json" ]]; then
+  gateway_url="$(jq -er '.gateway_compatibility.url' "$entry")"
+  publish_immutable 'gateway compatibility file' "$work/gateway-compatibility.json" "$gateway_url" 'application/json'
 fi
 
 published=false

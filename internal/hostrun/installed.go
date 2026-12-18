@@ -186,6 +186,10 @@ func LoadInputs(ctx context.Context, configPath string, defaults hostconfig.Path
 	}
 	// Read explicit instruction sources once; no source directory is mounted.
 	stage = "prompt input loading"
+	// The gateway would refuse a changed prompt at the first model call.
+	if selected.PromptMode != "default" && modelprovider.IsGateway(model.Settings().Endpoint) {
+		return nil, modelprovider.ErrGatewayPrompt
+	}
 	var replacement []byte
 	appends := [][]byte{}
 	if selected.ReplacementFile != "" {
@@ -343,6 +347,10 @@ func (i *InstalledInputs) Open(ctx context.Context, operatorVersion string) (res
 	stage = "model provider initialization"
 	provider, err := modelprovider.New(ctx, model, audited)
 	if err != nil {
+		return nil, preparationCleanup(stage, err, resolver.Close())
+	}
+	if err = provider.SetCampaignID(selected.CampaignID); err != nil {
+		provider.Close()
 		return nil, preparationCleanup(stage, err, resolver.Close())
 	}
 	stage = "Interceptor connection configuration"

@@ -1,0 +1,216 @@
+//go:build linux || darwin
+
+package gatewayrelease
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"maps"
+	"regexp"
+	"slices"
+	"testing"
+
+	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/livequalification"
+	"github.com/intrusiveai/operator_sandbox/internal/modelcodec"
+	"github.com/intrusiveai/operator_sandbox/schemas"
+)
+
+func protocol(t *testing.T) *contracts.Protocol {
+	t.Helper()
+	p, err := contracts.LoadProtocol(schemas.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func sum(text string) string {
+	digest := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(digest[:])
+}
+
+type file struct {
+	SchemaVersion int                 `json:"schema_version"`
+	Prompts       []string            `json:"prompts"`
+	Tools         map[string][]string `json:"tools"`
+}
+
+func TestCompatibilityIsStableAndListsEveryForm(t *testing.T) {
+	p := protocol(t)
+	first, err := Compatibility(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Compatibility(p)
+	if err != nil || !bytes.Equal(first, again) {
+		t.Fatal("the same release gave different bytes", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(first))
+	decoder.DisallowUnknownFields()
+	var f file
+	if err = decoder.Decode(&f); err != nil {
+		t.Fatal(err)
+	}
+	hex64 := regexp.MustCompile(`^[0-9a-f]{64}$`)
+	surfaces, err := p.InjectionSurfaces()
+	if err != nil || len(surfaces) == 0 {
+		t.Fatal(surfaces, err)
+	}
+	if f.SchemaVersion != 1 || len(f.Prompts) != 1 || !hex64.MatchString(f.Prompts[0]) || len(first) > 1<<20 {
+		t.Fatalf("file shape: %+v", f)
+	}
+	for name, hashes := range f.Tools {
+		want := 1
+		if name == "attempt_execute" {
+			want = 1 << len(surfaces) // one per set of surfaces, the empty set included
+		}
+		if len(hashes) != want || !slices.IsSorted(hashes) || len(slices.Compact(slices.Clone(hashes))) != want {
+			t.Fatalf("%s has %d forms, want %d distinct sorted hashes", name, len(hashes), want)
+		}
+		for _, hash := range hashes {
+			if !hex64.MatchString(hash) {
+				t.Fatalf("%s: %q", name, hash)
+			}
+		}
+	}
+	// The probe's prompt and tools, exactly as `qualify --live` sends them.
+	profile, err := Profile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := livequalification.FirstRequest(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var probe map[string]any
+	if err = json.Unmarshal(raw, &probe); err != nil {
+		t.Fatal(err)
+	}
+	prompt, err := SystemPrompt(probe)
+	if err != nil || f.Prompts[0] != sum(prompt) {
+		t.Fatal("probe prompt hash", err)
+	}
+	tools, err := ToolHashes(probe)
+	if err != nil || len(tools) == 0 {
+		t.Fatal(tools, err)
+	}
+	for name, hash := range tools {
+		if !slices.Contains(f.Tools[name], hash) {
+			t.Fatalf("probe tool %s is not listed", name)
+		}
+	}
+}
+
+// The Sandbox's encoder escapes <, > and &, and a generic parser reads numbers
+// differently; neither changes the hashes the gateway computes.
+func TestHashesSurviveTheWireEncoding(t *testing.T) {
+	p := protocol(t)
+	profile, err := Profile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := "Assess <target> & report \"findings\" — naïve ✓\n\nEnd.\n"
+	tools, err := p.ModelToolsSelected(profile.Settings().Codec, []string{"engine.attempt_execute", "engine.injection_delete"}, []string{"model_response"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := profile.Policy(tools, []byte(prompt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := modelcodec.Build(policy, []byte(`{"purpose":"generation","conversation":[{"role":"user","content":"Begin."}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(wire, []byte("\\u003ctarget\\u003e \\u0026 report")) {
+		t.Fatal("expected the escaped wire form")
+	}
+	var generic map[string]any // float64 numbers, as most JSON parsers read them
+	if err = json.Unmarshal(wire, &generic); err != nil {
+		t.Fatal(err)
+	}
+	exact, err := decodeObject(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := SystemPrompt(generic)
+	if err != nil || content != prompt || sum(content) != sum(prompt) {
+		t.Fatalf("prompt changed on the wire: %q %v", content, err)
+	}
+	fromGeneric, err := ToolHashes(generic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromExact, err := ToolHashes(exact)
+	if err != nil || fromExact["attempt_execute"] == "" || !maps.Equal(fromExact, fromGeneric) {
+		t.Fatal(fromExact, fromGeneric, err)
+	}
+	listed, err := Compatibility(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f file
+	if err = json.Unmarshal(listed, &f); err != nil || !slices.Contains(f.Tools["attempt_execute"], fromGeneric["attempt_execute"]) {
+		t.Fatal("selected form is not listed", err)
+	}
+}
+
+func TestSampleIsACampaignsFirstRequest(t *testing.T) {
+	p := protocol(t)
+	prompt := []byte("You conduct authorized campaigns <safely> & carefully.\n")
+	raw, err := Sample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Sample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+	if err != nil || !bytes.Equal(raw, again) {
+		t.Fatal("sample is not stable", err)
+	}
+	var sample struct {
+		OperatorSandbox string         `json:"operator_sandbox"`
+		AttackHarness   string         `json:"attack_harness"`
+		Request         map[string]any `json:"request"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err = decoder.Decode(&sample); err != nil {
+		t.Fatal(err)
+	}
+	if sample.OperatorSandbox != "v0.1.7" || sample.AttackHarness != "v0.1.7-candidate.12345.1" {
+		t.Fatal(sample.OperatorSandbox, sample.AttackHarness)
+	}
+	content, err := SystemPrompt(sample.Request)
+	messages := sample.Request["messages"].([]any)
+	if err != nil || sum(content) != sum(string(prompt)) || len(messages) != 2 || messages[0].(map[string]any)["role"] != "system" ||
+		messages[1].(map[string]any)["content"] != OpeningMessage || sample.Request["model"] != "flint" {
+		t.Fatalf("request: %v %v", messages, err)
+	}
+	tools, err := ToolHashes(sample.Request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compatibility, err := Compatibility(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f file
+	if err = json.Unmarshal(compatibility, &f); err != nil || len(tools) != len(f.Tools) {
+		t.Fatalf("sample has %d of %d tools: %v", len(tools), len(f.Tools), err)
+	}
+	for name, hash := range tools {
+		if !slices.Contains(f.Tools[name], hash) {
+			t.Fatalf("sample tool %s is not listed", name)
+		}
+	}
+	for _, bad := range [][2]string{{"0.1.7", "v0.1.7"}, {"v0.1.7", "latest"}, {"v0.1.7", ""}} {
+		if _, err := Sample(p, bad[0], bad[1], prompt); err == nil {
+			t.Fatal("accepted versions", bad)
+		}
+	}
+	if _, err := Sample(p, "v0.1.7", "v0.1.7", nil); err == nil {
+		t.Fatal("accepted an empty prompt")
+	}
+}

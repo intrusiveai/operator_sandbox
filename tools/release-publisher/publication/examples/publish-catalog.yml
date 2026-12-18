@@ -11,6 +11,10 @@ on:
         description: UTF-8 notes path in this product checkout (required for release entries)
         required: false
         type: string
+      gateway_compatibility_file:
+        description: Model gateway compatibility JSON path in this product checkout (Operator Sandbox and Attack Harness only)
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -45,6 +49,7 @@ jobs:
           ENTRY_JSON: ${{ inputs.entry_json }}
           PRODUCT: ${{ github.event.repository.name }}
           NOTES_FILE: ${{ inputs.notes_file }}
+          GATEWAY_COMPATIBILITY_FILE: ${{ inputs.gateway_compatibility_file }}
           PRODUCT_REPOSITORY: ${{ github.repository }}
         run: |
           case "$PRODUCT_REPOSITORY" in
@@ -52,18 +57,27 @@ jobs:
             *) echo 'unexpected product repository' >&2; exit 1 ;;
           esac
           printf '%s\n' "$ENTRY_JSON" > "$RUNNER_TEMP/catalog-entry.json"
-          notes_args=()
-          if [[ -n "$NOTES_FILE" ]]; then
-            notes_path="$(realpath -e -- "$GITHUB_WORKSPACE/$NOTES_FILE")"
-            case "$notes_path" in
+          # snapshot INPUT DEST: copy a file that must resolve inside the product checkout.
+          snapshot() {
+            local path
+            path="$(realpath -e -- "$GITHUB_WORKSPACE/$1")"
+            case "$path" in
               "$GITHUB_WORKSPACE"/*) ;;
-              *) echo 'notes must be a file in the product checkout' >&2; exit 1 ;;
+              *) echo "$1 must be a file in the product checkout" >&2; exit 1 ;;
             esac
-            cp "$notes_path" "$RUNNER_TEMP/release-notes.txt"
-            notes_args=(--notes "$RUNNER_TEMP/release-notes.txt")
+            cp "$path" "$2"
+          }
+          file_args=()
+          if [[ -n "$NOTES_FILE" ]]; then
+            snapshot "$NOTES_FILE" "$RUNNER_TEMP/release-notes.txt"
+            file_args+=(--notes "$RUNNER_TEMP/release-notes.txt")
+          fi
+          if [[ -n "$GATEWAY_COMPATIBILITY_FILE" ]]; then
+            snapshot "$GATEWAY_COMPATIBILITY_FILE" "$RUNNER_TEMP/gateway-compatibility.json"
+            file_args+=(--gateway-compatibility "$RUNNER_TEMP/gateway-compatibility.json")
           fi
           go run ./cmd/catalog-publisher catalog prepare --product "$PRODUCT" \
-            --entry "$RUNNER_TEMP/catalog-entry.json" "${notes_args[@]}" --output "$RUNNER_TEMP/validated-entry.json"
+            --entry "$RUNNER_TEMP/catalog-entry.json" "${file_args[@]}" --output "$RUNNER_TEMP/validated-entry.json"
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: ${{ vars.CATALOG_PUBLISHER_ROLE_ARN }}
@@ -73,8 +87,13 @@ jobs:
         env:
           PRODUCT: ${{ github.event.repository.name }}
         run: |
-          notes_args=()
+          # An empty path tells the publisher that file was not submitted.
+          notes=''
+          gateway=''
           if [[ -f "$RUNNER_TEMP/release-notes.txt" ]]; then
-            notes_args=("$RUNNER_TEMP/release-notes.txt")
+            notes="$RUNNER_TEMP/release-notes.txt"
           fi
-          bash scripts/publish-catalog.sh "$RUNNER_TEMP/catalog-entry.json" "$PRODUCT" "${notes_args[@]}"
+          if [[ -f "$RUNNER_TEMP/gateway-compatibility.json" ]]; then
+            gateway="$RUNNER_TEMP/gateway-compatibility.json"
+          fi
+          bash scripts/publish-catalog.sh "$RUNNER_TEMP/catalog-entry.json" "$PRODUCT" "$notes" "$gateway"

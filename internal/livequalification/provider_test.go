@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -204,5 +205,31 @@ func TestNativeProbeBoundedBeforeDispatch(t *testing.T) {
 	q.plan.MaximumOutputTokens = 512
 	if c, err := newConversation(q); err != nil || c.request["max_tokens"] == nil {
 		t.Fatal("configured completion cap not constructed", err)
+	}
+}
+
+func TestGatewayProbeGetsItsOwnCampaignID(t *testing.T) {
+	q, _, _ := providerFixture(t, "openai-chat-text-tools-v1", "openai-chat", "secret-store")
+	s := q.profile.Settings()
+	s.Endpoint = "https://apixyz.dev.intrusive.ai/v1/chat/completions"
+	s.Authentication, s.APIKeyEnvironment, s.CredentialID = "api-key-env", "INTRUSIVE_API_KEY", ""
+	profile, err := modelprovider.Parse(jsonBytes(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The gateway's rule for the id (iservice R7.2); the header is tested with
+	// the client.
+	wellFormed := regexp.MustCompile(`^qualification-[0-9a-f]{32}$`)
+	seen := map[string]bool{}
+	for range 2 {
+		client, err := probeClient(context.Background(), profile, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		client.Close()
+		if !wellFormed.MatchString(client.CampaignID()) || seen[client.CampaignID()] {
+			t.Fatalf("probe campaign id %q", client.CampaignID())
+		}
+		seen[client.CampaignID()] = true
 	}
 }
