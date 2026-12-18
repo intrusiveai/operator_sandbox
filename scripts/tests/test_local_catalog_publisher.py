@@ -4,12 +4,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import test_candidate_workflow as candidate_fixture
 from test_candidate_workflow import FIRST, SECOND, pull
-from test_release_catalog import CatalogGitHub
+from test_release_catalog import CatalogGitHub, released_gateway_files
 import publish_host_release as release
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,12 +100,35 @@ class LocalCatalogIntegrationTest(unittest.TestCase):
         publisher.publish(dict(candidate, tags=["release"], contract_package_version="0.2.1"), success=False)
         self.assertEqual(publisher.get(publisher.key), promoted)
 
+    def test_release_gateway_files_publish_and_survive_promotion(self):
+        """The catalog job's real gateway files pass the real publisher, for a candidate and its promotion."""
+        publisher = publisher_fixture.OperatorCatalogTests()
+        self.addCleanup(publisher.doCleanups)
+        publisher.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            gateway, sample = released_gateway_files(directory)
+        publisher.publish(publisher.entry("v1.2.3"), notes=None, gateway=gateway, sample=sample)
+        candidate = json.loads(publisher.get(publisher.key))["releases"][0]
+        for field, body in (("gateway_compatibility", gateway), ("gateway_sample", sample)):
+            digest = hashlib.sha256(body).hexdigest()
+            self.assertEqual(candidate[field], {"url": f"/docs/gateway-compatibility/operator_sandbox/v1.2.3/{digest}.json", "sha256": digest})
+            self.assertEqual(publisher.get(candidate[field]["url"].lstrip("/")), body)
+        # Promotion's catalog job writes the files again from the same release.
+        with tempfile.TemporaryDirectory() as directory:
+            again = released_gateway_files(directory)
+        self.assertEqual(again, (gateway, sample))
+        publisher.publish(publisher.entry("v1.2.3", tag="release"), gateway=again[0], sample=again[1])
+        final = json.loads(publisher.get(publisher.key))["releases"][0]
+        self.assertEqual(final["tags"], ["release"])
+        self.assertEqual((final["gateway_compatibility"], final["gateway_sample"]),
+                         (candidate["gateway_compatibility"], candidate["gateway_sample"]))
+
     def test_export_matches_reviewed_provenance(self):
         manifest = json.loads((PUBLISHER / "publisher-source.json").read_text())
         self.assertEqual(manifest["product"], "operator_sandbox")
         self.assertFalse(manifest["working_tree"])
         self.assertRegex(manifest["source_revision"], r"^[0-9a-f]{40}$")
-        for required in ("internal/catalog/notes.go", "internal/catalog/notes_test.go", "docs/release-notes.md"):
+        for required in ("internal/catalog/notes.go", "internal/catalog/gateway.go", "docs/gateway-compatibility.md"):
             self.assertIn(required, manifest["sha256"])
         for path, expected in manifest["sha256"].items():
             with self.subTest(path=path):

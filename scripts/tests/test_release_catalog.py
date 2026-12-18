@@ -1,6 +1,7 @@
 """Candidate -> service catalog -> stable metadata, using the production helpers."""
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -192,60 +193,77 @@ class GatewayGitHub:
         return path
 
 
-class GatewayCompatibilityTest(unittest.TestCase):
-    """The catalog job runs the released binary to write the gateway file."""
+_build = None
 
-    @classmethod
-    def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory()
-        cls.binary = Path(cls.temp.name) / "operatorctl"
-        subprocess.run(["go", "build", "-o", str(cls.binary), "./cmd/operatorctl"],
-                       cwd=workflow_fixture.ROOT, check=True)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.temp.cleanup()
+def operatorctl():
+    """This checkout's operatorctl, built once per test run."""
+    global _build
+    if _build is None:
+        _build = tempfile.TemporaryDirectory()
+        # Build as `make test` does, whatever Go settings a publisher test applied.
+        env = {k: v for k, v in os.environ.items() if k not in ("GOWORK", "GOPROXY", "GOTOOLCHAIN")}
+        subprocess.run(["go", "build", "-o", str(Path(_build.name) / "operatorctl"), "./cmd/operatorctl"],
+                       cwd=workflow_fixture.ROOT, env=env, check=True)
+    return Path(_build.name) / "operatorctl"
+
+
+def release_archive(member=release.BINARY_MEMBER):
+    """A release archive holding this checkout's operatorctl."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        tar.add(operatorctl(), arcname=member)
+    return buffer.getvalue()
+
+
+def gateway_entry(raw):
+    return {"artifacts": [{"platform": platform, "filename": release.asset_stem("1.2.3", platform) + ".tar.gz",
+                           "sha256": release.hashlib.sha256(raw if platform == release.GATEWAY_PLATFORM else b"other").hexdigest()}
+                          for platform in sorted(release.PLATFORMS)]}
+
+
+def released_gateway_files(directory, raw=None):
+    """Run the catalog job's gateway step on a release archive; return both files' bytes."""
+    raw = raw or release_archive()
+    compatibility, sample = Path(directory) / "gateway-compatibility.json", Path(directory) / "gateway-sample.json"
+    release.gateway_files(GatewayGitHub(raw), "v1.2.3", gateway_entry(raw), compatibility, sample)
+    return compatibility.read_bytes(), sample.read_bytes()
+
+
+class GatewayFilesTest(unittest.TestCase):
+    """The catalog job runs the released binary to write the gateway's files."""
 
     def setUp(self):
-        self.directory = Path(tempfile.mkdtemp(dir=self.temp.name))
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
 
-    def archive(self, member=release.BINARY_MEMBER):
-        buffer = io.BytesIO()
-        with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
-            tar.add(self.binary, arcname=member)
-        return buffer.getvalue()
-
-    def entry(self, raw):
-        return {"artifacts": [{"platform": platform, "filename": release.asset_stem("1.2.3", platform) + ".tar.gz",
-                               "sha256": release.hashlib.sha256(raw if platform == release.GATEWAY_PLATFORM else b"other").hexdigest()}
-                              for platform in sorted(release.PLATFORMS)]}
-
-    def test_released_binary_writes_the_same_file_every_time(self):
-        raw = self.archive()
-        candidate, promoted, direct = (self.directory / name for name in ("candidate.json", "promoted.json", "direct.json"))
-        release.gateway_compatibility(GatewayGitHub(raw), "v1.2.3", self.entry(raw), candidate)
-        release.gateway_compatibility(GatewayGitHub(raw), "v1.2.3", self.entry(raw), promoted)
-        subprocess.run([str(self.binary), "release", "gateway-compatibility", "--output", str(direct)],
-                       check=True, capture_output=True)
-        self.assertEqual(candidate.read_bytes(), direct.read_bytes())
-        self.assertEqual(candidate.read_bytes(), promoted.read_bytes())
-        written = json.loads(candidate.read_bytes())
-        self.assertEqual(sorted(written), ["prompts", "schema_version", "tools"])
-        self.assertEqual(written["schema_version"], 1)
-        self.assertIn("attempt_execute", written["tools"])
-        # A rerun replaces its own earlier output rather than failing.
-        release.gateway_compatibility(GatewayGitHub(raw), "v1.2.3", self.entry(raw), candidate)
-        self.assertEqual(candidate.read_bytes(), direct.read_bytes())
+    def test_released_binary_writes_the_same_files_every_time(self):
+        raw = release_archive()
+        candidate = released_gateway_files(self.directory, raw)
+        # Promotion runs the same step again; a rerun replaces its own outputs.
+        self.assertEqual(released_gateway_files(self.directory, raw), candidate)
+        direct = []
+        for command in ("gateway-compatibility", "gateway-sample"):
+            output = self.directory / ("direct-" + command + ".json")
+            subprocess.run([str(operatorctl()), "release", command, "--output", str(output)], check=True, capture_output=True)
+            direct.append(output.read_bytes())
+        self.assertEqual(list(candidate), direct)
+        compatibility, sample = (json.loads(body) for body in candidate)
+        self.assertEqual(sorted(compatibility), ["prompts", "schema_version", "tools"])
+        self.assertIn("attempt_execute", compatibility["tools"])
+        self.assertEqual(sample["messages"][0]["role"], "system")
+        self.assertIn("snapshot_list", [tool["function"]["name"] for tool in sample["tools"]])
 
     def test_changed_archive_or_missing_binary_writes_nothing(self):
-        raw = self.archive()
-        output = self.directory / "gateway-compatibility.json"
+        raw = release_archive()
+        outputs = (self.directory / "gateway-compatibility.json", self.directory / "gateway-sample.json")
         with self.assertRaisesRegex(ValueError, "differs from its catalog SHA-256"):
-            release.gateway_compatibility(GatewayGitHub(raw + b"x"), "v1.2.3", self.entry(raw), output)
-        other = self.archive("operator_sandbox/bin/other")
+            release.gateway_files(GatewayGitHub(raw + b"x"), "v1.2.3", gateway_entry(raw), *outputs)
+        other = release_archive("operator_sandbox/bin/other")
         with self.assertRaisesRegex(KeyError, "operator_sandbox/bin/operatorctl"):
-            release.gateway_compatibility(GatewayGitHub(other), "v1.2.3", self.entry(other), output)
-        self.assertFalse(output.exists())
+            release.gateway_files(GatewayGitHub(other), "v1.2.3", gateway_entry(other), *outputs)
+        self.assertFalse(any(output.exists() for output in outputs))
 
 
 if __name__ == "__main__":

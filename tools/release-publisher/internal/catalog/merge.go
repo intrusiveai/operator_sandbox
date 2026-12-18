@@ -63,14 +63,23 @@ func MergeCatalogEntry(productID string, current, entryJSON []byte) ([]byte, err
 		if slices.Contains(existing.Tags, "release") && existing.ReleaseNotes != nil && (entry.ReleaseNotes == nil || *existing.ReleaseNotes != *entry.ReleaseNotes) {
 			return nil, errors.New("cannot replace or remove the notes of a published release")
 		}
-		if existing.GatewayCompatibility != nil && (entry.GatewayCompatibility == nil || *existing.GatewayCompatibility != *entry.GatewayCompatibility) {
+		for _, file := range []struct {
+			name, field   string
+			before, after *GatewayFile
+		}{
+			{"gateway compatibility file", "gateway_compatibility", existing.GatewayCompatibility, entry.GatewayCompatibility},
+			{"gateway sample", "gateway_sample", existing.GatewaySample, entry.GatewaySample},
+		} {
+			if file.before == nil || (file.after != nil && *file.before == *file.after) {
+				continue
+			}
 			// Candidates may change their file. A published release may only drop it,
 			// which is how a release is withdrawn from the model gateway.
-			if slices.Contains(existing.Tags, "release") && entry.GatewayCompatibility != nil {
-				return nil, errors.New("cannot replace the gateway compatibility file of a published release; omit gateway_compatibility to withdraw it")
+			if slices.Contains(existing.Tags, "release") && file.after != nil {
+				return nil, fmt.Errorf("cannot replace the %s of a published release; omit %s to withdraw it", file.name, file.field)
 			}
 			if !slices.Contains(existing.Tags, "release") && slices.Contains(entry.Tags, "release") {
-				return nil, errors.New("promotion must keep the candidate's gateway compatibility file; publish a new candidate to change it")
+				return nil, fmt.Errorf("promotion must keep the candidate's %s; publish a new candidate to change it", file.name)
 			}
 		}
 		for _, contract := range []struct {

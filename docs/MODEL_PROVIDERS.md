@@ -176,17 +176,30 @@ INTRUSIVE.AI supplies. Operator MUST treat an endpoint whose host ends in
   `campaign prepare|start` MUST refuse `--system-prompt` and `--system-prompt-append`
   with a gateway profile instead of letting the first model call fail.
 
-The gateway learns each release's prompt and tool hashes from its catalog entry.
-`operatorctl release gateway-compatibility --output FILE` writes this release's
-file: the `qualify --live` probe prompt's SHA-256 and, for each tool, the SHA-256
-of its RFC 8785 canonical JSON for every form it can take (one per set of
-injection surfaces, the empty set included, plus the probe's tools). The release
-job runs it from the released binary. `operatorctl release gateway-sample
---harness-prompt FILE --harness-version VERSION --output FILE` writes a sample
-campaign request for the gateway's own tests, using the Attack Harness prompt as
-shipped in its image at `/opt/operator/engine/share/default-system-prompt.txt`.
-Both commands use the same tool projection, prompt policy and codec as campaigns
-and refuse to replace an existing file.
+The gateway learns each release's prompt and tool hashes from its catalog entry,
+and its own release checks send a request taken from the newest supported
+release's entry. Three commands write these files. Each uses the same tool
+projection, prompt policy and codec as campaigns and the probe, writes the same
+bytes every time for the same release, and refuses to replace an existing file.
+
+- `operatorctl release gateway-compatibility --output FILE` writes the release's
+  compatibility file: the `qualify --live` probe prompt's SHA-256 and, for each
+  tool, the SHA-256 of its RFC 8785 canonical JSON for every form it can take
+  (one per set of injection surfaces, the empty set included, plus the probe's
+  tools).
+- `operatorctl release gateway-sample --output FILE` writes the release's gateway
+  sample: the first request `qualify --live` sends with the gateway's documented
+  profile, byte for byte, asking for the profile's full 4096 completion tokens. A
+  probe plan that asks for fewer differs only in that number. The compatibility
+  file lists the sample's prompt and tools, so the gateway accepts it without any
+  Attack Harness release.
+- `operatorctl release gateway-campaign-sample --harness-prompt FILE
+  --harness-version VERSION --output FILE` writes a campaign's first request for
+  the gateway's unit tests, using the Attack Harness prompt as shipped in its
+  image at `/opt/operator/engine/share/default-system-prompt.txt`.
+
+The release job runs the first two from the released binary and publishes their
+output as the catalog entry's `gateway_compatibility` and `gateway_sample`.
 
 ## Google and Azure authentication
 

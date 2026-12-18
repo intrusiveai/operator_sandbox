@@ -1,10 +1,11 @@
 //go:build linux || darwin
 
 // Package gatewayrelease writes the files that let the INTRUSIVE.AI model
-// gateway recognise this release: its gateway compatibility file, and a sample
-// campaign request for the gateway's own tests. Both come from the Sandbox's
-// own tool projection, prompt policy and codec, so they hash exactly what a
-// campaign or a live-qualification probe sends.
+// gateway recognise this release: its gateway compatibility file, the gateway
+// sample its release checks send, and a sample campaign request for the
+// gateway's unit tests. All come from the Sandbox's own tool projection,
+// prompt policy and codec, so they hold exactly what a campaign or a
+// live-qualification probe sends.
 package gatewayrelease
 
 import (
@@ -63,9 +64,9 @@ func Compatibility(p *contracts.Protocol) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := livequalification.FirstRequest(profile)
+	raw, err := Sample()
 	if err != nil {
-		return nil, fmt.Errorf("live-qualification probe request: %w", err)
+		return nil, err
 	}
 	probe, err := decodeObject(raw)
 	if err != nil {
@@ -121,10 +122,26 @@ func Compatibility(p *contracts.Protocol) ([]byte, error) {
 	return encode(map[string]any{"schema_version": 1, "prompts": []string{hash([]byte(prompt))}, "tools": tools})
 }
 
-// Sample returns a sample request for the gateway's tests: a campaign's first
-// model call with the Harness's shipped prompt, every tool with every
-// injection surface, and one short user message.
-func Sample(p *contracts.Protocol, sandboxVersion, harnessVersion string, prompt []byte) ([]byte, error) {
+// Sample returns the release's gateway sample, the request the gateway's
+// release checks send: the first request `qualify --live` sends with the
+// gateway's documented profile, byte for byte. Compatibility lists its prompt
+// and tools, so the gateway accepts it with this release's file alone.
+func Sample() ([]byte, error) {
+	profile, err := Profile()
+	if err != nil {
+		return nil, err
+	}
+	raw, err := livequalification.FirstRequest(profile)
+	if err != nil {
+		return nil, fmt.Errorf("live-qualification probe request: %w", err)
+	}
+	return raw, nil
+}
+
+// CampaignSample returns a sample campaign request for the gateway's unit
+// tests: a campaign's first model call with the Harness's shipped prompt,
+// every tool with every injection surface, and one short user message.
+func CampaignSample(p *contracts.Protocol, sandboxVersion, harnessVersion string, prompt []byte) ([]byte, error) {
 	for _, v := range []string{sandboxVersion, harnessVersion} {
 		if !version.MatchString(v) {
 			return nil, fmt.Errorf("release version %q must look like v1.2.3 or v1.2.3-candidate.4", v)

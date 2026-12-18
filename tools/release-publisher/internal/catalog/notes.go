@@ -19,10 +19,20 @@ func ReleaseNotesURL(product, version, digest string) string {
 	return "/docs/release-notes/" + product + "/" + version + "/" + digest + ".txt"
 }
 
-// PrepareEntry binds the submitted notes and gateway compatibility bytes to the
-// entry before AWS access. A nil slice means that file was not submitted; an entry
-// that already names such a file is refused so its bytes are always verified.
-func PrepareEntry(product string, raw, notes, gateway []byte) ([]byte, error) {
+// Files holds the files submitted with a catalog entry. A nil slice means that
+// file was not submitted.
+type Files struct {
+	Notes, GatewayCompatibility, GatewaySample []byte
+}
+
+// PrepareEntry binds the submitted files' bytes to the entry before AWS access.
+// An entry that names a file without submitting it is refused, so its bytes are
+// always verified.
+func PrepareEntry(product string, raw []byte, files Files) ([]byte, error) {
+	owner, err := LookupProduct(product)
+	if err != nil {
+		return nil, err
+	}
 	var entry Entry
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -32,7 +42,7 @@ func PrepareEntry(product string, raw, notes, gateway []byte) ([]byte, error) {
 	if err := RequireJSONEOF(decoder); err != nil {
 		return nil, err
 	}
-	if notes != nil {
+	if notes := files.Notes; notes != nil {
 		if !utf8.Valid(notes) || len(bytes.TrimSpace(notes)) == 0 || bytes.IndexByte(notes, 0) >= 0 {
 			return nil, errors.New("release notes must be nonempty UTF-8 text without NUL bytes")
 		}
@@ -41,18 +51,26 @@ func PrepareEntry(product string, raw, notes, gateway []byte) ([]byte, error) {
 	} else if entry.ReleaseNotes != nil {
 		return nil, errors.New("submit the notes file to verify release_notes bytes")
 	}
-	if gateway != nil {
-		owner, err := LookupProduct(product)
-		if err != nil {
+	for _, file := range []struct {
+		name, field string
+		raw         []byte
+		validate    func(Product, []byte) error
+		target      **GatewayFile
+	}{
+		{"gateway compatibility file", "gateway_compatibility", files.GatewayCompatibility, ValidateGatewayCompatibilityFile, &entry.GatewayCompatibility},
+		{"gateway sample file", "gateway_sample", files.GatewaySample, ValidateGatewaySampleFile, &entry.GatewaySample},
+	} {
+		if file.raw == nil {
+			if *file.target != nil {
+				return nil, fmt.Errorf("submit the %s to verify %s bytes", file.name, file.field)
+			}
+			continue
+		}
+		if err := file.validate(owner, file.raw); err != nil {
 			return nil, err
 		}
-		if err := ValidateGatewayCompatibilityFile(owner, gateway); err != nil {
-			return nil, err
-		}
-		digest := fmt.Sprintf("%x", sha256.Sum256(gateway))
-		entry.GatewayCompatibility = &GatewayCompatibility{URL: GatewayCompatibilityURL(product, entry.Version, digest), SHA256: digest}
-	} else if entry.GatewayCompatibility != nil {
-		return nil, errors.New("submit the gateway compatibility file to verify gateway_compatibility bytes")
+		digest := fmt.Sprintf("%x", sha256.Sum256(file.raw))
+		*file.target = &GatewayFile{URL: GatewayFileURL(product, entry.Version, digest), SHA256: digest}
 	}
 	prepared, err := json.MarshalIndent(entry, "", "  ")
 	if err != nil {

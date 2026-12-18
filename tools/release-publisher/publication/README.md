@@ -32,6 +32,12 @@ argument (pass `''` as the third when there are no notes), and the
 `gateway_compatibility_file` workflow input. The field is optional for every tag;
 dropping it from a published release withdraws that release from the gateway.
 
+Every Operator Sandbox release also publishes its gateway sample, the request body
+of its live-qualification probe, which the gateway's release checks send. Submit it
+with `catalog prepare --gateway-sample`, as the shell script's fifth argument, or as
+the `gateway_sample_file` workflow input, always together with the compatibility
+file. Attack Harness and Interceptor Sandbox publish no sample.
+
 ## Dependencies and offline verification
 
 Linux GitHub runner, Bash, Go 1.26.5 (see `go.mod`), AWS CLI v2 with conditional
@@ -54,7 +60,7 @@ Tests run actual merge/validation and publication scripts against simulated S3
 and a local HTTP server. They cover candidate creation/replacement, unchanged
 promotion, stale demotion/final replacement rejection, concurrent writes, bounded
 retries, history/order, required shared contract metadata, contract continuity,
-release notes, and gateway compatibility files.
+release notes, gateway compatibility files, and gateway samples.
 They do not perform AWS writes or prove a live GitHub OIDC exchange.
 
 ## Catalog publication (all products)
@@ -68,9 +74,9 @@ Assume the configured role with audience `sts.amazonaws.com`, then:
 
 ```sh
 bash scripts/publish-catalog.sh /absolute/path/release-index-entry.json operator_sandbox \
-  /absolute/path/release-notes.md /absolute/path/gateway-compatibility.json
+  /absolute/path/release-notes.md /absolute/path/gateway-compatibility.json /absolute/path/gateway-sample.json
 # Or interceptor_sandbox / attack_harness, matching this repository.
-# Interceptor never passes the fourth argument.
+# Interceptor never passes the fourth argument; only Operator Sandbox passes the fifth.
 ```
 
 Generate the entry from actual published artifacts:

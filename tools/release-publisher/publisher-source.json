@@ -1,25 +1,25 @@
 {
   "product": "operator_sandbox",
   "source_repository": "intrusiveai-engineering/releases",
-  "source_revision": "d00947dab2c6f50357246aeaa6931f4fa99bfffa",
+  "source_revision": "9e8d8fbcbe24a407fcdb948d9c3493cd154248f8",
   "working_tree": false,
   "sha256": {
     "cmd/catalog-publisher/main.go": "6615634b623aacc0fe6e7727eb5127fd277f93f653f14258b41d24049316053a",
-    "docs/gateway-compatibility.md": "4c9b01297a31ecc3575407ccffe39e716827d2812d30b892edbe68e226d2fb4f",
+    "docs/gateway-compatibility.md": "24c72234a5177b6bddf5062a1d4f8ec688aac4da939208c1bfa84984dd195be1",
     "docs/release-notes.md": "cb5e85282242f68d556d8e1052ee3b600b5690fcaf194196fbdb64448dbc5e09",
     "go.mod": "84f574162ff04d9baf2d2deb95678ac6497fcfa8892aab60d77ea6073f2b78f4",
-    "internal/catalog/gateway.go": "9daa3a176c5c944182f7c145c8d01c6ef27130586a198af34db11ff786a7e67a",
-    "internal/catalog/gateway_test.go": "8b9e411d1d796a59fde97e085bdce5d0dff6ce4c807bd5937dc5216bf70bfb77",
-    "internal/catalog/merge.go": "e263bdf2687c6d38f4df4c406b6279aaf7e645c0d05788769178128844350682",
+    "internal/catalog/gateway.go": "e3f6db05d66279ff22238cf787b5ceed11e10db4d49879e4a1ac468e4142bd63",
+    "internal/catalog/gateway_test.go": "8ce87048bdf5a9ec49a07dbb22cd770d3c0be2ac39d9e07fc6869178e8f27a46",
+    "internal/catalog/merge.go": "93c7e07319f5bf59507fab81f65f7878e1571ea5d4be782dcb9da0e7d4c1a639",
     "internal/catalog/merge_test.go": "57d97f07a6f0a2c717b8748f93b4d0ad9f300cda4f95ec86ac59ddd0d0af4585",
-    "internal/catalog/model.go": "00f6e0ded285feae7ff2dd621d9bc6d0beb085961d62b1b452ab0f74a6282027",
-    "internal/catalog/notes.go": "1d16e7d69660a613a4f67c6ffd49e70cde1c9971e33e386d44d1b4c9238f7d29",
-    "internal/catalog/notes_test.go": "38a2a4604a7f44d2ee9074bd5b0d3f23101654178dc73e7cebfd25446ef9c03f",
-    "internal/catalogcli/run.go": "b5fd4d16b12963e9009b44691a2adb11c103f642cc1e0191eadaf20061a8a3bb",
-    "publication/README.md": "44178442255530077f693b22732d3bb35d17d8e3e60ae1043cac910879c2f772",
-    "publication/examples/publish-catalog.yml": "b5115856538a6256d632a5615756bc5c79589e8a19f81fd00a5f80fe1376c33f",
-    "scripts/publish-catalog.sh": "f3fe3879d05d363b6b73f0fee8c23dec67520f72178e10fa213ad06bbf06060d",
+    "internal/catalog/model.go": "95b048d00faeec99aec13853f22e7e740123386f7a974e6a81b934f8efcf9650",
+    "internal/catalog/notes.go": "f0ff9e92e6b4e5d1d753786987d6df0391b1e1f9ad6bb113163a405de056bd31",
+    "internal/catalog/notes_test.go": "1b039c334db6b17289a4a8e944207e0f3a90468085e26ec151ec8a4a85041cd5",
+    "internal/catalogcli/run.go": "39bcdc3494f5cfe33edf44a899cb7c69839680334e5efe9235f60957f5ec9a25",
+    "publication/README.md": "23d00145c547e5d2cb682781adf9b20834e4f4e76918b181bc87f1e9d574bf03",
+    "publication/examples/publish-catalog.yml": "374de8e9955aabcaf0a4a1f154aa5da4329ca24023825bdee6bbcf15147e1e20",
+    "scripts/publish-catalog.sh": "f7554eb8ca3abaa5ca452acba17a00a2ff536ce9fc18ac4fd93dc1185f63a8d0",
     "scripts/tests/fake_s3.py": "00e1d71b1a3e77bacaf3b0966a5622256443de06adebd068253f641541ac671e",
-    "scripts/tests/test_catalog.py": "54483eabecb5ecfebfd87e3cfe3658f1bb7153f7c9705c9ff9a8574abe5c1187"
+    "scripts/tests/test_catalog.py": "382a59dfbe8d89c29afee15efc9ecd5908788ec56de0d0fe95c7d02ef0929550"
   }
 }
