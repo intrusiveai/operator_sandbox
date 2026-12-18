@@ -7,6 +7,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/modelcodec"
+	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
 	"github.com/intrusiveai/operator_sandbox/schemas"
 )
 
@@ -55,6 +56,17 @@ func newConversation(q *Prepared) (*conversation, error) {
 	}
 	return c, nil
 }
+
+// FirstRequest returns the native request `qualify --live` sends first for a
+// profile. Every later probe request repeats its system prompt and tools.
+func FirstRequest(profile *modelprovider.Profile) ([]byte, error) {
+	c, err := newConversation(&Prepared{plan: Plan{MaximumOutputTokens: profile.Settings().MaximumCompletionTokens}, profile: profile})
+	if err != nil {
+		return nil, err
+	}
+	return jsonBytes(c.request), nil
+}
+
 func (c *conversation) build() error {
 	raw, err := modelcodec.Build(c.policy, jsonBytes(c.body))
 	if err != nil {

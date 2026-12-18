@@ -28,6 +28,9 @@ Both modes MUST use the same claim, validation, execution, cleanup and reporting
 Both commands accept repeatable `--skill DIGEST` or exclusive `--skill-set FILE`,
 plus `--system-prompt FILE` or
 repeatable `--system-prompt-append FILE`. Replacement and extension are exclusive.
+When the model profile points at the [INTRUSIVE.AI model gateway](MODEL_PROVIDERS.md#intrusiveai-model-gateway),
+both MUST be refused before any state is saved, because the gateway accepts only
+the shipped prompt and would refuse the first model call.
 Omitted selections MUST reuse the saved selection; a fresh campaign MUST use the
 canonical defaults. An explicit changed selection or changed source content MUST
 conflict with the saved request. `--new-campaign` MUST select new identities and

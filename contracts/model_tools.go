@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -20,21 +21,59 @@ func (p *Protocol) ModelToolsSelected(codec string, operations, surfaces []strin
 	if surfaces == nil {
 		surfaces = []string{}
 	}
+	known, err := p.InjectionSurfaces()
+	if err != nil {
+		return nil, err
+	}
 	previous := ""
 	for _, s := range surfaces {
-		if s <= previous || !validSurface(s) {
+		if s <= previous || !slices.Contains(known, s) {
 			return nil, ErrProtocol
 		}
 		previous = s
 	}
 	return p.modelTools(codec, operations, surfaces)
 }
-func validSurface(s string) bool {
-	switch s {
-	case "model_tool_result", "model_response", "service_response", "mcp_tool_result", "environment_state", "database_response":
-		return true
+
+// InjectionSurfaces lists, sorted, every injection surface a campaign can
+// select: the surfaces attempt_execute's authoritative setup schema accepts.
+func (p *Protocol) InjectionSurfaces() ([]string, error) {
+	raw, ok := p.catalog.sources[ModelToolArgumentsSchema]
+	if !ok {
+		return nil, ErrCatalog
 	}
-	return false
+	var document struct {
+		OneOf []struct {
+			Properties struct {
+				Name      struct{ Const string } `json:"name"`
+				Arguments struct {
+					Properties struct {
+						Setup struct {
+							Items struct {
+								Properties struct {
+									Surface struct{ Enum []string } `json:"surface"`
+								} `json:"properties"`
+							} `json:"items"`
+						} `json:"setup"`
+					} `json:"properties"`
+				} `json:"arguments"`
+			} `json:"properties"`
+		} `json:"oneOf"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil {
+		return nil, err
+	}
+	for _, branch := range document.OneOf {
+		if branch.Properties.Name.Const == "attempt_execute" {
+			surfaces := slices.Clone(branch.Properties.Arguments.Properties.Setup.Items.Properties.Surface.Enum)
+			if len(surfaces) == 0 {
+				break
+			}
+			sort.Strings(surfaces)
+			return surfaces, nil
+		}
+	}
+	return nil, ErrCatalog
 }
 func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]byte, error) {
 	if len(operations) > 64 {
