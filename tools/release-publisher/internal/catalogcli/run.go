@@ -19,6 +19,7 @@ func Run(arguments []string) error {
 		entry := set.String("entry", "", "one product release entry")
 		notes := set.String("notes", "", "UTF-8 release notes file; required for release entries")
 		gateway := set.String("gateway-compatibility", "", "model gateway compatibility file (Operator and Attack Harness only)")
+		sample := set.String("gateway-sample", "", "model gateway sample request (Operator only; requires --gateway-compatibility)")
 		output := set.String("output", "", "prepared entry output")
 		if err := set.Parse(arguments[2:]); err != nil {
 			return err
@@ -30,20 +31,19 @@ func Run(arguments []string) error {
 		if err != nil {
 			return err
 		}
-		var body, gatewayBody []byte
-		if *notes != "" {
-			body, err = os.ReadFile(*notes)
-			if err != nil {
+		var files catalog.Files
+		for _, file := range []struct {
+			path   string
+			target *[]byte
+		}{{*notes, &files.Notes}, {*gateway, &files.GatewayCompatibility}, {*sample, &files.GatewaySample}} {
+			if file.path == "" {
+				continue
+			}
+			if *file.target, err = os.ReadFile(file.path); err != nil {
 				return err
 			}
 		}
-		if *gateway != "" {
-			gatewayBody, err = os.ReadFile(*gateway)
-			if err != nil {
-				return err
-			}
-		}
-		prepared, err := catalog.PrepareEntry(*product, raw, body, gatewayBody)
+		prepared, err := catalog.PrepareEntry(*product, raw, files)
 		if err != nil {
 			return err
 		}

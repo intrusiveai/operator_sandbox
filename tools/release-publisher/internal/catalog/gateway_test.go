@@ -62,7 +62,7 @@ func TestGatewayCompatibilityFileValidation(t *testing.T) {
 			if product.ID == "operator_sandbox" {
 				wrongTools = `{}`
 			}
-			oversized := []byte(`{"schema_version":1,"prompts":["` + hash + `"],"tools":{"x":["` + hash + `"]},"pad":"` + strings.Repeat(" ", GatewayCompatibilityMaxBytes) + `"}`)
+			oversized := []byte(`{"schema_version":1,"prompts":["` + hash + `"],"tools":{"x":["` + hash + `"]},"pad":"` + strings.Repeat(" ", GatewayFileMaxBytes) + `"}`)
 			for name, raw := range map[string]string{
 				"not json":              `schema_version: 1`,
 				"array":                 `[]`,
@@ -96,141 +96,289 @@ func TestGatewayCompatibilityFileValidation(t *testing.T) {
 	}
 }
 
-func TestGatewayCompatibilityLifecycle(t *testing.T) {
-	notes := []byte("Reviewed notes\n")
+// gatewaySampleTestFile returns a valid Operator Sandbox gateway sample; seed varies its bytes.
+func gatewaySampleTestFile(seed string) []byte {
+	return []byte(`{"model":"flint","messages":[{"role":"system","content":"Probe ` + seed + `"},{"role":"user","content":"Reply OK."}],` +
+		`"tools":[{"type":"function","function":{"name":"run_command","parameters":{"type":"object"}}}],"stream":false}` + "\n")
+}
+
+func TestGatewaySampleFileValidation(t *testing.T) {
 	for _, product := range Products {
 		t.Run(product.ID, func(t *testing.T) {
-			candidate := gatewayTestEntry(t, product, "v8.0.0", "rc")
-			release := gatewayTestEntry(t, product, "v8.0.0", "release")
-			fileA, fileB, fileC := gatewayTestFile(product.ID, "a"), gatewayTestFile(product.ID, "b"), gatewayTestFile(product.ID, "c")
-			if !product.UsesGatewayCompatibility() {
-				if _, err := PrepareEntry(product.ID, candidate, nil, gatewayTestFile("operator_sandbox", "a")); err == nil {
-					t.Fatal("prepared a gateway file for a product without gateway support")
-				}
-				var e Entry
-				json.Unmarshal(candidate, &e)
-				digest := strings.Repeat("a", 64)
-				e.GatewayCompatibility = &GatewayCompatibility{URL: GatewayCompatibilityURL(product.ID, e.Version, digest), SHA256: digest}
-				raw, _ := json.Marshal(e)
-				if _, err := MergeCatalogEntry(product.ID, nil, raw); err == nil {
-					t.Fatal("merged gateway_compatibility for a product without gateway support")
+			if !product.UsesGatewaySample() {
+				if err := ValidateGatewaySampleFile(product, gatewaySampleTestFile("a")); err == nil {
+					t.Fatal("accepted a gateway sample for a product that publishes none")
 				}
 				return
 			}
-			prepare := func(entry, notes, gateway []byte) []byte {
-				t.Helper()
-				prepared, err := PrepareEntry(product.ID, entry, notes, gateway)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return prepared
-			}
-			merge := func(current, entry []byte) []byte {
-				t.Helper()
-				merged, err := MergeCatalogEntry(product.ID, current, entry)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return merged
-			}
-			releaseEntry := func(catalog []byte) Entry {
-				var index Index
-				if err := json.Unmarshal(catalog, &index); err != nil {
-					t.Fatal(err)
-				}
-				return index.Releases[0]
-			}
-			// The field is optional for candidates and releases alike.
-			plain := merge(nil, prepare(candidate, nil, nil))
-			merge(plain, prepare(release, notes, nil))
-
-			withA := prepare(candidate, nil, fileA)
-			current := merge(nil, withA)
-			got := releaseEntry(current).GatewayCompatibility
-			if got == nil || got.SHA256 != sha256Hex(fileA) || got.URL != "/docs/gateway-compatibility/"+product.ID+"/v8.0.0/"+sha256Hex(fileA)+".json" {
-				t.Fatalf("unexpected gateway_compatibility %+v", got)
-			}
-			if _, err := PrepareEntry(product.ID, withA, nil, nil); err == nil {
-				t.Fatal("accepted gateway_compatibility without its file")
-			}
-			// A candidate may change or drop its file.
-			current = merge(current, prepare(candidate, nil, fileB))
-			merge(current, prepare(candidate, nil, nil))
-			// Promotion keeps the candidate's file unchanged.
-			for _, changed := range [][]byte{prepare(release, notes, fileC), prepare(release, notes, nil)} {
-				if _, err := MergeCatalogEntry(product.ID, current, changed); err == nil {
-					t.Fatal("promotion changed the candidate's gateway file")
+			tool := `[{"type":"function","function":{"name":"run_command"}}]`
+			message := `[{"role":"system","content":"Probe"}]`
+			// The gateway only reads the first message's content and the first tool's function.
+			for name, raw := range map[string]string{
+				"probe":                       string(gatewaySampleTestFile("a")),
+				"empty content":               `{"messages":[{"content":""}],"tools":` + tool + `}`,
+				"empty function":              `{"messages":` + message + `,"tools":[{"function":{}}]}`,
+				"later content parts":         `{"messages":[{"content":"Probe"},{"content":[{"type":"text","text":"hi"}]}],"tools":` + tool + `}`,
+				"later tool without function": `{"messages":` + message + `,"tools":[{"function":{}},{"type":"function"}]}`,
+			} {
+				if err := ValidateGatewaySampleFile(product, []byte(raw)); err != nil {
+					t.Errorf("%s: %v", name, err)
 				}
 			}
-			final := merge(current, prepare(release, notes, fileB))
-			if again := merge(final, prepare(release, notes, fileB)); !bytes.Equal(final, again) {
-				t.Fatal("identical retry changed the catalog")
-			}
-			// A published file is never replaced, but the release may withdraw it.
-			if _, err := MergeCatalogEntry(product.ID, final, prepare(release, notes, fileA)); err == nil {
-				t.Fatal("replaced a published release's gateway file")
-			}
-			withdrawn := merge(final, prepare(release, notes, nil))
-			if releaseEntry(withdrawn).GatewayCompatibility != nil {
-				t.Fatal("withdrawal kept gateway_compatibility")
-			}
-			if _, err := MergeCatalogEntry(product.ID, withdrawn, candidate); err == nil {
-				t.Fatal("withdrawal allowed demotion")
-			}
-			// A release published without a file, or a candidate without one, may add it.
-			merge(withdrawn, prepare(release, notes, fileB))
-			merge(plain, prepare(release, notes, fileA))
-			// Historical entries keep their files when another version is published.
-			next := merge(final, prepare(gatewayTestEntry(t, product, "v9.0.0", "rc"), nil, nil))
-			var index Index
-			json.Unmarshal(next, &index)
-			if len(index.Releases) != 2 || *index.Releases[1].GatewayCompatibility != *releaseEntry(final).GatewayCompatibility {
-				t.Fatal("rewrote a historical gateway file")
+			oversized := `{"messages":` + message + `,"tools":` + tool + `,"pad":"` + strings.Repeat(" ", GatewayFileMaxBytes) + `"}`
+			for name, raw := range map[string]string{
+				"not json":                   `messages: []`,
+				"array":                      `[]`,
+				"null":                       `null`,
+				"string":                     `"request"`,
+				"trailing value":             string(gatewaySampleTestFile("a")) + `{}`,
+				"no messages":                `{"tools":` + tool + `}`,
+				"empty messages":             `{"messages":[],"tools":` + tool + `}`,
+				"null messages":              `{"messages":null,"tools":` + tool + `}`,
+				"messages object":            `{"messages":{"content":"Probe"},"tools":` + tool + `}`,
+				"message not object":         `{"messages":["Probe"],"tools":` + tool + `}`,
+				"later message not object":   `{"messages":[{"content":"Probe"},5],"tools":` + tool + `}`,
+				"no content":                 `{"messages":[{"role":"system"}],"tools":` + tool + `}`,
+				"null content":               `{"messages":[{"content":null}],"tools":` + tool + `}`,
+				"content parts":              `{"messages":[{"content":[{"type":"text","text":"Probe"}]}],"tools":` + tool + `}`,
+				"no tools":                   `{"messages":` + message + `}`,
+				"empty tools":                `{"messages":` + message + `,"tools":[]}`,
+				"null tools":                 `{"messages":` + message + `,"tools":null}`,
+				"tools object":               `{"messages":` + message + `,"tools":{"run_command":{}}}`,
+				"tool without function":      `{"messages":` + message + `,"tools":[{"type":"function"}]}`,
+				"null function":              `{"messages":` + message + `,"tools":[{"function":null}]}`,
+				"function string":            `{"messages":` + message + `,"tools":[{"function":"run_command"}]}`,
+				"later tool function string": `{"messages":` + message + `,"tools":[{"function":{}},{"function":"run_command"}]}`,
+				"invalid utf-8":              "{\"messages\":[{\"content\":\"\xff\"}],\"tools\":" + tool + "}",
+				"oversized":                  oversized,
+			} {
+				if err := ValidateGatewaySampleFile(product, []byte(raw)); err == nil {
+					t.Errorf("%s: accepted invalid gateway sample", name)
+				}
 			}
 		})
 	}
 }
 
-func TestGatewayCompatibilityURLValidation(t *testing.T) {
-	for _, product := range Products {
-		if !product.UsesGatewayCompatibility() {
-			continue
-		}
-		t.Run(product.ID, func(t *testing.T) {
-			prepared, err := PrepareEntry(product.ID, gatewayTestEntry(t, product, "v8.0.0", "rc"), nil, gatewayTestFile(product.ID, "a"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			var entry Entry
-			json.Unmarshal(prepared, &entry)
-			valid := *entry.GatewayCompatibility
-			other := "operator_sandbox"
-			if product.ID == other {
-				other = "attack_harness"
-			}
-			for _, bad := range []GatewayCompatibility{
-				{URL: "https://evil.example/gateway.json", SHA256: valid.SHA256},
-				{URL: "//evil.example" + valid.URL, SHA256: valid.SHA256},
-				{URL: valid.URL + "?x=1", SHA256: valid.SHA256},
-				{URL: strings.Replace(valid.URL, "v8.0.0", "v7.0.0", 1), SHA256: valid.SHA256},
-				{URL: strings.Replace(valid.URL, product.ID, other, 1), SHA256: valid.SHA256},
-				{URL: strings.Replace(valid.URL, ".json", ".txt", 1), SHA256: valid.SHA256},
-				{URL: "/docs/gateway-compatibility/../release-notes/" + valid.SHA256 + ".json", SHA256: valid.SHA256},
-				{URL: strings.ToUpper(valid.URL), SHA256: strings.ToUpper(valid.SHA256)},
-				{URL: valid.URL, SHA256: strings.Repeat("f", 64)},
-			} {
-				bad := bad
-				entry.GatewayCompatibility = &bad
-				raw, _ := json.Marshal(entry)
-				if _, err := MergeCatalogEntry(product.ID, nil, raw); err == nil {
-					t.Errorf("accepted unsafe gateway URL %q", bad.URL)
+// gatewayFileKind is one catalog field naming a gateway file, so the lifecycle
+// and URL tests cover gateway_compatibility and gateway_sample alike.
+type gatewayFileKind struct {
+	field string
+	uses  func(Product) bool
+	file  func(product, seed string) []byte
+	// alone submits only this kind's file; submit adds the notes and any file it needs.
+	alone  func(file []byte) Files
+	submit func(product string, notes, file []byte) Files
+	get    func(*Entry) **GatewayFile
+}
+
+var gatewayFileKinds = []gatewayFileKind{
+	{
+		field:  "gateway_compatibility",
+		uses:   Product.UsesGatewayCompatibility,
+		file:   gatewayTestFile,
+		alone:  func(file []byte) Files { return Files{GatewayCompatibility: file} },
+		submit: func(_ string, notes, file []byte) Files { return Files{Notes: notes, GatewayCompatibility: file} },
+		get:    func(e *Entry) **GatewayFile { return &e.GatewayCompatibility },
+	},
+	{
+		field: "gateway_sample",
+		uses:  Product.UsesGatewaySample,
+		file:  func(_, seed string) []byte { return gatewaySampleTestFile(seed) },
+		alone: func(file []byte) Files { return Files{GatewaySample: file} },
+		// A sample needs its release's compatibility file, which stays unchanged here.
+		submit: func(product string, notes, file []byte) Files {
+			return Files{Notes: notes, GatewayCompatibility: gatewayTestFile(product, "e"), GatewaySample: file}
+		},
+		get: func(e *Entry) **GatewayFile { return &e.GatewaySample },
+	},
+}
+
+func TestGatewayFileLifecycle(t *testing.T) {
+	notes := []byte("Reviewed notes\n")
+	for _, kind := range gatewayFileKinds {
+		for _, product := range Products {
+			t.Run(kind.field+"/"+product.ID, func(t *testing.T) {
+				candidate := gatewayTestEntry(t, product, "v8.0.0", "rc")
+				release := gatewayTestEntry(t, product, "v8.0.0", "release")
+				fileA, fileB, fileC := kind.file(product.ID, "a"), kind.file(product.ID, "b"), kind.file(product.ID, "c")
+				field := func(raw []byte) *GatewayFile {
+					t.Helper()
+					var e Entry
+					if err := json.Unmarshal(raw, &e); err != nil {
+						t.Fatal(err)
+					}
+					return *kind.get(&e)
 				}
+				if !kind.uses(product) {
+					// Submit only this kind's file, so the product is the reason for refusal.
+					if _, err := PrepareEntry(product.ID, candidate, kind.alone(kind.file("operator_sandbox", "a"))); err == nil || !strings.Contains(err.Error(), product.ID) {
+						t.Fatalf("prepared %s for a product without it: %v", kind.field, err)
+					}
+					var e Entry
+					json.Unmarshal(candidate, &e)
+					digest := strings.Repeat("a", 64)
+					*kind.get(&e) = &GatewayFile{URL: GatewayFileURL(product.ID, e.Version, digest), SHA256: digest}
+					raw, _ := json.Marshal(e)
+					if _, err := MergeCatalogEntry(product.ID, nil, raw); err == nil || !strings.Contains(err.Error(), kind.field+" is only supported") {
+						t.Fatalf("merged %s for a product without it: %v", kind.field, err)
+					}
+					return
+				}
+				prepare := func(entry, notes, file []byte) []byte {
+					t.Helper()
+					prepared, err := PrepareEntry(product.ID, entry, kind.submit(product.ID, notes, file))
+					if err != nil {
+						t.Fatal(err)
+					}
+					return prepared
+				}
+				merge := func(current, entry []byte) []byte {
+					t.Helper()
+					merged, err := MergeCatalogEntry(product.ID, current, entry)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return merged
+				}
+				releaseEntry := func(catalog []byte) []byte {
+					t.Helper()
+					var index struct{ Releases []json.RawMessage }
+					if err := json.Unmarshal(catalog, &index); err != nil {
+						t.Fatal(err)
+					}
+					return index.Releases[0]
+				}
+				// The field is optional for candidates and releases alike.
+				plain := merge(nil, prepare(candidate, nil, nil))
+				merge(plain, prepare(release, notes, nil))
+
+				withA := prepare(candidate, nil, fileA)
+				current := merge(nil, withA)
+				got := field(releaseEntry(current))
+				if got == nil || got.SHA256 != sha256Hex(fileA) || got.URL != "/docs/gateway-compatibility/"+product.ID+"/v8.0.0/"+sha256Hex(fileA)+".json" {
+					t.Fatalf("unexpected %s %+v", kind.field, got)
+				}
+				if _, err := PrepareEntry(product.ID, withA, kind.submit(product.ID, nil, nil)); err == nil || !strings.Contains(err.Error(), kind.field+" bytes") {
+					t.Fatalf("accepted %s without its file: %v", kind.field, err)
+				}
+				// A candidate may change or drop its file.
+				current = merge(current, prepare(candidate, nil, fileB))
+				merge(current, prepare(candidate, nil, nil))
+				// Promotion keeps the candidate's file unchanged.
+				for _, changed := range [][]byte{prepare(release, notes, fileC), prepare(release, notes, nil)} {
+					if _, err := MergeCatalogEntry(product.ID, current, changed); err == nil || !strings.Contains(err.Error(), "promotion must keep") {
+						t.Fatalf("promotion changed the candidate's %s: %v", kind.field, err)
+					}
+				}
+				final := merge(current, prepare(release, notes, fileB))
+				if again := merge(final, prepare(release, notes, fileB)); !bytes.Equal(final, again) {
+					t.Fatal("identical retry changed the catalog")
+				}
+				// A published file is never replaced, but the release may withdraw it.
+				if _, err := MergeCatalogEntry(product.ID, final, prepare(release, notes, fileA)); err == nil || !strings.Contains(err.Error(), "omit "+kind.field) {
+					t.Fatalf("replaced a published release's %s: %v", kind.field, err)
+				}
+				withdrawn := merge(final, prepare(release, notes, nil))
+				if field(releaseEntry(withdrawn)) != nil {
+					t.Fatalf("withdrawal kept %s", kind.field)
+				}
+				if _, err := MergeCatalogEntry(product.ID, withdrawn, candidate); err == nil {
+					t.Fatal("withdrawal allowed demotion")
+				}
+				// A release published without a file, or a candidate without one, may add it.
+				merge(withdrawn, prepare(release, notes, fileB))
+				merge(plain, prepare(release, notes, fileA))
+				// Historical entries keep their files when another version is published.
+				next := merge(final, prepare(gatewayTestEntry(t, product, "v9.0.0", "rc"), nil, nil))
+				var index struct{ Releases []json.RawMessage }
+				json.Unmarshal(next, &index)
+				if len(index.Releases) != 2 || *field(index.Releases[1]) != *field(releaseEntry(final)) {
+					t.Fatalf("rewrote a historical %s", kind.field)
+				}
+			})
+		}
+	}
+}
+
+// The gateway ignores a release without gateway_compatibility, so a sample may
+// not outlive it: withdrawing a release from the gateway drops both.
+func TestGatewaySampleRequiresCompatibility(t *testing.T) {
+	product, _ := LookupProduct("operator_sandbox")
+	notes := []byte("Reviewed notes\n")
+	compatibility, sample := gatewayTestFile(product.ID, "a"), gatewaySampleTestFile("a")
+	candidate := gatewayTestEntry(t, product, "v8.0.0", "rc")
+	if _, err := PrepareEntry(product.ID, candidate, Files{GatewaySample: sample}); err == nil || !strings.Contains(err.Error(), "gateway_sample requires gateway_compatibility") {
+		t.Fatalf("prepared a sample without a compatibility file: %v", err)
+	}
+	release := gatewayTestEntry(t, product, "v8.0.0", "release")
+	prepared, err := PrepareEntry(product.ID, release, Files{Notes: notes, GatewayCompatibility: compatibility, GatewaySample: sample})
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, err := MergeCatalogEntry(product.ID, nil, prepared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry Entry
+	json.Unmarshal(prepared, &entry)
+	entry.GatewayCompatibility = nil
+	orphan, _ := json.Marshal(entry)
+	if _, err := MergeCatalogEntry(product.ID, final, orphan); err == nil || !strings.Contains(err.Error(), "gateway_sample requires gateway_compatibility") {
+		t.Fatalf("withdrew gateway_compatibility but kept gateway_sample: %v", err)
+	}
+	withdrawn, err := PrepareEntry(product.ID, release, Files{Notes: notes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MergeCatalogEntry(product.ID, final, withdrawn); err != nil {
+		t.Fatalf("withdrawing both files: %v", err)
+	}
+}
+
+func TestGatewayFileURLValidation(t *testing.T) {
+	for _, kind := range gatewayFileKinds {
+		for _, product := range Products {
+			if !kind.uses(product) {
+				continue
 			}
-			// A URL longer than the gateway accepts is refused even when well-formed.
-			long := "v8.0.0-" + strings.Repeat("x", 1024)
-			if _, err := PrepareEntry(product.ID, gatewayTestEntry(t, product, long, "rc"), nil, gatewayTestFile(product.ID, "a")); err == nil {
-				t.Fatal("accepted a gateway URL over 1024 characters")
-			}
-		})
+			t.Run(kind.field+"/"+product.ID, func(t *testing.T) {
+				prepared, err := PrepareEntry(product.ID, gatewayTestEntry(t, product, "v8.0.0", "rc"), kind.submit(product.ID, nil, kind.file(product.ID, "a")))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var entry Entry
+				json.Unmarshal(prepared, &entry)
+				target := kind.get(&entry)
+				valid := **target
+				other := "operator_sandbox"
+				if product.ID == other {
+					other = "attack_harness"
+				}
+				for _, bad := range []GatewayFile{
+					{URL: "https://evil.example/gateway.json", SHA256: valid.SHA256},
+					{URL: "//evil.example" + valid.URL, SHA256: valid.SHA256},
+					{URL: valid.URL + "?x=1", SHA256: valid.SHA256},
+					{URL: strings.Replace(valid.URL, "v8.0.0", "v7.0.0", 1), SHA256: valid.SHA256},
+					{URL: strings.Replace(valid.URL, product.ID, other, 1), SHA256: valid.SHA256},
+					{URL: strings.Replace(valid.URL, ".json", ".txt", 1), SHA256: valid.SHA256},
+					{URL: "/docs/gateway-compatibility/../release-notes/" + valid.SHA256 + ".json", SHA256: valid.SHA256},
+					{URL: strings.ToUpper(valid.URL), SHA256: strings.ToUpper(valid.SHA256)},
+					{URL: valid.URL, SHA256: strings.Repeat("f", 64)},
+				} {
+					bad := bad
+					*target = &bad
+					raw, _ := json.Marshal(entry)
+					if _, err := MergeCatalogEntry(product.ID, nil, raw); err == nil || !strings.Contains(err.Error(), kind.field+" must identify") {
+						t.Errorf("accepted unsafe %s URL %q: %v", kind.field, bad.URL, err)
+					}
+				}
+				// A URL longer than the gateway accepts is refused even when well-formed.
+				long := "v8.0.0-" + strings.Repeat("x", 1024)
+				if _, err := PrepareEntry(product.ID, gatewayTestEntry(t, product, long, "rc"), kind.submit(product.ID, nil, kind.file(product.ID, "a"))); err == nil {
+					t.Fatalf("accepted a %s URL over 1024 characters", kind.field)
+				}
+			})
+		}
 	}
 }

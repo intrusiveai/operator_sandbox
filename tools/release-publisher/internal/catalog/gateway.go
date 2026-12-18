@@ -8,18 +8,86 @@ import (
 	"unicode/utf8"
 )
 
-// GatewayCompatibilityMaxBytes matches the model gateway's per-file fetch limit.
-const GatewayCompatibilityMaxBytes = 1 << 20
+// GatewayFileMaxBytes matches the model gateway's per-file fetch limit.
+const GatewayFileMaxBytes = 1 << 20
 
-// GatewayCompatibility identifies the prompt and tool hashes the model gateway
-// accepts for one release. The file is public, immutable, and product-owned.
-type GatewayCompatibility struct {
+// GatewayFile names a public, immutable, product-owned file the model gateway
+// reads for one release: its gateway_compatibility file (the prompt and tool
+// hashes it accepts) or, for Operator Sandbox, its gateway_sample (the request
+// the gateway's release checks send). Both live in the same folder; their
+// formats cannot coincide, so neither can take the other's URL.
+type GatewayFile struct {
 	URL    string `json:"url"`
 	SHA256 string `json:"sha256"`
 }
 
-func GatewayCompatibilityURL(product, version, digest string) string {
+func GatewayFileURL(product, version, digest string) string {
 	return "/docs/gateway-compatibility/" + product + "/" + version + "/" + digest + ".json"
+}
+
+// identifies reports whether the file is this product/version's, named by its SHA-256.
+func (f GatewayFile) identifies(product, version string) bool {
+	return sha256Pattern.MatchString(f.SHA256) && f.URL == GatewayFileURL(product, version, f.SHA256) && len(f.URL) <= 1024
+}
+
+// gatewaySampleRequest is the part of a chat completions request the model
+// gateway's release checks read: they change the first message's content and
+// the first tool's function, so both must be there (iservice internal/releases/sample.go).
+type gatewaySampleRequest struct {
+	Messages []gatewaySampleMessage `json:"messages"`
+	Tools    []gatewaySampleTool    `json:"tools"`
+}
+
+type gatewaySampleMessage struct {
+	Content any `json:"content"`
+}
+
+type gatewaySampleTool struct {
+	Function map[string]any `json:"function"`
+}
+
+// ValidateGatewaySampleFile checks an Operator Sandbox gateway sample: the
+// request body of its live-qualification probe. It refuses everything the
+// gateway's release checks refuse, so a bad file fails at publication rather
+// than at the gateway's next deploy.
+func ValidateGatewaySampleFile(product Product, raw []byte) error {
+	fail := func(format string, args ...any) error {
+		return fmt.Errorf("gateway sample: "+format, args...)
+	}
+	if !product.UsesGatewaySample() {
+		return fail("%s publishes no gateway sample; only operator_sandbox does", product.ID)
+	}
+	if len(raw) > GatewayFileMaxBytes {
+		return fail("%d bytes exceeds the %d-byte limit", len(raw), GatewayFileMaxBytes)
+	}
+	if !utf8.Valid(raw) {
+		return fail("must be UTF-8 JSON")
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return fail("must be a JSON object: %v", err)
+	}
+	if fields == nil {
+		return fail("must be a JSON object, not null")
+	}
+	// Decode exactly as the gateway does, so a type it refuses is refused here.
+	var request gatewaySampleRequest
+	if err := json.Unmarshal(raw, &request); err != nil {
+		return fail("%v", err)
+	}
+	if len(request.Messages) == 0 {
+		return fail("messages must be a nonempty array")
+	}
+	if _, ok := request.Messages[0].Content.(string); !ok {
+		return fail("messages[0].content must be a string, got %T", request.Messages[0].Content)
+	}
+	if len(request.Tools) == 0 {
+		return fail("tools must be a nonempty array")
+	}
+	if request.Tools[0].Function == nil {
+		return fail("tools[0].function must be an object")
+	}
+	return nil
 }
 
 // ValidateGatewayCompatibilityFile checks the file produced by a product release
@@ -31,8 +99,8 @@ func ValidateGatewayCompatibilityFile(product Product, raw []byte) error {
 	if !product.UsesGatewayCompatibility() {
 		return fail("%s has no model gateway support", product.ID)
 	}
-	if len(raw) > GatewayCompatibilityMaxBytes {
-		return fail("%d bytes exceeds the %d-byte limit", len(raw), GatewayCompatibilityMaxBytes)
+	if len(raw) > GatewayFileMaxBytes {
+		return fail("%d bytes exceeds the %d-byte limit", len(raw), GatewayFileMaxBytes)
 	}
 	if !utf8.Valid(raw) {
 		return fail("must be UTF-8 JSON")

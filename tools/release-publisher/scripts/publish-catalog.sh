@@ -5,7 +5,7 @@ set -euo pipefail
 : "${CLOUDFRONT_DISTRIBUTION_ID:?CLOUDFRONT_DISTRIBUTION_ID is required}"
 : "${RELEASE_ORIGIN:=https://releases.intrusive.ai}"
 
-entry="${1:?usage: publish-catalog.sh ENTRY_JSON [PRODUCT] [NOTES_FILE] [GATEWAY_COMPATIBILITY_FILE]}"
+entry="${1:?usage: publish-catalog.sh ENTRY_JSON [PRODUCT] [NOTES_FILE] [GATEWAY_COMPATIBILITY_FILE] [GATEWAY_SAMPLE_FILE]}"
 product="${2:-attack_harness}"
 case "$product" in
   operator_sandbox|attack_harness|interceptor_sandbox) ;;
@@ -23,6 +23,10 @@ fi
 if [[ -n "${4:-}" ]]; then
   cp "$4" "$work/gateway-compatibility.json"
   prepare_args+=(--gateway-compatibility "$work/gateway-compatibility.json")
+fi
+if [[ -n "${5:-}" ]]; then
+  cp "$5" "$work/gateway-sample.json"
+  prepare_args+=(--gateway-sample "$work/gateway-sample.json")
 fi
 go run ./cmd/catalog-publisher catalog prepare "${prepare_args[@]}"
 entry="$work/entry.json"
@@ -70,6 +74,10 @@ fi
 if [[ -f "$work/gateway-compatibility.json" ]]; then
   gateway_url="$(jq -er '.gateway_compatibility.url' "$entry")"
   publish_immutable 'gateway compatibility file' "$work/gateway-compatibility.json" "$gateway_url" 'application/json'
+fi
+if [[ -f "$work/gateway-sample.json" ]]; then
+  sample_url="$(jq -er '.gateway_sample.url' "$entry")"
+  publish_immutable 'gateway sample' "$work/gateway-sample.json" "$sample_url" 'application/json'
 fi
 
 published=false

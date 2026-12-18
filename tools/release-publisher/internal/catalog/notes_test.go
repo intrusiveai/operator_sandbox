@@ -30,7 +30,7 @@ func TestReleaseNotesLifecycle(t *testing.T) {
 				}
 				return raw
 			}
-			candidate, err := PrepareEntry(product.ID, encode(e), nil, nil)
+			candidate, err := PrepareEntry(product.ID, encode(e), Files{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -39,18 +39,18 @@ func TestReleaseNotesLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Tags = []string{"release"}
-			if _, err := PrepareEntry(product.ID, encode(e), nil, nil); err == nil {
+			if _, err := PrepareEntry(product.ID, encode(e), Files{}); err == nil {
 				t.Fatal("release without notes accepted")
 			}
 			if _, err := MergeCatalogEntry(product.ID, current, encode(e)); err == nil {
 				t.Fatal("merge bypassed notes requirement")
 			}
 			for _, bad := range [][]byte{[]byte{}, []byte(" \n\t"), {0xff}, []byte("text\x00")} {
-				if _, err := PrepareEntry(product.ID, encode(e), bad, nil); err == nil {
+				if _, err := PrepareEntry(product.ID, encode(e), Files{Notes: bad}); err == nil {
 					t.Fatal("accepted invalid notes", bad)
 				}
 			}
-			prepared, err := PrepareEntry(product.ID, encode(e), []byte("# Changes\n\nA verified release.\n"), nil)
+			prepared, err := PrepareEntry(product.ID, encode(e), Files{Notes: []byte("# Changes\n\nA verified release.\n")})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -62,7 +62,7 @@ func TestReleaseNotesLifecycle(t *testing.T) {
 			if err != nil || !bytes.Equal(final, again) {
 				t.Fatal("retry differs", err)
 			}
-			changed, err := PrepareEntry(product.ID, encode(e), []byte("Different notes"), nil)
+			changed, err := PrepareEntry(product.ID, encode(e), Files{Notes: []byte("Different notes")})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +74,7 @@ func TestReleaseNotesLifecycle(t *testing.T) {
 			}
 			var withNotes Entry
 			json.Unmarshal(prepared, &withNotes)
-			if _, err := PrepareEntry(product.ID, prepared, nil, nil); err == nil {
+			if _, err := PrepareEntry(product.ID, prepared, Files{}); err == nil {
 				t.Fatal("accepted notes URL without bytes")
 			}
 			for _, url := range []string{"https://evil.example/notes", "javascript:alert(1)", "//evil.example/notes", "/docs/release-notes/../other.txt", strings.Replace(withNotes.ReleaseNotes.URL, "v8.0.0", "v7.0.0", 1), withNotes.ReleaseNotes.URL + "?x=1"} {
@@ -102,8 +102,8 @@ func TestReleaseNotesLifecycle(t *testing.T) {
 			}
 			// Candidate notes may be refined before promotion, with artifacts unchanged.
 			e.Tags = []string{"rc"}
-			first, _ := PrepareEntry(product.ID, encode(e), []byte("Draft"), nil)
-			second, _ := PrepareEntry(product.ID, encode(e), []byte("Reviewed"), nil)
+			first, _ := PrepareEntry(product.ID, encode(e), Files{Notes: []byte("Draft")})
+			second, _ := PrepareEntry(product.ID, encode(e), Files{Notes: []byte("Reviewed")})
 			draft, err := MergeCatalogEntry(product.ID, nil, first)
 			if err != nil {
 				t.Fatal(err)
