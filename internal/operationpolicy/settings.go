@@ -5,17 +5,25 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/schemas"
 )
 
-// MaximumMS is the host's supported campaign lifetime, not a registry timeout.
-const MaximumMS int64 = 1800000
+// MaximumCampaignTime is the longest campaign the host supports. Raise it here
+// only: every campaign deadline check uses it.
+const MaximumCampaignTime = time.Hour
+
+// MaximumMS is MaximumCampaignTime in milliseconds. It is also the most one
+// operation's timeout may be, since no operation can outlive its campaign.
+const MaximumMS = int64(MaximumCampaignTime / time.Millisecond)
 
 // DefaultModelTimeoutMS is the host configuration default and the fallback for
-// direct callers without a deadline, never an additional provider ceiling.
-const DefaultModelTimeoutMS int64 = 120000
+// direct callers without a deadline, never an additional provider ceiling. It
+// outlasts the INTRUSIVE.AI gateway, which answers within 14 minutes even when a
+// model has to start first.
+const DefaultModelTimeoutMS int64 = 900000
 
 var ErrSettings = errors.New("operation_timeouts_ms must map registered operation names to positive milliseconds within the supported campaign lifetime")
 var protocol = sync.OnceValues(func() (*contracts.Protocol, error) { return contracts.LoadProtocol(schemas.Files) })

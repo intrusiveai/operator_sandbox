@@ -19,7 +19,7 @@ The initial loader accepts exactly these fields:
 | --- | --- |
 | `engine.image` | Required local image selector: name/tag, repository reference with full SHA-256 digest, or full image ID. |
 | `target.profile_file` | Optional clean absolute path to the default private administrator TargetProfile; required at preparation unless submission explicitly selected another profile. See [campaign preparation](CAMPAIGN_PREPARATION.md). |
-| `target.max_operation_timeout_ms` | Global ceiling for target-profile `operation_timeout_ms`; default `120000`, positive integer at most `1800000` (the supported campaign lifetime). A profile exceeding this ceiling is rejected before attachment. Actual execution also obeys the shorter configured request and campaign deadlines. |
+| `target.max_operation_timeout_ms` | Global ceiling for target-profile `operation_timeout_ms`; default `120000`, positive integer at most `3600000` (the supported campaign lifetime). A profile exceeding this ceiling is rejected before attachment. Actual execution also obeys the shorter configured request and campaign deadlines. |
 | `docker.endpoint` | Canonical local `unix:///` socket. Linux default: `unix:///var/run/docker.sock`; macOS default: `unix://<home>/.docker/run/docker.sock`. Configure rootless/custom socket locations explicitly. |
 | `docker.executable` | Optional absolute Docker CLI path; omitted means resolve from the administrator/service `PATH` when constructing the Docker client. |
 | `state.root` | Linux default: `/var/lib/operator`; macOS default: `<home>/Library/Application Support/Operator/data`. |
@@ -136,11 +136,14 @@ settings plus the nested `harness` map. Omission MUST select the defaults below;
 all counters MUST remain at or below `9007199254740991` for exact shared JSON
 representation. Only snapshot settings permit zero, which disables creation.
 
+`max_model_tokens` and `max_active_seconds` bound what one campaign can cost. Set
+lower values to spend less; a campaign stops at whichever limit it reaches first.
+
 | Setting | Default |
 | --- | ---: |
 | `max_attempt_admissions` | 100 |
-| `max_active_seconds` | 1800; this is also the MVP hard maximum |
-| `max_model_tokens` | 250000 |
+| `max_active_seconds` | 3600; this is also the hard maximum |
+| `max_model_tokens` | 5000000 |
 | `max_artifact_bytes` | 1073741824 |
 | `max_artifact_objects` | 4096 |
 | `max_snapshot_admissions` | 20 |
@@ -172,7 +175,7 @@ target:
   max_operation_timeout_ms: 120000
 operation_timeouts_ms:
   engine.attempt_execute: 120000
-  engine.model_generate: 120000
+  engine.model_generate: 900000
   engine.snapshot_request: 300000
   engine.restore_request: 300000
 size_limits:
@@ -186,7 +189,7 @@ size_limits:
 
 Only overrides need to be supplied. Unlisted ordinary operations default to
 30,000 ms; the four listed operations default to the values above. Waits and the
-global attempt ceiling accept 1..1,800,000 ms, within Operator's supported campaign
+global attempt ceiling accept 1..3,600,000 ms, within Operator's supported campaign
 lifetime. Unknown operation names, zero, fractional and out-of-range values fail
 configuration validation. The global ceiling defaults to 120,000 ms; the target
 profile selects its actual complete-attempt allowance independently.

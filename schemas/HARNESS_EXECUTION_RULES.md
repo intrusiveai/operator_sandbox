@@ -37,7 +37,7 @@ Changes take effect on a new campaign, never by resetting a running campaign.
 | `max_read_bytes` | 268,435,456 (256 MiB) | Cumulative raw reference/skill-content and observation bytes delivered to the adaptive loop, including repeats. |
 | `max_no_progress_turns` | 10 | Consecutive completed model turns without one of the progress events below. |
 
-These supplement the existing 100 admissions, 30 minutes, 250,000 model tokens,
+These supplement the existing 100 admissions, 60 minutes, 5,000,000 model tokens,
 artifact/snapshot ceilings, operation deadlines and 180-second idle/stall timeout.
 Reaching any applicable limit is sufficient; increasing a loop limit does not
 relax another limit. None of these counters resets on restore. Release policy

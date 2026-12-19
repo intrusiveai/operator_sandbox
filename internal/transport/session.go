@@ -123,7 +123,7 @@ func newSession(c Config) (*Session, error) {
 		return nil, err
 	}
 	c.OperationTimeouts = configured
-	if c.Protocol == nil || c.Fence == nil || !c.CampaignDeadline.After(now) || c.CampaignDeadline.After(now.Add(30*time.Minute)) || c.SpoolMaxBytes < 0 {
+	if c.Protocol == nil || c.Fence == nil || !c.CampaignDeadline.After(now) || c.CampaignDeadline.After(now.Add(operationpolicy.MaximumCampaignTime)) || c.SpoolMaxBytes < 0 {
 		return nil, ErrProtocol
 	}
 	if c.SpoolMaxBytes == 0 {

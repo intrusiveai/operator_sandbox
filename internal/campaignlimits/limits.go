@@ -6,10 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"github.com/intrusiveai/operator_sandbox/schemas"
 )
+
+// The longest supported campaign is also the default.
+const maximumActiveSeconds = int64(operationpolicy.MaximumCampaignTime / time.Second)
 
 var ErrLimits = errors.New("invalid campaign limits")
 var localProtocol = sync.OnceValues(func() (*contracts.Protocol, error) { return contracts.LoadProtocol(schemas.Files) })
@@ -26,7 +31,7 @@ var hostFields = map[string]string{
 
 func defaults() map[string]int64 {
 	return map[string]int64{
-		"max_attempt_admissions": 100, "max_active_seconds": 1800, "max_model_tokens": 250000,
+		"max_attempt_admissions": 100, "max_active_seconds": maximumActiveSeconds, "max_model_tokens": 5000000,
 		"max_artifact_bytes": 1 << 30, "max_artifact_objects": 4096,
 		"max_snapshot_admissions": 20, "max_snapshot_bytes": 1 << 30, "max_observation_reads": 2000,
 	}
@@ -65,7 +70,7 @@ func object(raw []byte) (map[string]any, error) {
 }
 
 // ParseHost accepts closed administrator overrides. Only snapshot counters accept
-// zero. Active duration can be narrowed from the MVP's 30-minute hard ceiling.
+// zero. Active duration can only be narrowed from the supported campaign lifetime.
 func ParseHost(raw []byte) (Host, error) {
 	m, err := object(raw)
 	if err != nil {
@@ -88,7 +93,7 @@ func ParseHost(raw []byte) (Host, error) {
 		if err != nil {
 			return Host{}, err
 		}
-		if k == "max_active_seconds" && n > 1800 {
+		if k == "max_active_seconds" && n > maximumActiveSeconds {
 			return Host{}, ErrLimits
 		}
 		values[k] = n
@@ -140,7 +145,7 @@ func Resolve(p *contracts.Protocol, host Host, requested []byte) (Resolved, erro
 			return Resolved{}, err
 		}
 		if key == "active_seconds" {
-			n = min(n, 1800) * 1000
+			n = min(n, maximumActiveSeconds) * 1000
 		}
 		campaign[name] = min(campaign[name], n)
 	}

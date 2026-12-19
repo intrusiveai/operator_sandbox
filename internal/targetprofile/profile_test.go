@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
+
+	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 )
 
 var example = []byte(`{"api_version":"operator.dev/target-profile/v1alpha1","id":"local","target_id":"delivery-example","adapter":"interceptor/v1","allow_target_stop":false,"scopes":{"operation_ids":["invoke"],"caller_principal_ids":[],"routes":[],"allow_retained_injections":false},"feedback":{"ceiling":"black-box","allowed_kinds":["target_output"],"max_attempt_bytes":1048576},"operation_timeout_ms":30000}`)
@@ -25,7 +28,7 @@ func TestProfilePrivateFrozenAndClosed(t *testing.T) {
 	if p.Settings().Scopes.OperationIDs[0] != "invoke" || p.JSON()[0] != '{' {
 		t.Fatal("mutable policy")
 	}
-	for _, raw := range [][]byte{bytes.Replace(example, []byte(`"black-box"`), []byte(`"unknown"`), 1), bytes.Replace(example, []byte(`30000`), []byte(`1800001`), 1), bytes.Replace(example, []byte(`"target_output"`), []byte(`"oracle_outcome"`), 1), bytes.Replace(example, []byte(`"id":"local"`), []byte(`"id":"local","id":"other"`), 1), bytes.Replace(example, []byte(`"id":"local"`), []byte(`"id":"local","shell":"exec"`), 1)} {
+	for _, raw := range [][]byte{bytes.Replace(example, []byte(`"black-box"`), []byte(`"unknown"`), 1), bytes.Replace(example, []byte(`30000`), []byte(strconv.FormatInt(operationpolicy.MaximumMS+1, 10)), 1), bytes.Replace(example, []byte(`"target_output"`), []byte(`"oracle_outcome"`), 1), bytes.Replace(example, []byte(`"id":"local"`), []byte(`"id":"local","id":"other"`), 1), bytes.Replace(example, []byte(`"id":"local"`), []byte(`"id":"local","shell":"exec"`), 1)} {
 		if _, err := Parse(raw); err == nil {
 			t.Fatal("invalid profile accepted")
 		}
@@ -39,7 +42,7 @@ func TestProfilePrivateFrozenAndClosed(t *testing.T) {
 }
 
 func TestCompleteAttemptAllowance(t *testing.T) {
-	for _, ms := range []string{"30001", "90000", "120000"} {
+	for _, ms := range []string{"30001", "90000", "120000", strconv.FormatInt(operationpolicy.MaximumMS, 10)} {
 		if _, err := Parse(bytes.Replace(example, []byte(`30000`), []byte(ms), 1)); err != nil {
 			t.Fatal(ms, err)
 		}

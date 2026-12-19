@@ -20,6 +20,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/hostlifetime"
 	"github.com/intrusiveai/operator_sandbox/internal/imagerelease"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
 	"github.com/intrusiveai/operator_sandbox/internal/termination"
 	"github.com/intrusiveai/operator_sandbox/internal/transport"
@@ -85,13 +86,13 @@ func New(ctx context.Context, c Config) (*Worker, error) {
 	if c.Image.Image.HostPlatform != c.Requirements.HostPlatform || m.HostPlatform != c.Requirements.HostPlatform || c.Requirements.Contract != pin || c.Image.Release.Digest() == "" || c.Image.Release.Digest() != m.ReleaseRecordDigest || c.Image.Release.Compatible(m.ImageDigest, c.Requirements) != nil || c.Requirements.RuntimeProfile != m.RuntimeProfile {
 		return nil, ErrWorker
 	}
-	if c.Service.Deadline.IsZero() || !c.Service.Deadline.After(time.Now()) || c.Service.Deadline.After(time.Now().Add(30*time.Minute)) {
+	if c.Service.Deadline.IsZero() || !c.Service.Deadline.After(time.Now()) || c.Service.Deadline.After(time.Now().Add(operationpolicy.MaximumCampaignTime)) {
 		return nil, ErrWorker
 	}
 	var remaining struct {
 		Milliseconds int64 `json:"campaign_time_ms"`
 	}
-	if json.Unmarshal(m.RemainingLimits, &remaining) != nil || remaining.Milliseconds < 1 || remaining.Milliseconds > 1800000 {
+	if json.Unmarshal(m.RemainingLimits, &remaining) != nil || remaining.Milliseconds < 1 || remaining.Milliseconds > operationpolicy.MaximumMS {
 		return nil, ErrWorker
 	}
 	limit := time.Now().Add(time.Duration(remaining.Milliseconds) * time.Millisecond)

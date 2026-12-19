@@ -112,7 +112,7 @@ func Prepare(ctx context.Context, c Config) (session *Session, err error) {
 	var limits struct {
 		Milliseconds int64 `json:"campaign_time_ms"`
 	}
-	if json.Unmarshal(launch.Manifest.RemainingLimits, &limits) != nil || limits.Milliseconds < 1 || limits.Milliseconds > 1800000 {
+	if json.Unmarshal(launch.Manifest.RemainingLimits, &limits) != nil || limits.Milliseconds < 1 || limits.Milliseconds > operationpolicy.MaximumMS {
 		return nil, ErrSession
 	}
 	deadline := time.Now().Add(time.Duration(limits.Milliseconds) * time.Millisecond)

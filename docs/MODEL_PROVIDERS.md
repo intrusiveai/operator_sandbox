@@ -24,7 +24,7 @@ provider/codec/authentication combinations and out-of-bounds limits.
   "authentication": "secret-store",
   "credential_id": "model-key",
   "maximum_prompt_tokens": 32768,
-  "maximum_completion_tokens": 4096,
+  "maximum_completion_tokens": 32768,
   "maximum_response_bytes": 1048576,
   "codec_options": {
     "instruction_role": "developer"
@@ -33,9 +33,17 @@ provider/codec/authentication combinations and out-of-bounds limits.
 ```
 
 `maximum_prompt_tokens` is the administrator-selected hard input allowance,
-including message/tool framing. It is independent of the estimated reservation. Profiles MUST set
-positive token bounds and a response-byte limit at most 4 MiB. Secret-store mode MUST resolve keys
-through the [host credential resolver](CREDENTIALS.md). Explicit `api-key-env` MUST
+including message/tool framing. It is independent of the estimated reservation.
+
+`maximum_completion_tokens` is the most one reply may use, including the model's
+reasoning, which can take most of it. A reply that reaches the limit is cut off.
+Lower the value for a provider that refuses one this high.
+
+The two limits together MUST fit the model's context window. Operator does not know
+the window and cannot check this; a provider refuses a request that exceeds it.
+
+Profiles MUST set positive token bounds and a response-byte limit at most 4 MiB.
+Secret-store mode MUST resolve keys through the [host credential resolver](CREDENTIALS.md). Explicit `api-key-env` MUST
 read only the named `api_key_env` host variable at each model dispatch, reject
 missing, overlong or invalid header values before sending, and never expose the
 value to the harness or retained evidence. `api_key_env` MUST be absent for other
@@ -189,7 +197,7 @@ bytes every time for the same release, and refuses to replace an existing file.
   tools).
 - `operatorctl release gateway-sample --output FILE` writes the release's gateway
   sample: the first request `qualify --live` sends with the gateway's documented
-  profile, byte for byte, asking for the profile's full 4096 completion tokens. A
+  profile, byte for byte, asking for the profile's full 32768 completion tokens. A
   probe plan that asks for fewer differs only in that number. The compatibility
   file lists the sample's prompt and tools, so the gateway accepts it without any
   Attack Harness release.
@@ -234,9 +242,12 @@ Harness model-operation time. The effective deadline is the earliest of that
 allowance, the Harness request deadline, the caller deadline and the remaining
 campaign lifetime. For example, `300000` permits a five-minute request when those
 other bounds allow it. The provider transport MUST NOT impose another overall
-two-minute limit. It preserves caller cancellation without retries.
+limit. It preserves caller cancellation without retries.
 
-The host default is 120000 ms, defined in
+The host default is 900000 ms (15 minutes), which outlasts the INTRUSIVE.AI
+gateway: it answers within 14 minutes even when the model has to start first. A
+configuration file made from an older template still sets 120000 and has to be
+edited by hand. The default is defined in
 `internal/operationpolicy/settings.go`. Direct host callers that supply no
 context deadline use that same default; a supplied deadline is never shortened
 by the default. Connection establishment and TLS handshakes remain separately

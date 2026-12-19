@@ -8,7 +8,7 @@
   "authentication": "secret-store",
   "credential_id": "model-key",
   "maximum_prompt_tokens": 32768,
-  "maximum_completion_tokens": 4096,
+  "maximum_completion_tokens": 32768,
   "maximum_response_bytes": 1048576,
   "codec_options": {
     "instruction_role": "developer",

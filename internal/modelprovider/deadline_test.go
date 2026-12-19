@@ -27,7 +27,8 @@ func TestModelDeadlineUsesCallerBudget(t *testing.T) {
 		{"short-request", 10 * time.Second, 121 * time.Second, 0, "request", false},
 		{"earlier-campaign", 20 * time.Second, 121 * time.Second, 0, "campaign", false},
 		{"campaign-cancellation", 300 * time.Second, 121 * time.Second, 8 * time.Second, "configured-operation", false},
-		{"explicit-no-deadline-default", 0, 121 * time.Second, 0, "host-default", false},
+		{"reply-after-thirteen-minutes", 0, 13 * time.Minute, 0, "host-default", true},
+		{"explicit-no-deadline-default", 0, 16 * time.Minute, 0, "host-default", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -68,7 +69,7 @@ func TestModelDeadlineUsesCallerBudget(t *testing.T) {
 					t.Fatalf("deadline source: %+v", diagnostic)
 				}
 				if tc.success && time.Since(start) != tc.wait {
-					t.Fatal("request did not run past 120 seconds")
+					t.Fatal("request ended early")
 				}
 				if !tc.success {
 					want := "timeout"

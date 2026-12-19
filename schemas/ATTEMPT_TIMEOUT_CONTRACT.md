@@ -7,7 +7,7 @@ Exact shared package identity checks MUST reject incompatible components before 
 
 Operator's administrator target profile `operation_timeout_ms` MUST be within the global installation
 `target.max_operation_timeout_ms` ceiling (default 120000; configurable in
-1..1800000, the supported maximum campaign lifetime) and MUST bound the **complete attempt**: input retention, preflight,
+1..3600000, the supported maximum campaign lifetime) and MUST bound the **complete attempt**: input retention, preflight,
 setup, target invocation, observations and injection cleanup. Every native step
 MUST inherit the same absolute execution deadline. Operator MUST also honor the
 earlier caller deadline and remaining campaign lifetime; no step resets a budget.

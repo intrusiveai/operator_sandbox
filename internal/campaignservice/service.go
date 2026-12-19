@@ -167,7 +167,7 @@ func New(ctx context.Context, c Config) (*Service, error) {
 	highValue, _ := parsed["attempt_index_high_watermark"].(json.Number).Float64()
 	high := int64(highValue)
 	milliseconds, _ := parsed["remaining_limits"].(map[string]any)["campaign_time_ms"].(json.Number).Float64()
-	if milliseconds < 1 || milliseconds > float64((30*time.Minute)/time.Millisecond) {
+	if milliseconds < 1 || milliseconds > float64(operationpolicy.MaximumMS) {
 		return nil, ErrService
 	}
 	deadline := time.Now().Add(time.Duration(milliseconds) * time.Millisecond)

@@ -189,13 +189,13 @@ Initial resource ceilings:
 |---|---|
 | Simultaneous campaigns per execution host | 1 |
 | Guest CPU / memory | 2 CPU equivalents / 4 GiB; swap disabled |
-| Attempt admissions / active campaign duration | 100 / 30 minutes across all revisions; numbering is separate from admission charging |
+| Attempt admissions / active campaign duration | 100 / 60 minutes across all revisions; numbering is separate from admission charging |
 | Harness model turns / dispatched tool calls / calls per response | 300 / 2,000 / 16; configurable `limits.harness` |
 | Invalid tool calls total / consecutive | 50 / 5; configurable |
 | Cumulative reference/skill/feedback reads / no-progress model turns | 256 MiB / 10; configurable; see shared execution rules |
-| Campaign model tokens | 250,000 input + output tokens |
+| Campaign model tokens | 5,000,000 input + output tokens |
 | In-flight model requests / target invocations | 1 / 1; initially one ordinary engine request overall |
-| Model request wall time | `operation_timeouts_ms.engine.model_generate`, bounded by the request deadline and remaining campaign time; 120 seconds is the host default, not an additional provider ceiling |
+| Model request wall time | `operation_timeouts_ms.engine.model_generate`, bounded by the request deadline and remaining campaign time; 15 minutes is the host default, not an additional provider ceiling |
 | Individual artifact / cumulative artifacts | 16 MiB / 1 GiB |
 | Campaign snapshot creation admissions / cumulative committed snapshot bytes | 20 / 1 GiB (1,073,741,824 bytes); configurable independently of artifact ceilings |
 | Confinement/readiness / input initialization | 60 seconds each |

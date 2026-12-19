@@ -17,8 +17,12 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
 )
+
+// An observer outlasts the longest campaign, with time for its cleanup and report.
+const defaultObserverWait = operationpolicy.MaximumCampaignTime + 5*time.Minute
 
 type observationReceipt struct {
 	LastModelContext      *contracts.ContextBudget       `json:"last_model_context,omitempty"`
@@ -63,7 +67,7 @@ func observeCampaign(ctx context.Context, action string, args []string, stdout, 
 		flags.Int64Var(&limit, "limit", 1000, "maximum events to emit (1..10000)")
 	}
 	if action == "wait" {
-		flags.DurationVar(&timeout, "timeout", 35*time.Minute, "maximum observer wait (positive, at most 24h)")
+		flags.DurationVar(&timeout, "timeout", defaultObserverWait, "maximum observer wait (positive, at most 24h)")
 	}
 	if flags.Parse(args) != nil {
 		return 2

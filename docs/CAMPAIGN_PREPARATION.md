@@ -147,7 +147,7 @@ without acquiring the execution lease.
 
 `operation_timeout_ms` accepts positive milliseconds up to the global
 `target.max_operation_timeout_ms` ceiling (default 120,000; configurable up to
-1,800,000, the maximum supported campaign lifetime) and bounds the complete attempt,
+3,600,000, the maximum supported campaign lifetime) and bounds the complete attempt,
 including setup, target execution and observation collection. For multi-step
 agents, use 90,000 ms with a separately configured 60-second Interceptor target
 turn. Harness uses the startup-supplied `operation_timeouts_ms` wait (120,000 ms by default for attempts). Shorter requests and remaining

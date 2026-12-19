@@ -30,7 +30,7 @@ import (
 const MaxBytes = 64 << 10
 const DefaultOperationTimeoutMS int64 = 120000
 
-// No attempt can outlive the supported 30-minute campaign lifetime.
+// No attempt can outlive the supported campaign lifetime.
 const MaximumOperationTimeoutMS int64 = operationpolicy.MaximumMS
 
 const DefaultSpoolBytes int64 = 512 << 20

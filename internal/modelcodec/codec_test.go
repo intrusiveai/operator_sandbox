@@ -83,6 +83,10 @@ func TestConfiguredRequestsAndOpaqueConversation(t *testing.T) {
 				if purpose == "compaction" && (len(array(m["tools"])) > 0 || m["toolConfig"] != nil) {
 					t.Fatal("compaction enabled tools")
 				}
+				// OpenAI-style providers may refuse this field when there are no tools.
+				if _, sent := m["parallel_tool_calls"]; sent != ((codec == Chat || codec == Responses) && purpose == "generation") {
+					t.Fatal("parallel_tool_calls sent:", sent)
+				}
 			})
 		}
 		if _, e := Build(raw(p), []byte(`{"purpose":"generation","conversation":[],"model":"other"}`)); e == nil {

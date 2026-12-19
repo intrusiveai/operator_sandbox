@@ -16,7 +16,7 @@ Desktop mount behavior and the complete runtime still require qualification.
 
 1. Load the installed `contracts.Protocol`, establish the campaign/launch identity,
    and supply the campaign's existing `campaign.Fence`. Supply the trusted absolute
-   monotonic campaign deadline, no more than 30 minutes away. Do not reconstruct a
+   monotonic campaign deadline, no more than 60 minutes away. Do not reconstruct a
    remaining deadline from a guest timestamp or restart an interrupted campaign.
 2. Create an empty host-private launch directory, then call `NewFIFO` for Linux or
    `NewSpool` for macOS. A nonempty directory cannot be reopened. Construction errors
