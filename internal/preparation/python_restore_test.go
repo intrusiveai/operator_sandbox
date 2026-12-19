@@ -56,7 +56,7 @@ func TestPythonProcessRestoreBatchBoundary(t *testing.T) {
 							return nil, fmt.Errorf("bad skipped result %s: %v", id, v)
 						}
 					}
-					return processResponse(nil), nil
+					return processDone(), nil
 				default:
 					return nil, fmt.Errorf("unexpected turn %d", turn)
 				}
@@ -125,7 +125,7 @@ func TestPythonProcessRestoredInjectionCleanupAndLineage(t *testing.T) {
 					if e != nil || a["status"] != "completed" {
 						return nil, fmt.Errorf("child failed %v %v", a, e)
 					}
-					return processResponse(nil), nil
+					return processDone(), nil
 				default:
 					return nil, fmt.Errorf("unexpected turn %d", turn)
 				}

@@ -316,10 +316,16 @@ func (c *Client) GenerateWithEvidence(ctx context.Context, raw []byte) (body []b
 			reason = "response_encoding_limit"
 		}
 		return nil, observed, evidence, ErrProvider
-	} else if _, ok := resultValue.(map[string]any); !ok {
+	} else if root, ok := resultValue.(map[string]any); !ok {
 		reason = "unsupported_response_structure"
 		observed.ValidationStage = "schema"
 		observed.FieldPath = "/response"
+		return nil, observed, evidence, ErrProvider
+	} else if gateway && root["error"] != nil && root["choices"] == nil {
+		// While a model starts, the gateway sends HTTP 200 and keeps the connection
+		// open, so an error it finds later can only arrive in the body.
+		category, reason = "http_rejection", "late_rejection"
+		observed.selectErrorDetails(root, secrets)
 		return nil, observed, evidence, ErrProvider
 	}
 	return result, observed, evidence, nil

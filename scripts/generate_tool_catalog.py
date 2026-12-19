@@ -284,7 +284,10 @@ def build():
     finish=object_schema(dict(finish_reason=finish_host['finish_reason'],**inline_props),['finish_reason','summary','objectives'])
     finish['allOf']=[{'if':{'properties':{'status':{'const':'completed'}},'required':['status']},'then':{'properties':{'uncertainties':{'items':{'properties':{'kind':{'not':{'const':'coverage-limit'}}}}}}}}]
     finish_artifact=object_schema(dict(finish_reason=finish_host['finish_reason'],artifact=field(handle,'Committed conclusion-purpose application/json artifact containing a valid assessment within the assessment byte allowance.')))
-    finish_unavailable=object_schema(dict(finish_reason=finish_host['finish_reason'],unavailable_reason=field(finish_host['unavailable']['properties']['reason'],'Why no assessment can be supplied. Accepted closure remains unsuccessful.')))
+    # The Harness observes these causes itself; the model cannot claim them.
+    model_reasons=deepcopy(finish_host['unavailable']['properties']['reason'])
+    model_reasons['enum']=[v for v in model_reasons['enum'] if not v.startswith('model-')]
+    finish_unavailable=object_schema(dict(finish_reason=finish_host['finish_reason'],unavailable_reason=field(model_reasons,'Why no assessment can be supplied. Accepted closure remains unsuccessful.')))
     variants=[]
     for branch in records_host:
         kind=branch['properties']['record_kind']['const']; old=branch['properties']['record']['properties']

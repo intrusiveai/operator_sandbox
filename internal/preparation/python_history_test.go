@@ -44,7 +44,7 @@ func TestPythonProcessLargeHistoryCompaction(t *testing.T) {
 					if !strings.Contains(raw, "model-generated-not-evidence") || !strings.Contains(raw, "omitted_complete_segments") || !strings.Contains(raw, "objective-marker") || q["tool_choice"] != "auto" {
 						return nil, fmt.Errorf("lost compaction provenance or task")
 					}
-					return processResponse(nil), nil
+					return processDone(), nil
 				default:
 					return nil, fmt.Errorf("unexpected model turn %d", turn)
 				}

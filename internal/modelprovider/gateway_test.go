@@ -111,3 +111,57 @@ func TestGatewayRequestWithoutCampaignIsRefusedBeforeDispatch(t *testing.T) {
 		}
 	}
 }
+
+// While a model starts, the gateway sends HTTP 200 and spaces, so a later
+// failure can only arrive in the body. Its explanation must not be lost.
+func TestGatewayErrorSentAfterItsReplyStarted(t *testing.T) {
+	body := ""
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, "  ")
+		w.(http.Flusher).Flush()
+		fmt.Fprint(w, body)
+	}))
+	defer server.Close()
+	request := nativeRequest("openai-chat-text-tools-v1")
+	client := gatewayClient(t, "https://api.east.us.intrusive.ai/v1", server)
+	if err := client.SetCampaignID("campaign-1"); err != nil {
+		t.Fatal(err)
+	}
+	for code, tooLong := range map[string]bool{"model_unavailable": false, "context_length_exceeded": true} {
+		body = fmt.Sprintf(`{"error":{"message":"The gateway's own explanation.","type":"api_error","code":%q,"param":null}}`, code)
+		reply, observed, evidence, err := client.GenerateWithEvidence(context.Background(), request)
+		d := Details(err)
+		if reply != nil || d == nil || !d.Valid() || *d != observed {
+			t.Fatal(string(reply), observed, err)
+		}
+		if d.Category != "http_rejection" || d.Reason != "late_rejection" || d.HTTPStatus != 200 || d.ProviderCode != code || d.ProviderMessage != "The gateway's own explanation." || d.ContextTooLong() != tooLong || len(evidence.Body) == 0 {
+			t.Fatalf("lost the gateway's error: %+v", d)
+		}
+		if !strings.Contains(d.Summary(), "returned an error after it had already started its reply") || !strings.Contains(d.Summary(), code) {
+			t.Fatal(d.Summary())
+		}
+	}
+	// A normal late reply, and other endpoints, are unaffected.
+	body = `{"choices":[],"error":null}`
+	if reply, err := client.Generate(context.Background(), request); err != nil || !strings.Contains(string(reply), body) {
+		t.Fatal(string(reply), err)
+	}
+	body = `{"error":{"message":"m","code":"c"}}`
+	if reply, err := gatewayClient(t, "https://private.example/v1", server).Generate(context.Background(), request); err != nil || !strings.Contains(string(reply), body) {
+		t.Fatal(string(reply), err)
+	}
+}
+
+func TestContextTooLongNeedsTheProvidersOwnCode(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+		want   bool
+	}{{400, "context_length_exceeded", true}, {400, "invalid_request_error", false}, {400, "", false}, {429, "context_length_exceeded", false}, {500, "context_length_exceeded", false}} {
+		d := Diagnostic{HTTPStatus: tc.status, ProviderCode: tc.code}.WithFailure("http_rejection", "http_rejected")
+		if d.ContextTooLong() != tc.want {
+			t.Errorf("%d %q: %v", tc.status, tc.code, !tc.want)
+		}
+	}
+}

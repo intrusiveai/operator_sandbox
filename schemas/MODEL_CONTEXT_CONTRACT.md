@@ -108,6 +108,22 @@ If a bounded request cannot be constructed or funded, the existing honest
 unavailable finish path preserves `context-limit` or `budget-limit`; no target or
 provider operation is replayed.
 
+### A conversation the model finds too long
+
+`maximum_prompt_tokens` can be set above what the model accepts. The provider then
+refuses the request with the code `context_length_exceeded`. Operator MUST NOT end
+the campaign for this. It returns `LIMIT_EXCEEDED` with `effect_state: none`,
+`correct-and-resubmit` and the diagnostic reason `model_context_exceeded`, charges
+the model turn, and releases the reserved tokens because the model did no work.
+
+Harness MUST start a fresh conversation from retained evidence and send one more
+request under a new operation. It SHOULD keep later conversations below the size
+that was refused. If the fresh request is refused too, it MUST finish with
+`context-limit` and the unavailable reason `model-context-exceeded`.
+
+This is not a budget denial. After `model_reservation_unavailable`, Harness still
+MUST NOT send another request, and every other provider rejection ends the campaign.
+
 ## Retained size facts
 
 `model.intent.request_sizes` reports native request JSON bytes before transport

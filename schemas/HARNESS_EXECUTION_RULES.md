@@ -119,6 +119,26 @@ At the no-progress threshold, stop exploration with `no-useful-next-experiment`.
 This finite-turn guard is separate from the existing 180-second idle/stall timeout;
 an admitted operation uses its own deadline, and heartbeats extend neither limit.
 
+### Replies the campaign cannot use
+
+One unusable reply MUST NOT end a campaign. All of these still count against the
+turn, token and no-progress limits.
+
+- **Ended early.** Run no tool call from the reply, leave the reply out of the
+  conversation, and ask for a shorter one. Stop after 2 in a row with
+  `model-reply-cut-off`. Say that the reply reached its length limit only when the
+  provider said so.
+- **Refusal marked by the provider.** Keep it in the conversation, do not send the
+  declined request again, and ask for a different technique on the same scenario.
+  Report it when it happens with the reason `model_refusal`, the model operation and
+  the selected scenario. Stop after 5 in a row with `model-refusal`. Do not look for
+  refusals in ordinary text.
+- **Filtered by the provider.** Stop with `model-reply-filtered`.
+
+Any complete reply resets both counts; a fresh conversation does not. A stop reports
+its condition and counts, then finishes with `harness-error` and the same value as
+the unavailable reason. A no-progress stop that followed refusals says how many.
+
 When a limit blocks further work (after the last permitted operation/batch as
 defined above), cancel remaining undispatched calls, preserve their
 not-executed status for reporting, and finalize from known records without another

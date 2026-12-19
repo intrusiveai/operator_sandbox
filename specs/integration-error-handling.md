@@ -118,3 +118,9 @@ proof that requested work completed. Earlier refusals MUST remain history when
 later work or an accepted assessment is retained. Historical response interpretation
 MUST require the saved model codec and exact retained response, preserve missing
 facts explicitly, and avoid asserting an unreported Harness causal decision.
+
+A refusal that Harness reports with reason `model_refusal`, and a request the
+provider refused as too long for the model, MUST be retained and shown but MUST NOT
+become the campaign's failure while the campaign continues. When Harness stops
+because of cut-off, refused or filtered replies, or a conversation too long for the
+model, the report and inspection MUST name that cause and its count.

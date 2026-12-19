@@ -3,6 +3,7 @@
 package modelprovider
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -27,6 +28,12 @@ func IsGateway(endpoint string) bool {
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	return strings.HasSuffix(host, ".intrusive.ai")
+}
+
+// ContextTooLong reports whether the provider refused a request because the
+// conversation is longer than the model accepts. The model did no work.
+func (d Diagnostic) ContextTooLong() bool {
+	return d.Category == "http_rejection" && (d.HTTPStatus == http.StatusBadRequest || d.Reason == "late_rejection") && d.ProviderCode == "context_length_exceeded"
 }
 
 // SetCampaignID selects the campaign id sent to the gateway with every model
