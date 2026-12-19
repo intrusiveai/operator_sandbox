@@ -16,6 +16,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/feedback"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 	"github.com/intrusiveai/operator_sandbox/internal/nativedelivery"
+	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 )
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
@@ -115,13 +116,13 @@ func Compile(catalog *contracts.Catalog, raw []byte, in Inputs) (*Plan, error) {
 	return compile(catalog, raw, in, nil)
 }
 func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpExecution) (*Plan, error) {
-	if catalog == nil || in.Live == nil || in.Compatibility == nil || in.Policy == nil || in.SessionRevision == 0 || in.CreatedAt.IsZero() || !in.Deadline.After(in.CreatedAt) || in.Deadline.Sub(in.CreatedAt) > 30*time.Minute || !digestID.MatchString(in.ReleaseDigest) || in.FeedbackBytes < 0 || in.FeedbackBytes > 64*feedback.MaxArtifact {
+	if catalog == nil || in.Live == nil || in.Compatibility == nil || in.Policy == nil || in.SessionRevision == 0 || in.CreatedAt.IsZero() || !in.Deadline.After(in.CreatedAt) || in.Deadline.Sub(in.CreatedAt) > operationpolicy.MaximumCampaignTime || !digestID.MatchString(in.ReleaseDigest) || in.FeedbackBytes < 0 || in.FeedbackBytes > 64*feedback.MaxArtifact {
 		return nil, preparationInvariant("preparation_context", contracts.FailureFacts{
 			"catalog_available": catalog != nil, "live_available": in.Live != nil,
 			"compatibility_available": in.Compatibility != nil, "policy_available": in.Policy != nil,
 			"session_revision_nonzero": in.SessionRevision != 0, "start_time_present": !in.CreatedAt.IsZero(),
-			"deadline_after_start": in.Deadline.After(in.CreatedAt), "deadline_within_maximum": in.Deadline.Sub(in.CreatedAt) <= 30*time.Minute,
-			"maximum_allowance_ms": int64((30 * time.Minute) / time.Millisecond), "release_digest_valid": digestID.MatchString(in.ReleaseDigest),
+			"deadline_after_start": in.Deadline.After(in.CreatedAt), "deadline_within_maximum": in.Deadline.Sub(in.CreatedAt) <= operationpolicy.MaximumCampaignTime,
+			"maximum_allowance_ms": operationpolicy.MaximumMS, "release_digest_valid": digestID.MatchString(in.ReleaseDigest),
 			"feedback_bytes": in.FeedbackBytes, "feedback_minimum_bytes": 0, "feedback_maximum_bytes": 64 * feedback.MaxArtifact,
 		}, ErrAttempt)
 	}

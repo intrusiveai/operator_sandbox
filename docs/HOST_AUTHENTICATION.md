@@ -72,6 +72,9 @@ repository/environment; do not assume one universal subject format.
   profiles and `secretsmanager:GetSecretValue` on selected secrets; customer KMS
   keys also need `kms:Decrypt` and an allowing key policy. Trust must permit
   `sts:AssumeRoleWithWebIdentity` with the configured audience and subject.
+  Operator cannot renew these exported credentials. They last one hour by default
+  and a campaign can run that long, so request a longer `role-duration-seconds` or
+  set a lower `max_active_seconds`.
 - Azure: use [azure/login](https://github.com/Azure/login) with a federated app or
   user-assigned identity, client/tenant/subscription identifiers, then select
   `azure-cli` for both Azure OpenAI and Key Vault. Grant **Cognitive Services OpenAI

@@ -3,6 +3,7 @@ package campaign
 import (
 	"context"
 	"errors"
+	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"testing"
 	"time"
 )
@@ -86,5 +87,17 @@ func TestTimeoutReportingRecognizesElapsedParentDeadline(t *testing.T) {
 	case <-f.Done():
 	default:
 		t.Fatal("reporting did not end")
+	}
+}
+
+// A timeout report must hold every allowance an administrator can configure.
+func TestAttemptTimeoutAcceptsTheWholeCampaignLifetime(t *testing.T) {
+	timeout := AttemptTimeout{NativeOperation: "application.invoke", AllowanceMS: operationpolicy.MaximumMS, ElapsedMS: 1, DeadlineSource: "attempt", Observation: "not-started"}
+	if !timeout.Valid() {
+		t.Fatal("rejected the longest allowance")
+	}
+	timeout.AllowanceMS++
+	if timeout.Valid() {
+		t.Fatal("accepted an allowance longer than a campaign")
 	}
 }

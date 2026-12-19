@@ -17,7 +17,7 @@ selectors as `submit` and prompt/skill selectors as campaign start. It MUST defa
 cleanup. `--wait` is redundant for new foreground execution; with `--service`
 it attaches a read-only observer. `--timeout` bounds service acceptance
 (default 135 seconds, maximum ten minutes); `--wait-timeout` bounds the optional
-completion observer (default 35 minutes, maximum 24 hours).
+completion observer (default 65 minutes, maximum 24 hours).
 
 Both `interceptor/v1` and `http/v1` target profiles MUST use this workflow.
 For HTTP profile creation and capability export, see [HTTP targets](HTTP_TARGETS.md).

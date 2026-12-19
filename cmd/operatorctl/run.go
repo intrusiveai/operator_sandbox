@@ -40,7 +40,7 @@ func combinedRunWith(ctx context.Context, args []string, stdout, stderr io.Write
 	service := f.Bool("service", false, "run independently under the OS service manager")
 	wait := f.Bool("wait", false, "observe completion without owning the worker")
 	timeout := f.Duration("timeout", workerjob.PreparationTimeout+15*time.Second, "acceptance timeout")
-	waitTimeout := f.Duration("wait-timeout", 35*time.Minute, "completion observer timeout")
+	waitTimeout := f.Duration("wait-timeout", defaultObserverWait, "completion observer timeout")
 	fresh := f.Bool("new-campaign", false, "explicitly select a fresh campaign")
 	prompt := f.String("system-prompt", "", "replacement prompt")
 	skillSet := f.String("skill-set", "", "frozen SkillSetManifest file")

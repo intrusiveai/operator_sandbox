@@ -61,7 +61,7 @@ MUST follow confirmed container exit through the existing transport cleanup API.
 Construction MUST arm the existing Docker termination observer before admission.
 The observer MUST use the saved endpoint, daemon and full container identity and
 remain independent of the ordinary gate and journal writer. An absolute campaign
-timer MUST enforce the prepared remaining time, capped at 30 minutes for the MVP;
+timer MUST enforce the prepared remaining time, capped at 60 minutes;
 an explicitly supplied earlier deadline MUST tighten it. A one-second status
 watcher MUST close execution on lost readiness, changed binding or failed status
 queries, even while no ordinary requests arrive.

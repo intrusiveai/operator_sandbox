@@ -28,8 +28,8 @@ journal:
 # Optional campaign defaults; bundle requests can only narrow them.
 # limits:
 #   max_attempt_admissions: 100
-#   max_active_seconds: 1800
-#   max_model_tokens: 250000
+#   max_active_seconds: 3600
+#   max_model_tokens: 5000000
 #   max_snapshot_admissions: 20
 #   max_snapshot_bytes: 1073741824
 #   harness:
@@ -43,7 +43,7 @@ journal:
 # Frozen ordinary-operation waits (milliseconds). Unlisted operations use 30000.
 operation_timeouts_ms:
   engine.attempt_execute: 120000
-  engine.model_generate: 120000
+  engine.model_generate: 900000
   engine.snapshot_request: 300000
   engine.restore_request: 300000
 # Decoded/canonical byte allowances; the existing wire safety ceilings still apply.

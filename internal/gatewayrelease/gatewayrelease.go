@@ -34,8 +34,8 @@ const profileJSON = `{
   "endpoint": "https://api.east.us.intrusive.ai/v1/chat/completions",
   "authentication": "api-key-env",
   "api_key_env": "INTRUSIVE_API_KEY",
-  "maximum_prompt_tokens": 32768,
-  "maximum_completion_tokens": 4096,
+  "maximum_prompt_tokens": 65536,
+  "maximum_completion_tokens": 32768,
   "maximum_response_bytes": 1048576,
   "codec_options": {"instruction_role": "system"}
 }`

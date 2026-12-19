@@ -76,9 +76,9 @@ func Build(policyRaw, relayRaw []byte) ([]byte, error) {
 	switch p["codec_id"] {
 	case Chat:
 		messages := append([]any{map[string]any{"role": p["instruction_role"], "content": p["prompt"]}}, history...)
-		q = map[string]any{"model": p["request_model"], "messages": messages, "max_completion_tokens": n, "stream": false, "store": false, "n": 1, "parallel_tool_calls": true, "tools": tools, "tool_choice": choice}
+		q = map[string]any{"model": p["request_model"], "messages": messages, "max_completion_tokens": n, "stream": false, "store": false, "n": 1, "tools": tools, "tool_choice": choice}
 	case Responses:
-		q = map[string]any{"model": p["request_model"], "instructions": p["prompt"], "input": history, "max_output_tokens": n, "stream": false, "store": false, "parallel_tool_calls": true, "include": []string{"reasoning.encrypted_content"}, "truncation": "disabled", "tools": tools, "tool_choice": choice, "text": map[string]any{"format": map[string]any{"type": "text"}}}
+		q = map[string]any{"model": p["request_model"], "instructions": p["prompt"], "input": history, "max_output_tokens": n, "stream": false, "store": false, "include": []string{"reasoning.encrypted_content"}, "truncation": "disabled", "tools": tools, "tool_choice": choice, "text": map[string]any{"format": map[string]any{"type": "text"}}}
 		if p["reasoning"] != nil {
 			q["reasoning"] = p["reasoning"]
 		}
@@ -109,6 +109,11 @@ func Build(policyRaw, relayRaw []byte) ([]byte, error) {
 		}
 	default:
 		return nil, contracts.ErrProtocol
+	}
+	// OpenAI-style APIs may refuse the field on a request without tools, such as
+	// a compaction request.
+	if (p["codec_id"] == Chat || p["codec_id"] == Responses) && len(array(tools)) > 0 {
+		q["parallel_tool_calls"] = true
 	}
 	return raw(q), nil
 }

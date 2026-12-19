@@ -7,7 +7,7 @@ store, acquire the writer lock, or alter campaign execution.
 ```sh
 operatorctl campaign status --campaign CAMPAIGN_ID
 operatorctl campaign logs --campaign CAMPAIGN_ID --after 0 --limit 1000
-operatorctl campaign wait --campaign CAMPAIGN_ID --timeout 35m
+operatorctl campaign wait --campaign CAMPAIGN_ID --timeout 65m
 ```
 
 All three accept `--config /absolute/config.yaml` or an explicit
@@ -38,7 +38,7 @@ call. Pending tails are outside the observation. Strict recovery inspection is a
 separate operation.
 
 `wait` checks once per second until a verified `launch.terminal` appears, then
-emits one receipt. Its default timeout is 35 minutes; a positive duration up to
+emits one receipt. Its default timeout is 65 minutes, five more than the longest campaign; a positive duration up to
 24 hours is accepted. Timeout, SIGINT, SIGTERM, or context cancellation ends only
 the observer, returning a nonzero exit status. A dead worker without a terminal
 record cannot be mistaken for completed finalization. Administrative termination

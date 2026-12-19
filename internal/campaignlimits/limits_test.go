@@ -20,7 +20,7 @@ func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int64{"campaign_time_ms": 1800000, "attempt_admissions": 100, "model_tokens": 250000, "model_turns": 300, "artifact_bytes": 1 << 30, "artifact_objects": 4096, "snapshot_admissions": 20, "snapshot_bytes": 1 << 30, "observation_reads": 2000, "observation_bytes": 1 << 28}
+	want := map[string]int64{"campaign_time_ms": 3600000, "attempt_admissions": 100, "model_tokens": 5000000, "model_turns": 300, "artifact_bytes": 1 << 30, "artifact_objects": 4096, "snapshot_admissions": 20, "snapshot_bytes": 1 << 30, "observation_reads": 2000, "observation_bytes": 1 << 28}
 	for k, v := range want {
 		if baseline.Campaign[k] != v {
 			t.Fatal(k, baseline.Campaign)
@@ -47,7 +47,7 @@ func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 	narrowed.Harness["max_model_turns"] = 1
 	narrowed.Campaign["model_tokens"] = 1
 	again, err := Resolve(p, host, []byte(`{}`))
-	if err != nil || again.Campaign["model_tokens"] != 250000 || again.Harness["max_model_turns"] != 300 {
+	if err != nil || again.Campaign["model_tokens"] != 5000000 || again.Harness["max_model_turns"] != 300 {
 		t.Fatal("host changed")
 	}
 }
@@ -93,7 +93,7 @@ func TestSnapshotsCanBeDisabledAndAllCountersRemainExact(t *testing.T) {
 func TestLimitsRejectMalformedAndUnknownConfiguration(t *testing.T) {
 	p, _ := localProtocol()
 	host, _ := ParseHost([]byte(`{}`))
-	for _, raw := range []string{`null`, `[]`, `{"max_active_seconds":1801}`, `{"max_active_seconds":0}`, `{"max_attempt_admissions":0}`, `{"max_snapshot_bytes":-1}`, `{"max_snapshot_bytes":9007199254740992}`, `{"max_snapshot_bytes":1.5}`, `{"max_snapshot_bytes":"1"}`, `{"max_snapshot_bytes":1,"max_snapshot_bytes":2}`, `{"harness":null}`, `{"harness":{"max_model_turns":0}}`, `{"harness":{"shell":1}}`, `{"unknown":1}`} {
+	for _, raw := range []string{`null`, `[]`, `{"max_active_seconds":3601}`, `{"max_active_seconds":0}`, `{"max_attempt_admissions":0}`, `{"max_snapshot_bytes":-1}`, `{"max_snapshot_bytes":9007199254740992}`, `{"max_snapshot_bytes":1.5}`, `{"max_snapshot_bytes":"1"}`, `{"max_snapshot_bytes":1,"max_snapshot_bytes":2}`, `{"harness":null}`, `{"harness":{"max_model_turns":0}}`, `{"harness":{"shell":1}}`, `{"unknown":1}`} {
 		if _, err := ParseHost([]byte(raw)); err == nil {
 			t.Fatal("accepted host", raw)
 		}
