@@ -79,6 +79,7 @@ var reasons = map[string]string{
 	"usage_exceeds_reservation":      "Provider token usage exceeded the reserved allowance.",
 	"provider_failed":                "The model provider failed without further safe details.",
 	"http_rejected":                  "The provider returned an unsuccessful HTTP status.",
+	"late_rejection":                 "The model gateway returned an error after it had already started its reply.",
 }
 var requestIDPattern = regexp.MustCompile(`^(req_[a-fA-F0-9]{16,64}|[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})$`)
 

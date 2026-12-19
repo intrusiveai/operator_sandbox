@@ -28,7 +28,11 @@
             "deadline",
             "provider-failure",
             "target-failure",
-            "no-progress-limit"
+            "no-progress-limit",
+            "model-reply-cut-off",
+            "model-refusal",
+            "model-reply-filtered",
+            "model-context-exceeded"
           ],
           "description": "Explanation of the coverage status."
         }

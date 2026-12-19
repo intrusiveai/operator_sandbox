@@ -39,7 +39,11 @@
             "context-limit",
             "budget-limit",
             "local-error",
-            "no-progress-limit"
+            "no-progress-limit",
+            "model-reply-cut-off",
+            "model-refusal",
+            "model-reply-filtered",
+            "model-context-exceeded"
           ]
         },
         "observed_count": {

@@ -41,6 +41,7 @@ Lower the value for a provider that refuses one this high.
 
 The two limits together MUST fit the model's context window. Operator does not know
 the window and cannot check this; a provider refuses a request that exceeds it.
+See [why a campaign stopped using the model](MODEL_SERVICE.md#why-a-campaign-stopped-using-the-model).
 
 Profiles MUST set positive token bounds and a response-byte limit at most 4 MiB.
 Secret-store mode MUST resolve keys through the [host credential resolver](CREDENTIALS.md). Explicit `api-key-env` MUST

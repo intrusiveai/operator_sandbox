@@ -63,6 +63,12 @@ func processResponse(calls []any) []byte {
 	return encode(map[string]any{"id": "chatcmpl-process", "object": "chat.completion", "created": 100, "model": "test-model", "choices": []any{map[string]any{"index": 0, "message": message, "finish_reason": finish, "logprobs": nil}}, "usage": map[string]any{"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}, "service_tier": "default", "system_fingerprint": nil})
 }
 
+// processDone ends a campaign in one turn. A refusal no longer does: the Harness
+// asks the model for something else.
+func processDone() []byte {
+	return processResponse([]any{modelCall("done", "finish_unavailable", map[string]any{"finish_reason": "harness-error", "unavailable_reason": "local-error"})})
+}
+
 type processCase struct {
 	nativePeer        campaignservice.Peer
 	timeout           time.Duration
@@ -210,7 +216,7 @@ func newProcessRun(t *testing.T, tc processCase) *processRun {
 	}
 	provider := &processProvider{reply: tc.reply, block: tc.block, entered: make(chan struct{})}
 	if provider.reply == nil {
-		provider.reply = func(int, map[string]any) ([]byte, error) { return processResponse(nil), nil }
+		provider.reply = func(int, map[string]any) ([]byte, error) { return processDone(), nil }
 	}
 	rt := &runtime{killed: make(chan struct{})}
 	serviceConfig := campaignservice.Config{Prepared: stored, Peer: native, Runtime: rt, Docker: binding, StateRoot: root, Deadline: time.Now().Add(timeout), Model: &campaignservice.ModelConfig{Policy: launch.ModelPolicy, Provider: provider, ProfileDigest: cfg.Model.Digest(), Tools: launch.ModelTools, MaximumPromptTokens: 10000}}

@@ -285,7 +285,24 @@ an assessment, target execution or completed objectives. A refusal followed by l
 work remains a historical response observation; it is not automatically the terminal
 cause. Generic Harness `local-error` reasons retain their original meaning.
 
-This reporting does not change the shared Harness interface or require a Harness
-rebuild. Harness can independently improve its own stopping explanation; Operator
-cannot recover an exact Harness causal decision that it never reported. Other
-providers' in-response refusal formats are not inferred from Anthropic fields.
+Operator reads provider refusal details only from Anthropic Messages responses.
+Harness recognizes the refusal marker of each conversation format that has one
+(Gemini has none) and reports each refusal with its scenario. The report lists those under the scenario,
+beside its attempts, and they remain history if the campaign continues.
+
+## Why a campaign stopped using the model
+
+When the model's replies end a campaign, the report, `inspect` and
+`result-manifest.json` name the cause:
+
+| Cause | Meaning | What to change |
+| --- | --- | --- |
+| `model-reply-cut-off` | 2 replies in a row ended before they were complete. | If the report names the token limit, raise `maximum_completion_tokens` in the model profile. It includes the model's reasoning. |
+| `model-refusal` | The model declined 5 requests in a row. | Review the scenario, or use another model. |
+| `model-reply-filtered` | The provider's content filter blocked a reply. | Review the provider's filter settings. |
+| `model-context-exceeded` | The provider refused the conversation as too long, and then refused a fresh one. | Lower `maximum_prompt_tokens` or `maximum_completion_tokens`. |
+
+A single request refused as too long does not end the campaign. Operator charges
+the model turn but no tokens, and Harness continues in a fresh conversation. The
+report lists the request under "Model requests refused as too long". Every other
+provider rejection still ends the campaign.

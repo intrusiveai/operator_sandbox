@@ -95,6 +95,7 @@ type Result struct {
 	ConclusionRejections  []campaign.ConclusionDiagnostic `json:"conclusion_rejections,omitempty"`
 	WorkflowDiagnostics   []campaign.WorkflowDiagnostic   `json:"workflow_diagnostics,omitempty"`
 	ModelFailures         []modelprovider.Diagnostic      `json:"model_failures,omitempty"`
+	RecoveredModelErrors  []modelprovider.Diagnostic      `json:"recovered_model_errors,omitempty"`
 	APIVersion            string                          `json:"api_version"`
 	CampaignID            string                          `json:"campaign_id"`
 	ManifestDigest        string                          `json:"run_manifest_digest"`
@@ -375,6 +376,10 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 			if d := modelprovider.DecodeDiagnostic(metadata["diagnostic"]); d != nil {
 				keep["diagnostic"], _ = json.Marshal(d)
 				result.ModelFailures = append(result.ModelFailures, *d)
+			}
+			if d := modelprovider.DecodeDiagnostic(metadata["recovered_diagnostic"]); d != nil {
+				keep["recovered_diagnostic"], _ = json.Marshal(d)
+				result.RecoveredModelErrors = append(result.RecoveredModelErrors, *d)
 			}
 			var op string
 			_ = json.Unmarshal(metadata["operation_id"], &op)
@@ -980,18 +985,13 @@ func markdown(r Result, digest string) []byte {
 			b.WriteString("\n")
 		}
 	}
+	if len(r.RecoveredModelErrors) > 0 {
+		b.WriteString("\n## Model requests refused as too long\n\nThe conversation was too long for the model. The model did no work, so no tokens were charged, and the campaign was allowed to continue with a fresh conversation. Set maximum_prompt_tokens in the model profile lower to avoid this.\n\n")
+		writeModelErrors(&b, r.RecoveredModelErrors)
+	}
 	if len(r.ModelFailures) > 0 {
 		b.WriteString("\n## Model request failure\n\n")
-		for _, d := range r.ModelFailures {
-			fmt.Fprintf(&b, "Operation `%s`; category `%s`:\n\n", d.OperationID, d.Category)
-			// Indented code keeps provider text from creating Markdown links/HTML.
-			for _, line := range strings.Split(d.Summary()+"\n"+d.ValidationDetailsText()+"\n"+d.UsageDetailsText()+"\n"+d.ProviderDetailsText(), "\n") {
-				fmt.Fprintf(&b, "    %s\n", line)
-			}
-			if d.RequestID != "" {
-				fmt.Fprintf(&b, "  Request ID: `%s`.\n", d.RequestID)
-			}
-		}
+		writeModelErrors(&b, r.ModelFailures)
 		b.WriteString("\nReserved tokens are an allowance held against the budget, not confirmed consumption. See cumulative_usage in result-manifest.json.\n")
 		b.WriteString("\nFor a local usage rejection, usage_allowance retains validated provider counts. Validated usage is charged even when a response is rejected by a local allowance. Calls without validated usage retain their estimated reservation as uncertain exposure, not consumption.\n")
 	}
@@ -1017,6 +1017,19 @@ func markdown(r Result, digest string) []byte {
 		}
 	}
 	return []byte(b.String())
+}
+
+func writeModelErrors(b *strings.Builder, failures []modelprovider.Diagnostic) {
+	for _, d := range failures {
+		fmt.Fprintf(b, "Operation `%s`; category `%s`:\n\n", d.OperationID, d.Category)
+		// Indented code keeps provider text from creating Markdown links/HTML.
+		for _, line := range strings.Split(d.Summary()+"\n"+d.ValidationDetailsText()+"\n"+d.UsageDetailsText()+"\n"+d.ProviderDetailsText(), "\n") {
+			fmt.Fprintf(b, "    %s\n", line)
+		}
+		if d.RequestID != "" {
+			fmt.Fprintf(b, "  Request ID: `%s`.\n", d.RequestID)
+		}
+	}
 }
 
 func safeContextOperation(s string) bool {

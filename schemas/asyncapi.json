@@ -5144,7 +5144,11 @@
                     "context-limit",
                     "budget-limit",
                     "local-error",
-                    "no-progress-limit"
+                    "no-progress-limit",
+                    "model-reply-cut-off",
+                    "model-refusal",
+                    "model-reply-filtered",
+                    "model-context-exceeded"
                   ]
                 },
                 "configured_limit": {
@@ -5287,7 +5291,11 @@
                     "deadline",
                     "provider-failure",
                     "target-failure",
-                    "no-progress-limit"
+                    "no-progress-limit",
+                    "model-reply-cut-off",
+                    "model-refusal",
+                    "model-reply-filtered",
+                    "model-context-exceeded"
                   ]
                 }
               },
@@ -21242,7 +21250,7 @@
   "defaultContentType": "application/json",
   "info": {
     "title": "Operator–Attack Harness interface",
-    "version": "0.14.3"
+    "version": "0.15.0"
   },
   "operations": {
     "control-in": {
@@ -22024,9 +22032,11 @@
     "identity": "Compare info.version and SHA-256 of the exact asyncapi.json bytes, not canonical JSON, package inventories, source commits or validator implementations. Existing package_version/package_digest fields carry this pair. Incompatible identities fail before execution.",
     "image_compatibility": "Local compatibility.json uses operator.dev/harness-compatibility/v1alpha2 with exactly api_version, contract_package_version, contract_package_digest, runtime_profile and platform. Match the interface version/hash before execution; runtime and native platform remain independently required. Product versions and source commits are provenance, not protocol admission gates.",
     "json": "Reject duplicate object keys, invalid UTF-8, non-finite numbers and integers outside 0..9007199254740991 where counters are required. Object identity uses jcs-v1; byte identity uses raw SHA-256. Paths are NFC relative paths without traversal, empty components, links or casefold collisions.",
+    "model_context_exceeded": "When the provider refuses engine.model_generate because the request is longer than the model accepts (provider code context_length_exceeded), Operator does not end the campaign. It returns LIMIT_EXCEEDED with effect_state none, disposition correct-and-resubmit and diagnostic source operator, stage model, reason model_context_exceeded, execution_occurred no, with facts maximum_prompt_tokens, maximum_completion_tokens, estimated_input_tokens, http_status and provider_code. The model turn is charged; the reserved tokens are released because the model did no work. Harness starts a fresh conversation from retained evidence, sends one more request under a new operation_id, and keeps later conversations below the refused size. If the fresh request is refused too, it stops with condition and unavailable.reason model-context-exceeded and finish_reason context-limit. This is not a campaign budget denial: model_reservation_unavailable still forbids another request. Every other provider rejection is terminal.",
     "model_relay": "engine.model_generate accepts exactly purpose (generation or compaction) and conversation (an opaque provider-native JSON array). Operator constructs endpoint, credentials, model, prompt, tools, output allowance and all request options exclusively from host configuration. Conversation entries are never merged into request configuration. Compaction exposes no tools. Successful replies contain receipt_id, opaque response JSON, and host-validated context_budget; envelope identities provide correlation. Provider metadata does not alter interface compatibility. Host adapters validate only fields consumed for accounting; Harness adapters interpret completion and tool calls and validate actual requested Operator operations. Unknown usage retains reservations and cannot authorize continuation. JSON and whole-frame bounds remain mandatory.",
     "model_reservations": "Operator estimates the complete assembled provider request with one embedded cl100k vocabulary in UTF-8 chunks of at most 4096 bytes. method cl100k-json-4k-v1 is a cross-provider estimate, not an exact count. Reserve min(maximum_prompt_tokens, estimate + max(ceil(estimate * reservation_buffer_percent / 100), reservation_minimum_buffer_tokens)) plus maximum_completion_tokens before dispatch; profile defaults are 20 percent and 256 tokens. Counting failure or two-second counting timeout uses maximum-input-fallback with explicit reason. Caller cancellation prevents dispatch. Return reservation method, estimate, buffer and reserved input in context_budget; reserved_tokens is reserved input plus requested output. Validated actual usage settles the charge even above the reservation; enforce actual prompt/output allowances independently. Remaining tokens clamp to zero; budget_overrun_tokens records any actual campaign overrun. Exhaustion closes exploration but allows bounded finish/cleanup. Unknown usage retains uncertain estimated exposure, never actual consumption or a guaranteed worst-case bound. No retry or replay. Admission denial facts identify total_allowance, consumed, remaining and this next_request_reservation; Harness must not assume prompt ceiling plus output is the reservation or reuse a prior call estimate for a different request.",
     "model_response_injection": "model_response is optional target-application response injection, not Harness model mutation or model_tool_result. Require an advertised application model_codec and call_ordinal, simulation mode, once/standing scope and an exact administrator route. Optional observed turn and original application request-body predicates constrain selection. Placement starts at the full response JSON. Bounded valid JSON payloads may intentionally violate the application codec schema; never repair them or validate them as Harness model responses. Streaming, embeddings, raw invalid JSON and HTTP status/header changes are excluded. injection_delivery surface=model_response direction=model_to_application preserves applied/failed/response_written/write_failed under existing visibility rules. Mutation and successful response writing do not prove SDK acceptance, tool execution or objective success. Original/delivered native evidence remains distinct; existing ownership, integrity, snapshot/restore, deletion and no-replay rules apply.",
+    "model_stops": "Harness keeps a campaign going after one unusable model reply and names the cause when it stops. A reply that ended before it was complete runs no tool call, is left out of the conversation, and is asked for again; 2 in a row stop the campaign with model-reply-cut-off. A reply the provider marks as a refusal stays in the conversation, the declined request is not repeated, and the scenario stays open for a different technique; 5 in a row stop the campaign with model-refusal. Any complete reply resets both counts; a fresh conversation resets neither. A filtered reply stops the campaign with model-reply-filtered. Each stop reports engine.diagnostic_report stopping condition, observed_count and configured_limit, then engine.finish with finish_reason harness-error and the same value as unavailable.reason. model-reply-cut-off carries the fact maximum_completion_tokens only when the provider said the reply reached its length limit, and completion_state with the provider's stop value. Each refusal is also reported when it happens, without stopping: diagnostic stage model, reason model_refusal, facts model_operation_id, consecutive_refusals and, when a scenario is selected, scenario_id. Operator retains it as history, never as the campaign's failure. A no-progress-limit stop whose turns include refusals carries the fact model_refusals. These stops are Harness observations; the model cannot claim them through finish_unavailable. Refusals written as ordinary text are text and are not detected.",
     "perspective": "Operator. Lane names are relative to the Harness. No broker, socket endpoint or HTTP server is implied.",
     "schema_dialect": "JSON Schema 2020-12; consumers MUST support the explicit schemaFormat. All references resolve within this document; network resolution is forbidden.",
     "spool": "Same JSON envelopes and lane limits. Ready names are 20 decimal sequence digits plus .json; temporary names prepend . and use .tmp. Publish by atomic rename without replacement. consumed.json in each control lane acknowledges captured ordinary and control positions cumulatively, with null initial positions; ACK is not execution confirmation. Sequence must match filename. Reject links, special files, gaps and duplicate publications. Preserve sequences across restores. Use bounded pending bytes and configured directory quota; cleanup removes transport files.",

@@ -147,6 +147,26 @@ func valueOrUnknown(s string) string {
 	return s
 }
 
+// declinedRequests lists the model operations that Harness reported as refused
+// while working on a scenario. An empty scenario selects those outside any.
+func declinedRequests(r Result, scenario string) []string {
+	var operations []string
+	for _, d := range r.WorkflowDiagnostics {
+		if !d.ModelRefusal() {
+			continue
+		}
+		facts := contracts.FailureFacts{}
+		if d.Facts != nil {
+			facts = *d.Facts
+		}
+		if id, _ := facts["scenario_id"].(string); id == scenario {
+			operation, _ := facts["model_operation_id"].(string)
+			operations = append(operations, valueOrUnknown(operation))
+		}
+	}
+	return operations
+}
+
 func writeEvidenceSummary(b *strings.Builder, r Result) {
 	b.WriteString("## Summary\n\n")
 	if r.AssessmentUnavailable != nil || r.HarnessExit != nil && r.HarnessExit.FinishAccepted && !r.HarnessExit.AssessmentCommitted {
@@ -337,7 +357,13 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 		if len(ids) == 0 {
 			text += "none; not executed under this scenario association."
 		}
+		if declined := declinedRequests(r, s.ID); len(declined) > 0 {
+			text += fmt.Sprintf("\nRequests the model declined: %d (%s). The scenario stayed open for other techniques.", len(declined), strings.Join(declined, ", "))
+		}
 		dataBlock(b, text)
+	}
+	if declined := declinedRequests(r, ""); len(declined) > 0 {
+		dataBlock(b, fmt.Sprintf("Requests the model declined with no scenario selected: %d (%s).", len(declined), strings.Join(declined, ", ")))
 	}
 	writeCleanupResolutions(b, r)
 	b.WriteString("## Attempts\n\n")

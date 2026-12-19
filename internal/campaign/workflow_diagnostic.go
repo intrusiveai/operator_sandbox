@@ -94,7 +94,30 @@ func NewWorkflowDiagnostic(operation, source, stage, reason, path, tool, call st
 
 // Informational reports remain evidence without replacing an actual failure.
 func (d WorkflowDiagnostic) Informational() bool {
-	return d.Integration != nil && !d.IntegrationTerminal || d.Reason == "observation_selection" || d.Reason == "finalization_capacity_protected"
+	return d.Integration != nil && !d.IntegrationTerminal || d.Reason == "observation_selection" || d.Reason == "finalization_capacity_protected" || d.ModelRefusal()
+}
+
+// ModelRefusal reports a request the model declined without ending the campaign.
+func (d WorkflowDiagnostic) ModelRefusal() bool {
+	return d.Reason == "model_refusal" && d.Stopping == ""
+}
+
+// modelStop says in plain words how the model's replies ended the campaign.
+func (d WorkflowDiagnostic) modelStop() string {
+	switch d.Stopping {
+	case "model-reply-cut-off":
+		if n := d.Facts.Count("maximum_completion_tokens"); n > 0 {
+			return fmt.Sprintf("The model's reply was cut off at %d tokens (maximum_completion_tokens in the model profile), %d times in a row. The limit includes the model's reasoning. Raise it if the model allows longer replies.", n, d.Observed)
+		}
+		return fmt.Sprintf("The model's reply ended before it was complete, %d times in a row.", d.Observed)
+	case "model-refusal":
+		return fmt.Sprintf("The model declined %d requests in a row (limit %d).", d.Observed, d.Limit)
+	case "model-reply-filtered":
+		return "The model provider filtered the model's reply."
+	case "model-context-exceeded":
+		return fmt.Sprintf("The provider refused the conversation as too long for the model, and then refused a fresh one too. In the model profile, lower maximum_prompt_tokens (%d) or maximum_completion_tokens (%d) so that together they fit the model's context window.", d.Facts.Count("maximum_prompt_tokens"), d.Facts.Count("maximum_completion_tokens"))
+	}
+	return ""
 }
 
 func (d WorkflowDiagnostic) Valid() bool {
@@ -154,7 +177,7 @@ func (d WorkflowDiagnostic) Valid() bool {
 		return false
 	}
 	switch d.Stopping {
-	case "", "no-progress-limit", "invalid-call-limit", "tool-call-limit", "model-turn-limit", "wall-time-limit", "context-limit", "budget-limit", "local-error":
+	case "", "no-progress-limit", "invalid-call-limit", "tool-call-limit", "model-turn-limit", "wall-time-limit", "context-limit", "budget-limit", "local-error", "model-reply-cut-off", "model-refusal", "model-reply-filtered", "model-context-exceeded":
 	default:
 		return false
 	}
@@ -189,11 +212,19 @@ func (d WorkflowDiagnostic) Message() string {
 		}
 	} else if d.Stopping == "no-progress-limit" {
 		text = fmt.Sprintf("Harness stopped after %d consecutive turns without recognized progress (configured limit %d).", d.Observed, d.Limit)
+		if n := d.Facts.Count("model_refusals"); n > 0 {
+			text += fmt.Sprintf(" The model declined the request in %d of those turns.", n)
+		}
 		if d.HostFinalized && !d.AssessmentAccepted {
 			text += " No final assessment was committed."
 		}
 	} else if d.Stopping == "invalid-call-limit" {
 		text = fmt.Sprintf("Harness stopped after %d invalid tool calls (configured limit %d).", d.Observed, d.Limit)
+		if d.HostFinalized && !d.AssessmentAccepted {
+			text += " No final assessment was committed."
+		}
+	} else if stop := d.modelStop(); stop != "" {
+		text = stop
 		if d.HostFinalized && !d.AssessmentAccepted {
 			text += " No final assessment was committed."
 		}

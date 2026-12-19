@@ -239,6 +239,9 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 		}
 	}
 	var primary error
+	// The model did no work on a conversation it found too long, so the campaign
+	// can go on with a shorter one.
+	tooLong := callErr != nil && observed.ContextTooLong()
 	if failureCode != "" {
 		if !observed.Valid() {
 			observed = modelprovider.Diagnostic{OperationID: q.ID}.WithFailure("unknown", "provider_failed")
@@ -259,11 +262,15 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 			}
 			observed.RejectedResponse = modelprovider.RejectedResponse{State: "omitted", Omission: omission}
 		}
-		s.modelDiagnostic.CompareAndSwap(nil, &observed)
-		s.recordFailureTrigger("model", q.ID)
-		metadata["diagnostic"] = observed
-		if trigger := s.FailureTrigger(); trigger != nil && trigger.OperationID == q.ID {
-			metadata["failure_trigger"] = trigger
+		if tooLong {
+			metadata["recovered_diagnostic"] = observed
+		} else {
+			s.modelDiagnostic.CompareAndSwap(nil, &observed)
+			s.recordFailureTrigger("model", q.ID)
+			metadata["diagnostic"] = observed
+			if trigger := s.FailureTrigger(); trigger != nil && trigger.OperationID == q.ID {
+				metadata["failure_trigger"] = trigger
+			}
 		}
 		primary = modelprovider.FailureError(observed)
 	}
@@ -284,12 +291,15 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 		}
 		return stateReply{}, errors.Join(primary, err)
 	}
-	if knownUsage {
+	if knownUsage || tooLong {
 		charged := s.model.tokens - reserve + total
 		if _, err = s.writer.AppendStored(campaign.Entry{RunRevision: q.Revision, Kind: "model.usage", Metadata: marshal(map[string]any{"operation_id": q.ID, "model_turns": s.model.turns, "model_tokens": charged, "actual_tokens": total, "budget_overrun_tokens": max(0, total-remaining["model_tokens"]), "reservation_exceeded_tokens": max(0, total-reserve)})}, "", false); err != nil {
 			return stateReply{}, errors.Join(primary, err)
 		}
 		s.model.tokens = charged
+	}
+	if tooLong {
+		return s.modelTooLong(observed, estimate), nil
 	}
 	if failureCode != "" {
 		return modelFailure(failureCode, effect), nil
@@ -309,6 +319,17 @@ func (s *Service) modelOperation(ctx context.Context, q stateRequest) (stateRepl
 }
 func modelFailure(code, effect string) stateReply {
 	return stateReply{Error: &attemptadapter.Fault{Code: code, Message: "Model execution cannot continue safely.", Effect: effect, Disposition: "terminate"}}
+}
+
+// modelTooLong lets Harness start a fresh conversation. It is not a budget denial:
+// the campaign can still pay for another request.
+func (s *Service) modelTooLong(observed modelprovider.Diagnostic, estimate contracts.ModelReservation) stateReply {
+	message := "The provider refused this request because the conversation is too long for the model."
+	diagnostic := marshal(map[string]any{"source": "operator", "stage": "model", "reason": "model_context_exceeded", "message": message,
+		"correction":         "Start a fresh conversation from retained evidence and send a shorter request under a new operation.",
+		"execution_occurred": "no", "resubmission_safe": true,
+		"facts": contracts.FailureFacts{"maximum_prompt_tokens": s.model.limits.MaximumPromptTokens, "maximum_completion_tokens": s.model.limits.MaximumCompletionTokens, "estimated_input_tokens": estimate.EstimatedInputTokens, "http_status": observed.HTTPStatus, "provider_code": observed.ProviderCode}})
+	return stateReply{Error: &attemptadapter.Fault{Code: "LIMIT_EXCEEDED", Message: message, Diagnostic: diagnostic, Effect: "none", Disposition: "correct-and-resubmit"}}
 }
 
 // The completed native request is measured before admission; only this rejected

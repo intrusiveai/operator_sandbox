@@ -73,14 +73,7 @@ func (d *Diagnostic) readErrorDetails(r *http.Response, maximum int64, secrets [
 			d.Omissions.Type = "unsupported_value"
 		}
 	}
-	omit := func(reason string) {
-		d.Omissions.Message = reason
-		if d.ProviderType == "" && d.Omissions.Type == "" {
-			d.Omissions.Type = reason
-		}
-		d.Omissions.Code = reason
-		d.Omissions.Parameter = reason
-	}
+	omit := d.omitErrorDetails
 	limit := min(maximum, int64(16<<10))
 	if r.ContentLength > limit {
 		omit("body_size_limit")
@@ -110,12 +103,18 @@ func (d *Diagnostic) readErrorDetails(r *http.Response, maximum int64, secrets [
 		omit("invalid_json")
 		return
 	}
+	d.selectErrorDetails(root, secrets)
+}
+
+// selectErrorDetails keeps the selected fields of a decoded provider error.
+func (d *Diagnostic) selectErrorDetails(root map[string]any, secrets []string) {
+	redact := newDetailRedactor(secrets)
 	fields := root
 	if nested, ok := root["error"].(map[string]any); ok {
 		fields = nested
 	} else if value := root["error"]; value != nil {
 		if _, ok := value.(string); !ok {
-			omit("unsupported_value")
+			d.omitErrorDetails("unsupported_value")
 			return
 		}
 	}
@@ -145,6 +144,14 @@ func (d *Diagnostic) readErrorDetails(r *http.Response, maximum int64, secrets [
 	}
 	d.ProviderCode, d.Omissions.Code = selectDetail(code, 128, redact)
 	d.ProviderParameter, d.Omissions.Parameter = selectDetail(parameter, 256, redact)
+}
+func (d *Diagnostic) omitErrorDetails(reason string) {
+	d.Omissions.Message = reason
+	if d.ProviderType == "" && d.Omissions.Type == "" {
+		d.Omissions.Type = reason
+	}
+	d.Omissions.Code = reason
+	d.Omissions.Parameter = reason
 }
 func first(m map[string]any, names ...string) any {
 	for _, name := range names {

@@ -78,6 +78,22 @@ func SanitizeFailureFacts(in *FailureFacts) (*FailureFacts, bool) {
 	}
 	return &out, omitted
 }
+
+// Count returns a whole-number fact, or 0 when it is absent or not a number.
+func (f *FailureFacts) Count(name string) int64 {
+	if f == nil {
+		return 0
+	}
+	switch n := (*f)[name].(type) {
+	case int:
+		return int64(n)
+	case int64:
+		return n
+	case float64:
+		return int64(n)
+	}
+	return 0
+}
 func (f *FailureFacts) Valid() bool {
 	if f == nil {
 		return true
