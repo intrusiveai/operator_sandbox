@@ -63,9 +63,9 @@ type taskCampaign struct {
 	calls   int
 }
 
-// startTask saves the task, reads it back as a worker does, and admits a campaign
-// for it from the production launch inputs.
-func startTask(t *testing.T, limits string, settings ...func(*campaignservice.Config)) *taskCampaign {
+// savedReview saves an architecture review of the application and reads it back as a
+// worker does.
+func savedReview(t *testing.T, root string) *modes.Work {
 	t.Helper()
 	copied, err := source.Freeze(context.Background(), reviewed(t), source.Options{})
 	if err != nil {
@@ -75,18 +75,26 @@ func startTask(t *testing.T, limits string, settings ...func(*campaignservice.Co
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &taskCampaign{t: t, root: t.TempDir(), runtime: &runtime{killed: make(chan struct{})}}
-	_ = os.Chmod(c.root, 0700)
-	directory := modes.TaskDirectory(c.root, "campaign-1")
-	if err = modes.CreateTaskFolder(c.root); err != nil {
+	directory := modes.TaskDirectory(root, "campaign-1")
+	if err = modes.CreateTaskFolder(root); err != nil {
 		t.Fatal(err)
 	}
 	if err = (&modes.Work{Task: task, Source: copied}).Save(context.Background(), directory); err != nil {
 		t.Fatal(err)
 	}
-	if c.work, err = modes.LoadWork(context.Background(), directory); err != nil {
+	work, err := modes.LoadWork(context.Background(), directory)
+	if err != nil {
 		t.Fatal(err)
 	}
+	return work
+}
+
+// startTask admits a campaign for the saved review from the production launch inputs.
+func startTask(t *testing.T, limits string, settings ...func(*campaignservice.Config)) *taskCampaign {
+	t.Helper()
+	c := &taskCampaign{t: t, root: t.TempDir(), runtime: &runtime{killed: make(chan struct{})}}
+	_ = os.Chmod(c.root, 0700)
+	c.work = savedReview(t, c.root)
 	target, err := preparation.BuildTask(context.Background(), protocol(t), "campaign-1", c.work)
 	if err != nil {
 		t.Fatal(err)
