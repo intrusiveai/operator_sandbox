@@ -32,7 +32,8 @@
             "model-reply-cut-off",
             "model-refusal",
             "model-reply-filtered",
-            "model-context-exceeded"
+            "model-context-exceeded",
+            "rejected-output-limit"
           ],
           "description": "Explanation of the coverage status."
         }
@@ -40,6 +41,32 @@
       "required": [
         "reason"
       ]
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "description": "The files this campaign was asked for, in the modes that finish with files. Operator checks the content before accepting and chooses where it is written. A name may repeat only where the task says a document can be supplied in parts.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "artifact_receipt"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Output name exactly as the task states it."
+          },
+          "artifact_receipt": {
+            "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id",
+            "description": "Committed supporting-data artifact that holds the content."
+          }
+        }
+      }
     }
   },
   "required": [
@@ -61,6 +88,11 @@
             "required": [
               "unavailable"
             ]
+          },
+          {
+            "required": [
+              "outputs"
+            ]
           }
         ]
       }
@@ -80,6 +112,11 @@
             "required": [
               "unavailable"
             ]
+          },
+          {
+            "required": [
+              "outputs"
+            ]
           }
         ]
       }
@@ -98,6 +135,35 @@
           {
             "required": [
               "artifact_receipt"
+            ]
+          },
+          {
+            "required": [
+              "outputs"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "required": [
+        "outputs"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "assessment"
+            ]
+          },
+          {
+            "required": [
+              "artifact_receipt"
+            ]
+          },
+          {
+            "required": [
+              "unavailable"
             ]
           }
         ]

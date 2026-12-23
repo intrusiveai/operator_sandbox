@@ -32,6 +32,7 @@ journal:
 #   max_model_tokens: 5000000
 #   max_snapshot_admissions: 20
 #   max_snapshot_bytes: 1073741824
+#   max_source_reads: 2000
 #   harness:
 #     max_model_turns: 300
 #     max_tool_calls: 2000

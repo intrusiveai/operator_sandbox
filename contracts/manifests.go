@@ -96,7 +96,7 @@ func (p *Protocol) ValidateInputTree(raw []byte) (map[string]any, error) {
 			return nil, ErrProtocol
 		}
 	}
-	if total > 64<<20 || roles["engine-context"] != 1 || roles["scenario-bundle"] != 1 || roles["system-prompt"] != 1 {
+	if total > 64<<20 || roles["engine-context"] != 1 || roles["scenario-bundle"]+roles["task-brief"] != 1 || roles["system-prompt"] != 1 {
 		return nil, ErrProtocol
 	}
 	return m, nil

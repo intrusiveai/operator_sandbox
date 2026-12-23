@@ -1,0 +1,4 @@
+{
+  "urn:operator:schema:review-common:v1alpha1": "review-common.schema.json",
+  "urn:operator:schema:review-architecture:v1alpha1": "architecture.schema.json"
+}

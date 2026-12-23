@@ -1,7 +1,8 @@
 """Immutable launch inputs and exact prompt composition; no filesystem access."""
 import hashlib
 from .validation import ContractError, ORDINARY_LIMIT
-from .pqc import CONNECTION_PROBE, FEEDBACK_KINDS, MODE_PQC_TESTING
+from .modes import MODE_PQC_TESTING, TESTING_MODES, check_mode, main_input
+from .pqc import FEEDBACK_KINDS
 from .startup import require, inventory_paths, check_skill_set, check_admission
 from .schema_ids import ENGINE_CONTEXT_SCHEMA, PROMPT_PROVENANCE_SCHEMA, SCENARIO_BUNDLE_SCHEMA
 
@@ -69,7 +70,9 @@ def validate_engine_context(protocol, raw):
     validate_sizes(c['size_limits'])
     # Reuse inventory semantics without encoding decoded numeric values again.
     inventory_paths(c['references'])
-    ids = {c['scenario_bundle']['entry_id'], c['prompt']['entry_id']}
+    check_mode(c)
+    testing, main = c['mode'] in TESTING_MODES, main_input(c)
+    ids = {main['entry_id'], c['prompt']['entry_id']}
     require(len(ids) == 2)
     context_refs = {}
     generated_ids = set()
@@ -78,7 +81,7 @@ def validate_engine_context(protocol, raw):
             from .target_context import compact_target_context
             from .model_tools import tool_guidance
             from .canonical import _canonical_value, raw_digest
-            if not context_refs: _,context_refs=compact_target_context(protocol,_canonical_value(c['target'],ORDINARY_LIMIT))
+            if not context_refs and testing: _,context_refs=compact_target_context(protocol,_canonical_value(c['target'],ORDINARY_LIMIT))
             content=context_refs.get(e['entry_id'])
             if e['entry_id'].startswith('tool-guide:'):content=tool_guidance(protocol,e['entry_id'].removeprefix('tool-guide:'),c['operations'])
             require(content is not None and e['entry_id'] not in ids)
@@ -86,6 +89,14 @@ def validate_engine_context(protocol, raw):
             generated_ids.add(e['entry_id'])
         else:require(e['entry_id'] not in ids and e['path'] == 'artifacts/sha256-' + e['digest'][7:])
         ids.add(e['entry_id'])
+    require(sum(e['size_bytes'] for e in c['references']) + main['size_bytes'] + c['prompt']['provenance']['effective']['size_bytes'] + len(raw) <= 64 << 20)
+    # Skill metadata semantics are shared with the manifest validator.
+    check_skill_set(c['skills'])
+    require(c['model']['features'] == ['text', 'function-tools'])
+    from .model import check_context_limits
+    check_context_limits(c['model']['context_limits'])
+    if not testing:
+        return c
     for key in ('artifact_bindings', 'omissions'):
         names = [item['artifact_id'] for item in c[key]]
         require(names == sorted(set(names)))
@@ -96,30 +107,30 @@ def validate_engine_context(protocol, raw):
         used.add(a['entry_id'])
         bound.add(a['artifact_id'])
     require(used == reference_ids and not bound.intersection(a['artifact_id'] for a in c['omissions']))
-    require(sum(e['size_bytes'] for e in c['references']) + c['scenario_bundle']['size_bytes'] + c['prompt']['provenance']['effective']['size_bytes'] + len(raw) <= 64 << 20)
-    # Skill metadata semantics are shared with the manifest validator.
-    check_skill_set(c['skills'])
     kinds = c['feedback']['allowed_kinds']
     require(kinds == [k for k in FEEDBACK_KINDS[c['feedback']['profile']] if k in kinds])
-    require((CONNECTION_PROBE in c['operations']) == (c['mode'] == MODE_PQC_TESTING))
     target = c['target']['capabilities']
     for group in ('operations', 'actions', 'services', 'file_namespaces', 'evidence_classes'):
         refs = [item['ref'] for item in target[group]]
         require(refs == sorted(set(refs)))
     for op in target['operations']:
         require(op['ref'] == 'operation:' + op['operation_id'])
-    require(c['model']['features'] == ['text', 'function-tools'])
-    from .model import check_context_limits
-    m = c['model']; check_context_limits(m['context_limits'])
     return c
 
 
-def validate_launch_content(protocol, messages, tree, skill_set, skills, context, bundle, prompt):
-    """Link supplied bytes; staging trust, canonical hashes and admission remain caller work."""
+def validate_launch_content(protocol, messages, tree, skill_set, skills, context, main, prompt):
+    """Link supplied bytes; staging trust, canonical hashes and admission remain caller work.
+
+    main is the scenario bundle, or the task brief in a mode without a live target.
+    """
     protocol.validate_startup_inputs(messages, tree, skill_set, skills)
     c = validate_engine_context(protocol, context)
-    b = protocol._catalog.validate(SCENARIO_BUNDLE_SCHEMA, bundle, 4 << 20)
-    require(('pqc' in b) == (c['mode'] == MODE_PQC_TESTING))
+    testing, entry = c['mode'] in TESTING_MODES, main_input(c)
+    if testing:
+        b = protocol._catalog.validate(SCENARIO_BUNDLE_SCHEMA, main, 4 << 20)
+        require(('pqc' in b) == (c['mode'] == MODE_PQC_TESTING))
+    else:
+        validate_prompt(main)
     validate_prompt(prompt)
     bootstrap = protocol.validate_control('host', messages[0])
     admission = protocol.validate_control('host', messages[4])['body']
@@ -134,12 +145,14 @@ def validate_launch_content(protocol, messages, tree, skill_set, skills, context
     require(c['skills'] == protocol.validate_skill_set(skill_set))
     inventory = protocol.validate_input_tree(tree)['entries']
     core = {e['role']: e for e in inventory if e['role'] != 'reference'}
-    for role, raw in (('engine-context', context), ('scenario-bundle', bundle), ('system-prompt', prompt)):
+    for role, raw in (('engine-context', context), (entry['role'], main), ('system-prompt', prompt)):
         require(all(core[role][key] == value for key, value in descriptor(raw).items()))
-    require(c['scenario_bundle'] == core['scenario-bundle'])
+    require(entry == core[entry['role']])
     require(c['prompt']['entry_id'] == core['system-prompt']['entry_id'])
     require(c['prompt']['provenance']['effective'] == descriptor(prompt))
     require(c['references'] == [e for e in inventory if e['role'] == 'reference'])
+    if not testing:
+        return
     require(b['target_requirements']['target_id'] == c['target']['capabilities']['target_id'])
     require(PROFILES.index(c['feedback']['profile']) <= PROFILES.index(b['feedback']['requested_profile']))
     bindings = {a['artifact_id']: a['entry_id'] for a in c['artifact_bindings']}

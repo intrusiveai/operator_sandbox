@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:engine-source-search-result:v1alpha1",
+  "description": "One match per matching line, by path and line. The function is the one the line is in, found from the text; it is left out when it cannot be determined, and never guessed. Matched lines do not count as read.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "total",
+    "matches"
+  ],
+  "properties": {
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Matching lines in everything searched, not only on this page."
+    },
+    "paths": {
+      "type": "object",
+      "description": "Path label of every file in matches.",
+      "maxProperties": 100,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      }
+    },
+    "matches": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "line",
+          "text"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "cut": {
+            "const": true,
+            "description": "The line is longer; text holds the part around the match."
+          },
+          "function": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "function_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "declaration": {
+            "const": true,
+            "description": "This line declares the function."
+          }
+        }
+      }
+    },
+    "next_page": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  }
+}

@@ -53,13 +53,7 @@ type startDependencies struct {
 }
 
 func startCampaign(ctx context.Context, action string, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {
-	deps := startDependencies{freeze: func(ctx context.Context, file string, paths hostconfig.Paths, selection hostrun.Selection) (startrequest.Request, error) {
-		inputs, err := hostrun.LoadInputs(ctx, file, paths, selection)
-		if err != nil {
-			return startrequest.Request{}, err
-		}
-		return startrequest.New(inputs)
-	}, submit: func(ctx context.Context, root, id, digest string) error {
+	deps := startDependencies{freeze: freezeStart, submit: func(ctx context.Context, root, id, digest string) error {
 		executable, err := os.Executable()
 		if err != nil {
 			return err

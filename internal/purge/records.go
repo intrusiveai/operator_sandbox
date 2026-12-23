@@ -164,7 +164,7 @@ func validateInventory(root string, v Inventory) error {
 		}
 		seen[g.Path] = true
 		switch g.Kind {
-		case "campaigns", "attachments", "managed-copies":
+		case "campaigns", "attachments", "managed-copies", "tasks":
 			if g.Path != filepath.Join(root, g.Kind, v.CampaignID) {
 				return ErrUnconfirmed
 			}

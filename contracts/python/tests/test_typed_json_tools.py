@@ -4,6 +4,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from operator_contracts import Protocol, ContractError
 from operator_contracts.model_tools import tool_guidance, tool_guide_names
+from operator_contracts.modes import SOURCE_OPERATIONS
 from operator_contracts.pqc import CONNECTION_PROBE
 
 ROOT=Path(__file__).resolve().parents[3]/'schemas'
@@ -14,7 +15,7 @@ SURFACES=['database_response','environment_state','mcp_tool_result','model_respo
 
 def attack_operations(protocol):
     """Every operation an attack simulation permits."""
-    return sorted(op['name'] for op in protocol.operations() if op['name'] != CONNECTION_PROBE)
+    return sorted(op['name'] for op in protocol.operations() if op['name'] not in (CONNECTION_PROBE, *SOURCE_OPERATIONS))
 
 
 def declarations(p,codec):

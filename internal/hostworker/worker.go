@@ -77,7 +77,7 @@ type Result struct {
 // single-use launch plan. No process/container starts here. Caller retains ownership
 // of the writer and must not close/mutate dependencies until Run has returned.
 func New(ctx context.Context, c Config) (*Worker, error) {
-	if c.Service.Prepared == nil || c.Service.Peer == nil || !filepath.IsAbs(c.Service.StateRoot) || c.Docker == nil || c.Tree == nil || c.Channel == nil || !campaign.ValidStopRequest(c.StartRequestID, "start") || c.Requirements.HostPlatform != runtime.GOOS+"/"+runtime.GOARCH {
+	if c.Service.Prepared == nil || c.Service.Prepared.Target().Tests() && c.Service.Peer == nil || !filepath.IsAbs(c.Service.StateRoot) || c.Docker == nil || c.Tree == nil || c.Channel == nil || !campaign.ValidStopRequest(c.StartRequestID, "start") || c.Requirements.HostPlatform != runtime.GOOS+"/"+runtime.GOARCH {
 		return nil, ErrWorker
 	}
 	w := c.Service.Prepared.Writer()

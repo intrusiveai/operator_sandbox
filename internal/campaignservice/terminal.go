@@ -22,7 +22,7 @@ func (s *Service) finish() {
 		}
 	}
 	result := TerminalResult{Closure: "unconfirmed", CleanupState: "unconfirmed", TargetStop: "not-permitted"}
-	if s.target().Profile().Settings().AllowTargetStop {
+	if s.target().Tests() && s.target().Profile().Settings().AllowTargetStop {
 		result.TargetStop = "unconfirmed"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), TerminalTimeout)
@@ -54,7 +54,7 @@ func (s *Service) finish() {
 		raw, _ := json.Marshal(result)
 		_ = s.log("service.terminal-result", nil, raw, true, true)
 	}()
-	if s.config.HTTP != nil {
+	if !s.target().Native() {
 		result.Closure = "not-applicable"
 		result.CleanupState = "not-needed"
 		result.TargetStop = "not-applicable"

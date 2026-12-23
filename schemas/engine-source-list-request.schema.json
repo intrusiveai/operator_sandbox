@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:engine-source-list-request:v1alpha1",
+  "description": "Folders and files directly inside one folder of the frozen source copy.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "folder": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Folder ID; omit for the top of the source. A path is not accepted."
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Page of results to return; omit for the first."
+    }
+  }
+}

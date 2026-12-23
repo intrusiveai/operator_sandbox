@@ -39,6 +39,9 @@ func (t *Target) Replacement(r interceptor.RestoreResult, status interceptor.Sta
 // InputsFor reads the original campaign artifacts with a verified descendant's
 // live routing. It never changes the immutable bootstrap context or manifest.
 func (s *Stored) InputsFor(target *Target) (attemptadapter.Inputs, error) {
+	if target != nil && target == s.target && !target.Tests() {
+		return attemptadapter.Inputs{}, nil // Nothing was supplied for a target.
+	}
 	if target == nil || target.bundle != s.target.bundle || target.profile != s.target.profile || target.protocol != s.target.protocol || target.artifacts == nil {
 		return attemptadapter.Inputs{}, ErrPreparation
 	}

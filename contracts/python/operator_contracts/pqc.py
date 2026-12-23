@@ -1,6 +1,4 @@
-"""Campaign modes, feedback kinds and the usable handshake record rule."""
-MODE_ATTACK_SIMULATION = 'attack-simulation'
-MODE_PQC_TESTING = 'pqc-testing'
+"""Feedback kinds and the usable handshake record rule."""
 CONNECTION_PROBE = 'engine.connection_probe'
 HANDSHAKE_KIND = 'transport_handshake'
 

@@ -28,6 +28,7 @@
             "enum": [
               "engine-context",
               "scenario-bundle",
+              "task-brief",
               "system-prompt",
               "reference"
             ]
@@ -115,6 +116,35 @@
               "required": [
                 "schema_id"
               ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "task-brief"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "path": {
+                  "const": "task-brief.md"
+                },
+                "media_type": {
+                  "const": "text/markdown"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1048576
+                }
+              },
+              "not": {
+                "required": [
+                  "schema_id"
+                ]
+              }
             }
           },
           {

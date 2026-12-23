@@ -28,6 +28,10 @@ type Mode struct {
 	operations  []string // nil permits every operation except those of other modes
 }
 
+// Operations of the modes that work from supplied material and finish with files.
+var withFiles = []string{"engine.artifact_begin", "engine.artifact_commit", "engine.artifact_put_part",
+	"engine.diagnostic_report", "engine.finish", "engine.model_generate", "engine.record_append"}
+
 var all = []Mode{
 	{
 		ID: contracts.ModeAttackSimulation, Injections: true,
@@ -39,6 +43,8 @@ var all = []Mode{
 		operations: []string{"engine.attempt_execute", contracts.ConnectionProbe, "engine.diagnostic_report", "engine.finish",
 			"engine.model_generate", "engine.observation_read", "engine.record_append"},
 	},
+	{ID: contracts.ModeCodeReview, operations: slices.Concat(withFiles, contracts.SourceOperations)},
+	{ID: contracts.ModeArtifactGeneration, operations: slices.Concat(withFiles, contracts.SourceOperations)},
 }
 
 func All() []Mode { return slices.Clone(all) }
@@ -78,9 +84,11 @@ func (m Mode) Prompt() []byte {
 	return raw
 }
 
+// Allows lists the most a mode may use. A task that reads no source gives up the
+// source operations as well.
 func (m Mode) Allows(operation string) bool {
 	if m.operations != nil {
 		return slices.Contains(m.operations, operation)
 	}
-	return operation != contracts.ConnectionProbe
+	return operation != contracts.ConnectionProbe && !slices.Contains(contracts.SourceOperations, operation)
 }

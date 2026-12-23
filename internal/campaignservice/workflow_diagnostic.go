@@ -62,7 +62,7 @@ func (s *Service) handleDiagnostic(ctx context.Context, raw []byte, seq int64) (
 	}
 	if body.Diagnostic.Constraint != nil {
 		correction, ok := s.target().Protocol().ConstraintCorrectionWithDetails(body.Diagnostic.Constraint, body.Diagnostic.UnsupportedFields, body.Diagnostic.Facts)
-		if !ok {
+		if !ok && s.target().Tests() {
 			for _, operation := range s.target().Live().Export().ExecutionFacts().Operations {
 				if operation.Delivery != nil {
 					correction, ok = contracts.TargetInputConstraintCorrection(operation.Delivery.Input.Schema, body.Diagnostic.Constraint, body.Diagnostic.UnsupportedFields, body.Diagnostic.Facts)

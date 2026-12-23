@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
@@ -248,7 +249,7 @@ func refusedResult(root string, selection Selection) Result {
 	}
 	defer r.Close()
 	ids := map[string]bool{}
-	for _, kind := range []string{"campaigns", "attachments", "managed-copies", "purges"} {
+	for _, kind := range append(slices.Clone(ownedKinds), "purges") {
 		ns, e := names(r, kind)
 		if e != nil {
 			continue

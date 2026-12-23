@@ -123,6 +123,10 @@ func names(root *os.Root, path string) ([]string, error) {
 	return ns, nil
 }
 
+// ownedKinds are the folders of the state root that hold one folder per campaign.
+// "tasks" holds the frozen source of campaigns without a live target.
+var ownedKinds = []string{"campaigns", "attachments", "managed-copies", "tasks"}
+
 func validSelection(root string, selection Selection) bool {
 	return absolute(root) && selection.All != (selection.CampaignID != "") && (selection.All || validID(selection.CampaignID))
 }
@@ -186,7 +190,7 @@ func Prepare(ctx context.Context, root string, selection Selection, docker Docke
 			covered[s.ID] = true
 		}
 	}
-	for _, kind := range []string{"campaigns", "attachments", "managed-copies"} {
+	for _, kind := range ownedKinds {
 		ids, e := names(r, kind)
 		if e != nil {
 			return nil, e
@@ -202,7 +206,7 @@ func Prepare(ctx context.Context, root string, selection Selection, docker Docke
 				return nil, e
 			}
 			v := add(id)
-			if kind != "managed-copies" {
+			if kind == "campaigns" || kind == "attachments" {
 				guard, e := campaign.LockPurgeGroup(p.retention, root, kind, id)
 				if e != nil {
 					return nil, e

@@ -10,7 +10,7 @@ from .simple import resolve_direct_input, validate_attempt_origin
 
 
 RECORD_KINDS = {"record_"+kind:kind for kind in ("hypothesis", "progress", "lineage", "coverage")}
-FINISH_TOOLS = ("finish", "finish_artifact", "finish_unavailable")
+FINISH_TOOLS = ("finish", "finish_artifact", "finish_unavailable", "finish_outputs")
 CONNECTION_TOOLS = {"connection_test": "attempt_execute", "listener_probe": "connection_probe"}
 
 
@@ -92,7 +92,7 @@ def normalize_tool_arguments(protocol,name,raw,context):
     n=_Normalizer(protocol,context)
     model_name=name
     name=native_tool(name)
-    result=n.connection(model_name,args) if model_name in CONNECTION_TOOLS else n.normalize(name,native_arguments(model_name,args))
+    result=n.connection(model_name,args) if model_name in CONNECTION_TOOLS else n.finish_outputs(args) if model_name=='finish_outputs' else n.normalize(name,native_arguments(model_name,args))
     if model_name=='record_progress':
         for host,path in list(n.paths.items()):
             if host.startswith('/record/assessment/'):
@@ -247,6 +247,14 @@ class _Normalizer:
         out['missing_levels']=a.get('missing_levels',[])
         self.paths[hp]=mp;self.paths[hp+'/observation_refs']=mp+'/observations'
         return out
+    def finish_outputs(self,a):
+        """Name each finished file and the artifact that holds it."""
+        outputs=[]
+        for i,entry in enumerate(a['outputs']):
+            path='/outputs/'+str(i)+'/artifact';r=self.resource(entry['artifact'],'artifact',path)
+            if r['purpose']!='supporting-data':issue('artifact_purpose',path,'Publish the file with purpose supporting-data and name that artifact.')
+            outputs.append(dict(name=entry['name'],artifact_receipt=r['artifact_receipt']));self.paths['/outputs/'+str(i)+'/artifact_receipt']=path
+        return dict(finish_reason='objectives-addressed',outputs=outputs)
     def normalize(self,name,a):
         if name=='attempt_execute':
             out={k:a[k] for k in ('origin','operation_id','scenario_id','caller_principal_id','rationale','strategy_provenance_ref','technique_refs') if k in a}

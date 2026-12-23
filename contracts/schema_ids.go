@@ -83,6 +83,18 @@ const EngineSnapshotRequestSchema = "urn:operator:schema:engine-snapshot-request
 
 const EngineSnapshotResultSchema = "urn:operator:schema:engine-snapshot-result:v1alpha1"
 
+const EngineSourceListRequestSchema = "urn:operator:schema:engine-source-list-request:v1alpha1"
+
+const EngineSourceListResultSchema = "urn:operator:schema:engine-source-list-result:v1alpha1"
+
+const EngineSourceReadRequestSchema = "urn:operator:schema:engine-source-read-request:v1alpha1"
+
+const EngineSourceReadResultSchema = "urn:operator:schema:engine-source-read-result:v1alpha1"
+
+const EngineSourceSearchRequestSchema = "urn:operator:schema:engine-source-search-request:v1alpha1"
+
+const EngineSourceSearchResultSchema = "urn:operator:schema:engine-source-search-result:v1alpha1"
+
 const EngineSpoolAckSchema = "urn:operator:schema:engine-spool-ack:v1alpha1"
 
 const ExecutionInputSchema = "urn:operator:schema:execution-input:v1alpha1"

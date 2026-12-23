@@ -182,7 +182,7 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 			for _, a := range r.Attempts {
 				dispatched = dispatched || a.Dispatched
 			}
-			if !dispatched {
+			if !dispatched && r.Task == "" {
 				b.WriteString("No target attempts were dispatched.\n\n")
 			}
 		}
@@ -277,6 +277,101 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 			dataBlock(b, text)
 		}
 	}
+	if r.Task == "" {
+		writeAttemptCounts(b, r)
+	}
+	counts := map[string]int{}
+	order := []string{}
+	for _, c := range r.CredentialResolutions {
+		if c.Outcome == "resolved" && c.CacheHit != nil && !*c.CacheHit {
+			if _, ok := counts[c.Backend]; !ok {
+				order = append(order, c.Backend)
+			}
+			counts[c.Backend]++
+		}
+	}
+	for _, backend := range order {
+		fmt.Fprintf(b, "%d successful, uncached %s credential resolution(s) were recorded; see the credential events below.\n\n", counts[backend], backend)
+	}
+	if r.Task == "" {
+		b.WriteString("Execution coverage establishes that work ran, not that an objective was achieved. This report does not evaluate an external QA recipe. ")
+	}
+	b.WriteString("All event numbers refer to the verified source parts listed in [execution-bundle.json](execution-bundle.json).\n\n")
+	b.WriteString("## Execution outcome\n\n")
+	if h := r.HarnessExit; h != nil {
+		code := "unconfirmed (" + h.ExitUnavailable + ")"
+		if h.ExitObserved {
+			code = fmt.Sprint(h.ExitCode)
+		}
+		dataBlock(b, fmt.Sprintf("Finish accepted: %t\nAssessment committed: %t\nHarness exit code: %s\nForced termination: %t\nCleanup complete: %t\nWorker cause: %s", h.FinishAccepted, h.AssessmentCommitted, code, h.Forced, h.CleanupComplete, h.WorkerCause))
+		fmt.Fprintf(b, "Source: %s.\n\n", eventLink(r.ExitEvent))
+	} else {
+		b.WriteString("Exit status, forced termination and final cleanup evidence are unavailable.\n\n")
+	}
+	fmt.Fprintf(b, "Termination/recovery record — container cleanup: %s; target closure: %s; injection cleanup: %s; target stop: %s.\n\n", r.ContainerCleanup, r.TargetClosure, r.InjectionCleanup, r.TargetStop)
+	if r.Task == "" {
+		writeTargetWork(b, r)
+	} else {
+		writeOutputs(b, r)
+	}
+	b.WriteString("## Cloud credential evidence\n\nThese events establish only the recorded credential resolutions, not general cloud/provider qualification.\n\n")
+	if len(r.CredentialResolutions) == 0 {
+		b.WriteString("No credential-resolution evidence was retained.\n\n")
+	}
+	for _, c := range r.CredentialResolutions {
+		cache := "unknown"
+		if c.CacheHit != nil {
+			cache = fmt.Sprint(*c.CacheHit)
+		}
+		dataBlock(b, fmt.Sprintf("Credential: %s; profile: %s; backend: %s\nOutcome: %s; code: %s; cache hit: %s\nRecorded: %s; resolved: %s", valueOrUnknown(c.CredentialID), valueOrUnknown(c.ProfileID), valueOrUnknown(c.Backend), valueOrUnknown(c.Outcome), valueOrUnknown(c.Code), cache, c.RecordedAt, valueOrUnknown(c.ResolvedAt)))
+		if c.Step != "" {
+			dataBlock(b, fmt.Sprintf("Operator credential step: %s; category: %s; backend code: %s; HTTP status: %d (0 means not observed)", c.Step, valueOrUnknown(c.Category), valueOrUnknown(c.BackendCode), c.HTTPStatus))
+		}
+		fmt.Fprintf(b, "Source: %s.\n\n", eventLink(c.Event))
+		if len(c.Omitted) > 0 {
+			dataBlock(b, "Omitted audit fields: "+strings.Join(c.Omitted, ", "))
+		}
+	}
+	b.WriteString("## Submission errors and recovery\n\n")
+	for _, failure := range r.RecoveryFailures {
+		b.WriteString("Administrative cleanup failure (separate from original execution):\n\n")
+		dataBlock(b, failure.DiagnosticMessage())
+	}
+	for _, d := range r.WorkflowDiagnostics {
+		if d.Integration != nil && !d.IntegrationTerminal {
+			b.WriteString("Native rejection retained as operation history (not a shutdown cause):\n\n")
+			dataBlock(b, d.Message())
+		}
+	}
+
+	if len(r.Rejections) == 0 {
+		b.WriteString("No rejected service response was retained.\n\n")
+	}
+	for _, d := range r.Rejections {
+		state := "Rejected submission; no later accepted finish establishes recovery."
+		if r.FinishEvent > d.Event {
+			state = "Rejected submission before a later accepted finish; retained as history, not the terminal cause."
+		}
+		dataBlock(b, state+"\nOperation: "+d.OperationID+"; code: "+d.Code+"\n"+d.Message)
+		fmt.Fprintf(b, "Source: %s.", eventLink(d.Event))
+		if d.Evidence != "" {
+			fmt.Fprintf(b, " [Response details](%s).", d.Evidence)
+		}
+		b.WriteString("\n\n")
+	}
+	if r.Task != "" {
+		return
+	}
+	b.WriteString("## Harness assessment — interpretation\n\n")
+	if r.Assessment == nil {
+		b.WriteString("No accepted assessment content was retained. Execution facts above remain available independently.\n\n")
+	} else {
+		dataBlock(b, r.Assessment.Summary)
+		fmt.Fprintf(b, "[Complete accepted assessment](%s), %s. Harness interpretation is separate from Operator-observed execution facts.\n\n", r.Assessment.Evidence, eventLink(r.Assessment.Event))
+	}
+}
+
+func writeAttemptCounts(b *strings.Builder, r Result) {
 	dispatched, succeeded := 0, 0
 	for _, a := range r.Attempts {
 		if a.Dispatched {
@@ -304,32 +399,10 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 		}
 		dataBlock(b, text)
 	}
-	counts := map[string]int{}
-	order := []string{}
-	for _, c := range r.CredentialResolutions {
-		if c.Outcome == "resolved" && c.CacheHit != nil && !*c.CacheHit {
-			if _, ok := counts[c.Backend]; !ok {
-				order = append(order, c.Backend)
-			}
-			counts[c.Backend]++
-		}
-	}
-	for _, backend := range order {
-		fmt.Fprintf(b, "%d successful, uncached %s credential resolution(s) were recorded; see the credential events below.\n\n", counts[backend], backend)
-	}
-	b.WriteString("Execution coverage establishes that work ran, not that an objective was achieved. This report does not evaluate an external QA recipe. All event numbers refer to the verified source parts listed in [execution-bundle.json](execution-bundle.json).\n\n")
-	b.WriteString("## Execution outcome\n\n")
-	if h := r.HarnessExit; h != nil {
-		code := "unconfirmed (" + h.ExitUnavailable + ")"
-		if h.ExitObserved {
-			code = fmt.Sprint(h.ExitCode)
-		}
-		dataBlock(b, fmt.Sprintf("Finish accepted: %t\nAssessment committed: %t\nHarness exit code: %s\nForced termination: %t\nCleanup complete: %t\nWorker cause: %s", h.FinishAccepted, h.AssessmentCommitted, code, h.Forced, h.CleanupComplete, h.WorkerCause))
-		fmt.Fprintf(b, "Source: %s.\n\n", eventLink(r.ExitEvent))
-	} else {
-		b.WriteString("Exit status, forced termination and final cleanup evidence are unavailable.\n\n")
-	}
-	fmt.Fprintf(b, "Termination/recovery record — container cleanup: %s; target closure: %s; injection cleanup: %s; target stop: %s.\n\n", r.ContainerCleanup, r.TargetClosure, r.InjectionCleanup, r.TargetStop)
+}
+
+// writeTargetWork reports what was asked of a live target and what was observed.
+func writeTargetWork(b *strings.Builder, r Result) {
 	b.WriteString("## Requested work and execution coverage\n\nSource: [submitted bundle](input/scenario-bundle.json). Missing or mismatched bundle evidence is identified under evidence gaps.\n\n")
 	if len(r.RequestedObjectives) == 0 {
 		b.WriteString("No objective definitions retained.\n\n")
@@ -422,58 +495,6 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 		}
 	}
 	writeDatabaseSummary(b, r)
-	b.WriteString("## Cloud credential evidence\n\nThese events establish only the recorded credential resolutions, not general cloud/provider qualification.\n\n")
-	if len(r.CredentialResolutions) == 0 {
-		b.WriteString("No credential-resolution evidence was retained.\n\n")
-	}
-	for _, c := range r.CredentialResolutions {
-		cache := "unknown"
-		if c.CacheHit != nil {
-			cache = fmt.Sprint(*c.CacheHit)
-		}
-		dataBlock(b, fmt.Sprintf("Credential: %s; profile: %s; backend: %s\nOutcome: %s; code: %s; cache hit: %s\nRecorded: %s; resolved: %s", valueOrUnknown(c.CredentialID), valueOrUnknown(c.ProfileID), valueOrUnknown(c.Backend), valueOrUnknown(c.Outcome), valueOrUnknown(c.Code), cache, c.RecordedAt, valueOrUnknown(c.ResolvedAt)))
-		if c.Step != "" {
-			dataBlock(b, fmt.Sprintf("Operator credential step: %s; category: %s; backend code: %s; HTTP status: %d (0 means not observed)", c.Step, valueOrUnknown(c.Category), valueOrUnknown(c.BackendCode), c.HTTPStatus))
-		}
-		fmt.Fprintf(b, "Source: %s.\n\n", eventLink(c.Event))
-		if len(c.Omitted) > 0 {
-			dataBlock(b, "Omitted audit fields: "+strings.Join(c.Omitted, ", "))
-		}
-	}
-	b.WriteString("## Submission errors and recovery\n\n")
-	for _, failure := range r.RecoveryFailures {
-		b.WriteString("Administrative cleanup failure (separate from original execution):\n\n")
-		dataBlock(b, failure.DiagnosticMessage())
-	}
-	for _, d := range r.WorkflowDiagnostics {
-		if d.Integration != nil && !d.IntegrationTerminal {
-			b.WriteString("Native rejection retained as operation history (not a shutdown cause):\n\n")
-			dataBlock(b, d.Message())
-		}
-	}
-
-	if len(r.Rejections) == 0 {
-		b.WriteString("No rejected service response was retained.\n\n")
-	}
-	for _, d := range r.Rejections {
-		state := "Rejected submission; no later accepted finish establishes recovery."
-		if r.FinishEvent > d.Event {
-			state = "Rejected submission before a later accepted finish; retained as history, not the terminal cause."
-		}
-		dataBlock(b, state+"\nOperation: "+d.OperationID+"; code: "+d.Code+"\n"+d.Message)
-		fmt.Fprintf(b, "Source: %s.", eventLink(d.Event))
-		if d.Evidence != "" {
-			fmt.Fprintf(b, " [Response details](%s).", d.Evidence)
-		}
-		b.WriteString("\n\n")
-	}
-	b.WriteString("## Harness assessment — interpretation\n\n")
-	if r.Assessment == nil {
-		b.WriteString("No accepted assessment content was retained. Execution facts above remain available independently.\n\n")
-	} else {
-		dataBlock(b, r.Assessment.Summary)
-		fmt.Fprintf(b, "[Complete accepted assessment](%s), %s. Harness interpretation is separate from Operator-observed execution facts.\n\n", r.Assessment.Evidence, eventLink(r.Assessment.Event))
-	}
 }
 
 func scenarioLabel(a Attempt) string {

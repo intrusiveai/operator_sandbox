@@ -1,0 +1,517 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:review-architecture:v1alpha1",
+  "title": "Architecture summary",
+  "description": "How an application is built, from its source code. Operator adds the fields marked readOnly.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "purpose",
+    "startup",
+    "settings",
+    "interfaces",
+    "dependencies",
+    "data",
+    "models_and_tools",
+    "identities",
+    "trust_boundaries",
+    "open_questions",
+    "coverage"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/review-architecture/v1alpha1",
+      "readOnly": true
+    },
+    "source": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/source",
+      "readOnly": true
+    },
+    "purpose": {
+      "title": "Purpose",
+      "description": "What the application does, and for whom.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "basis",
+        "sources"
+      ],
+      "properties": {
+        "description": {
+          "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+          "title": "Description"
+        },
+        "basis": {
+          "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+        },
+        "sources": {
+          "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+        }
+      }
+    },
+    "startup": {
+      "title": "How it starts",
+      "description": "Every way the application itself is started.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description",
+          "command",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description"
+          },
+          "command": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Command",
+            "description": "Exactly as run."
+          },
+          "folder": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Folder",
+            "description": "Working folder, relative to the top of the source."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Every environment variable, option or configuration entry the code reads.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description",
+          "required",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name",
+            "description": "Exactly as read."
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean",
+            "description": "Whether it fails to start or work without it."
+          },
+          "default": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Default"
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "interfaces": {
+      "title": "Interfaces",
+      "description": "Everything through which the application accepts input.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "description",
+          "sign_in",
+          "encryption",
+          "operations",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "description": "Your own short ID, unique in the document."
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Kind",
+            "description": "Such as HTTP API, WebSocket, command line or queue."
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description"
+          },
+          "address": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Address",
+            "description": "Address and port it listens on, or the setting that decides them."
+          },
+          "sign_in": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Sign-in",
+            "description": "How callers are identified, or that they are not."
+          },
+          "encryption": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Encryption"
+          },
+          "operations": {
+            "title": "Operations",
+            "description": "Each operation callers can use.",
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "description",
+                "basis",
+                "sources"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+                  "title": "Name",
+                  "description": "Such as POST /chat."
+                },
+                "description": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+                  "title": "Description"
+                },
+                "input": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+                  "title": "Input",
+                  "description": "Field names, types and which are required."
+                },
+                "basis": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+                },
+                "sources": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+                }
+              }
+            }
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "title": "Dependencies",
+      "description": "Everything outside the application that it calls or needs.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "description",
+          "protocol",
+          "operations",
+          "sign_in",
+          "encryption",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "description": "Your own short ID, unique in the document."
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Kind",
+            "description": "Such as database, model API, embeddings API, queue or HTTP service."
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description"
+          },
+          "protocol": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Protocol"
+          },
+          "address": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Address",
+            "description": "A fixed address or default, if any."
+          },
+          "address_setting": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Address setting",
+            "description": "The setting that holds its address."
+          },
+          "operations": {
+            "title": "Operations used",
+            "description": "Requests, statements or calls the code really makes.",
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+            }
+          },
+          "sign_in": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Sign-in",
+            "description": "How the application identifies itself."
+          },
+          "encryption": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Encryption"
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "data": {
+      "title": "Stored data and state",
+      "description": "What it stores, and what it remembers between requests.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "description": "Your own short ID, unique in the document."
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What it holds, how sensitive it is and how long it is kept."
+          },
+          "dependency": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "title": "Kept in",
+            "description": "ID of the dependency that holds it, if one does."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "models_and_tools": {
+      "title": "Models, agents and tools",
+      "description": "Including the system prompts and what each tool can change.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "description": "Your own short ID, unique in the document."
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "kind": {
+            "title": "Kind",
+            "enum": [
+              "model",
+              "embedding-model",
+              "agent",
+              "prompt",
+              "tool",
+              "other"
+            ]
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description"
+          },
+          "dependency": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "title": "Uses",
+            "description": "ID of the dependency it uses, if one is."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "identities": {
+      "title": "Identities",
+      "description": "Users, roles and accounts the application acts for or as.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "description": "Your own short ID, unique in the document."
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What it may do and how it is established."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "trust_boundaries": {
+      "title": "Trust boundaries",
+      "description": "Where data or authority passes between parties that trust each other differently.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "description": "Your own short ID, unique in the document."
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What crosses, and what checks it."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "open_questions": {
+      "title": "Open questions",
+      "description": "What the source did not settle.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Question"
+          },
+          "effect": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Why it matters"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/coverage",
+      "readOnly": true
+    }
+  }
+}

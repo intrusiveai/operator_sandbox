@@ -5,13 +5,16 @@ import json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]/'schemas'
 branches=json.loads((ROOT/'model-tool-arguments.schema.json').read_text())['oneOf']
-# Only a pqc-testing campaign permits connection probes.
-operations=[o['name'] for o in json.loads((ROOT/'operations.json').read_text())['operations'] if o['name']!='engine.connection_probe']
+# Only a pqc-testing campaign permits connection probes, and only a campaign without a live target reads source.
+SOURCE=['engine.source_list','engine.source_read','engine.source_search']
+operations=[o['name'] for o in json.loads((ROOT/'operations.json').read_text())['operations'] if o['name'] not in ['engine.connection_probe',*SOURCE]]
 pqc=['engine.attempt_execute','engine.connection_probe','engine.diagnostic_report','engine.finish','engine.model_generate','engine.observation_read','engine.record_append']
+generation=['engine.artifact_begin','engine.artifact_commit','engine.artifact_put_part','engine.diagnostic_report','engine.finish','engine.model_generate','engine.record_append']
+review=sorted(generation+SOURCE)
 codecs=['openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1','bedrock-converse-text-tools-v1','gemini-text-tools-v1']
 cases=[]
 for codec in codecs:
- for label,enabled in [('all',operations),('local-only',[]),('no-injection',[o for o in operations if o!='engine.injection_delete']),('incomplete-upload',[o for o in operations if o!='engine.artifact_commit']),('pqc-testing',pqc)]:
+ for label,enabled in [('all',operations),('local-only',[]),('no-injection',[o for o in operations if o!='engine.injection_delete']),('incomplete-upload',[o for o in operations if o!='engine.artifact_commit']),('pqc-testing',pqc),('code-review',review),('artifact-generation',generation)]:
     tools=[];names=[];functions=[]
     for b in branches:
         if not set(b['x-operator-required-operations']).issubset(enabled):continue
@@ -49,6 +52,13 @@ def arg(name,tool,value,valid=True,object_root_valid=None):
     case=dict(name=name,mode='arguments',tool=tool,arguments=deepcopy(value),valid=valid)
     if object_root_valid is not None:case['object_root_valid']=valid
     cases.append(case)
+for tool,good,bad in [('source_list',[{},dict(folder='d1',page=2),dict(folder='src/app')],[dict(folder=''),dict(page=0),dict(path='src')]),
+        ('source_search',[dict(pattern='verify'),dict(pattern='a',within='f1',page=2)],[{},dict(pattern=''),dict(pattern='a'*1001),dict(pattern='a',path='src')]),
+        ('source_read',[dict(file='f1'),dict(file='f1',first_line=3,last_line=9)],[{},dict(file='f1',first_line=0),dict(path='a.py')]),
+        ('finish_outputs',[dict(outputs=[dict(name='architecture',artifact='artifact-1')]),dict(outputs=[dict(name='../escape',artifact='artifact-1')])],
+            [{},dict(outputs=[]),dict(outputs=[dict(name='architecture')]),dict(finish_reason='objectives-addressed',outputs=[dict(name='a',artifact='artifact-1')])])]:
+    for valid,values in ((True,good),(False,bad)):
+        for n,value in enumerate(values):arg(f'{tool} {"accepted" if valid else "refused"} {n+1}',tool,value,valid)
 test=dict(operation_id='get-order')
 arg('connection test at default levels','connection_test',test)
 arg('connection test at chosen levels','connection_test',dict(test,path_parameters=dict(order_id='7'),query='expand=items',service_level=dict(service='orders-db',level='tls12'),interface_level='pq'))

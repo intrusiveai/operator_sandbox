@@ -10,10 +10,10 @@ in the shared validation library. It supplements [SHARED_CONTRACT.md](SHARED_CON
 
 ## Registry and envelopes
 
-[operations.json](operations.json) is the source for 14 ordinary operations:
+[operations.json](operations.json) is the source for the ordinary operations:
 artifact begin/part/commit, attempt execution, injection deletion, observation
-read, typed record append, snapshot create/list/inspect, restore, finish, local diagnostic retention
-and model generation. The [model codec contract](MODEL_CODEC_CONTRACT.md) fixes
+read, connection probe, typed record append, snapshot create/list/inspect, restore, finish, local
+diagnostic retention, source list/search/read and model generation. The [model codec contract](MODEL_CODEC_CONTRACT.md) fixes
 the model exchange's native subset and trusted profile binding. Each entry identifies
 request/result/error schemas, allowed error codes, lifecycle states, finalization
 restrictions, encoded request/result ceilings, effect kind and
@@ -51,7 +51,8 @@ profile allowance. See [operating limits](OPERATING_LIMITS_CONTRACT.md). An othe
 valid longer requested wait does not grant extra time. Every deadline is host-monotonic.
 
 Only admitted execution permits normal work. Finalization admits artifact operations
-for a large assessment draft, local diagnostic reports and finish. For part/commit, determine purpose from the host's saved upload
+for a large assessment draft or the files of a mode without a live target, local diagnostic
+reports and finish. For part/commit, determine purpose from the host's saved upload
 record. The guest cannot relabel an existing upload. Registry metadata does not
 replace runtime policy checks or authorize startup dispatch.
 

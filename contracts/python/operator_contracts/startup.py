@@ -19,6 +19,7 @@ def check_admission(protocol, body):
     names = body['operations']
     require(names == sorted(set(names)) and all(name in protocol._operations for name in names))
     campaign, harness = body['limits']['campaign'], body['limits']['harness']
+    require(campaign.keys() == body['remaining_limits'].keys())
     require(all(value <= campaign[key] for key, value in body['remaining_limits'].items()))
     require(campaign['model_turns'] <= harness['max_model_turns'])
     require(campaign['observation_bytes'] <= harness['max_read_bytes'])
@@ -109,7 +110,8 @@ def validate_input_tree(protocol, raw):
         total += entry["size_bytes"]
         if role == "reference":
             require(entry["path"] in ("artifacts/sha256-" + entry["digest"][7:],"context/"+entry["digest"][7:]+".json"))
-    require(total <= 64 << 20 and all(roles.get(role) == 1 for role in ("engine-context", "scenario-bundle", "system-prompt")))
+    require(total <= 64 << 20 and all(roles.get(role) == 1 for role in ("engine-context", "system-prompt"))
+            and roles.get("scenario-bundle", 0) + roles.get("task-brief", 0) == 1)
     return manifest
 
 

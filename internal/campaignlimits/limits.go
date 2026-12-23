@@ -5,6 +5,8 @@ package campaignlimits
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -27,13 +29,18 @@ var hostFields = map[string]string{
 	"max_snapshot_admissions": "snapshot_admissions",
 	"max_snapshot_bytes":      "snapshot_bytes",
 	"max_observation_reads":   "observation_reads",
+	"max_source_reads":        "source_reads",
 }
+
+// In modes that finish with files, how many refused outputs end the campaign.
+const defaultRejectedOutputs = 10
 
 func defaults() map[string]int64 {
 	return map[string]int64{
 		"max_attempt_admissions": 100, "max_active_seconds": maximumActiveSeconds, "max_model_tokens": 5000000,
 		"max_artifact_bytes": 1 << 30, "max_artifact_objects": 4096,
 		"max_snapshot_admissions": 20, "max_snapshot_bytes": 1 << 30, "max_observation_reads": 2000,
+		"max_source_reads": 2000,
 	}
 }
 
@@ -113,7 +120,9 @@ type Resolved struct{ Campaign, Harness map[string]int64 }
 
 // Resolve applies the submitted requested_limits object only as a cap. The maps
 // are fresh per call. No request can raise an administrator budget or restore it.
-func Resolve(p *contracts.Protocol, host Host, requested []byte) (Resolved, error) {
+// A campaign gets the limits of the operations it permits: source reads are counted
+// where there is source, refused outputs where there is no target to test.
+func Resolve(p *contracts.Protocol, host Host, requested []byte, operations []string) (Resolved, error) {
 	if p == nil || host.values == nil || host.harness == nil {
 		return Resolved{}, ErrLimits
 	}
@@ -126,6 +135,9 @@ func Resolve(p *contracts.Protocol, host Host, requested []byte) (Resolved, erro
 		campaign[wire] = host.values[key]
 	}
 	campaign["campaign_time_ms"] *= 1000
+	if !slices.Contains(operations, contracts.SourceOperations[0]) {
+		delete(campaign, "source_reads")
+	}
 	harnessCaps := []byte(`{}`)
 	fields := map[string]string{"attempt_admissions": "attempt_admissions", "active_seconds": "campaign_time_ms", "model_tokens": "model_tokens", "snapshot_creations": "snapshot_admissions", "snapshot_committed_bytes": "snapshot_bytes"}
 	for key, value := range m {
@@ -149,7 +161,13 @@ func Resolve(p *contracts.Protocol, host Host, requested []byte) (Resolved, erro
 		}
 		campaign[name] = min(campaign[name], n)
 	}
-	overrides, err := json.Marshal(host.harness)
+	overridden := maps.Clone(host.harness)
+	if slices.Contains(operations, "engine.attempt_execute") {
+		delete(overridden, "max_rejected_outputs")
+	} else if _, set := overridden["max_rejected_outputs"]; !set {
+		overridden["max_rejected_outputs"] = defaultRejectedOutputs
+	}
+	overrides, err := json.Marshal(overridden)
 	if err != nil {
 		return Resolved{}, ErrLimits
 	}

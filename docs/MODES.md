@@ -8,19 +8,29 @@ same in every mode.
 | Mode | What it does | Finishes with |
 | --- | --- | --- |
 | `attack-simulation` | Tries to reach the bundle's objectives by attacking the application. | An assessment |
+| `code-review` | Reads an application's source and describes it. See [Reviewing an application's source](CODE_REVIEW.md). | One review document |
 | `pqc-testing` | Tests how the application's encrypted connections behave when post-quantum cryptography is required, offered or missing. See [PQC testing](PQC_TESTING.md). | An assessment with one PQC result per scenario |
 
-The scenario bundle decides the mode. A bundle with a top-level `pqc` block runs in
-`pqc-testing`; every other bundle runs in `attack-simulation`. There is no mode option.
+The command decides the mode. `operatorctl review` runs in `code-review` and needs no
+live target. For `operatorctl run`, the scenario bundle decides: a bundle with a
+top-level `pqc` block runs in `pqc-testing`; every other bundle runs in
+`attack-simulation`. There is no mode option.
 
-| Tools | `attack-simulation` | `pqc-testing` |
-| --- | --- | --- |
-| Read supplied references, save progress notes, read observations, finish | Yes | Yes |
-| `attempt_execute`, injection, artifact and snapshot tools | Yes | No |
-| `connection_test`, `listener_probe` | No | Yes |
+| Tools | `attack-simulation` | `pqc-testing` | `code-review` |
+| --- | --- | --- | --- |
+| Read supplied references, save progress notes, finish | Yes | Yes | Yes |
+| Read observations | Yes | Yes | No |
+| `attempt_execute`, injection and snapshot tools | Yes | No | No |
+| `artifact_publish` | Yes | No | Yes |
+| `connection_test`, `listener_probe` | No | Yes | No |
+| `source_list`, `source_search`, `source_read`, `finish_outputs` | No | No | Yes |
 
-The mode is frozen in the run record and shown by `campaign start`, `campaign status`,
-reports and exports. Campaigns recorded before modes existed are `attack-simulation`.
+In a mode without a live target the campaign finishes with files. Operator checks them
+before accepting. A refused file is explained to the model, which can correct it while
+the campaign stays open.
+
+The mode, and the task where there is one, is frozen in the run record and shown by
+`campaign start`, `campaign status`, reports and exports. Campaigns recorded before modes existed are `attack-simulation`.
 
 ## Prompts
 
@@ -40,7 +50,7 @@ operatorctl run --bundle ./bundle.json --environment ./environment \
   --collection payments-api --output ./runs/payments --wait
 ```
 
-`operatorctl run`, `campaign prepare` and `campaign start` accept `--collection`.
+`operatorctl run`, `review`, `campaign prepare` and `campaign start` accept `--collection`.
 
 - Choose a name that stays the same wherever the work runs, such as the application's
   name or the release being tested. Use the same name in every CI job that belongs to it.

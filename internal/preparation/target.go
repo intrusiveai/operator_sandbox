@@ -52,6 +52,10 @@ type Target struct {
 	hostPolicy       []byte
 	nativeEvidence   interceptor.EvidenceIdentity
 	evidenceMaxBytes int64
+	// Only in modes without a live target, where the fields about one are unset.
+	work       *modes.Work
+	brief      []byte
+	campaignID string
 }
 
 func Build(in Input) (*Target, error) {
@@ -194,7 +198,14 @@ func (t *Target) Protocol() *contracts.Protocol   { return t.protocol }
 func (t *Target) InstanceID() string              { return t.instance }
 func (t *Target) HostPolicyJSON() []byte          { return bytes.Clone(t.hostPolicy) }
 func (t *Target) BundleJSON() []byte              { return t.bundle.JSON() }
-func (t *Target) ReadKinds() []string             { return t.compatibility.AllowedKinds() }
+
+// ReadKinds is the feedback the model may read; none without a live target.
+func (t *Target) ReadKinds() []string {
+	if t.compatibility == nil {
+		return nil
+	}
+	return t.compatibility.AllowedKinds()
+}
 
 // AllowsOperationFeatures applies the frozen policy's feature prerequisites.
 func (t *Target) AllowsOperationFeatures(operation string) bool {
@@ -202,6 +213,9 @@ func (t *Target) AllowsOperationFeatures(operation string) bool {
 }
 
 func (t *Target) Binding() campaign.TargetBinding {
+	if t.live == nil {
+		return campaign.TargetBinding{}
+	}
 	b := t.live.Binding()
 	return campaign.TargetBinding{Adapter: t.live.Export().Adapter(), SessionID: b.SessionID, WorkerInstanceID: b.WorkerInstanceID, NativeFeedbackProfile: t.live.NativeProfile(), CapabilitySourceDigest: t.live.Export().SourceDigest(), CapabilityProjectionDigest: t.live.Export().ProjectionDigest()}
 }
@@ -217,26 +231,26 @@ func (t *Target) Context(template []byte) ([]byte, error) {
 	if !ok {
 		return nil, ErrPreparation
 	}
-	if c["campaign_id"] != t.live.CampaignID() {
+	if c["campaign_id"] != t.CampaignID() {
 		return nil, ErrPreparation
 	}
-	c["run_revision"] = t.live.Binding().RunRevision
+	c["run_revision"] = t.Revision()
 	pin, _ := t.protocol.PackageIdentity()
 	reg := t.protocol.RegistryDigests()
 	c["contract"] = map[string]any{"version": pin.Version, "digest": pin.Digest, "catalog_digest": reg["catalog_digest"], "operations_digest": reg["operations_digest"]}
-	c["target"] = json.RawMessage(t.live.Export().PublicJSON())
 	c["mode"] = t.mode.ID
 	c["model"].(map[string]any)["tool_selection"] = map[string]any{"injection_surfaces": t.injectionSurfaces()}
 	c["references"] = t.references.entries
-	c["artifact_bindings"] = t.references.bindings
-	c["omissions"] = t.references.omissions
-	c["feedback"] = map[string]any{"profile": t.compatibility.EffectiveProfile(), "allowed_kinds": t.compatibility.AllowedKinds()}
-	descriptor, ok := c["scenario_bundle"].(map[string]any)
-	if !ok {
-		return nil, ErrPreparation
+	_, _, input := t.input()
+	if t.Tests() {
+		c["target"] = json.RawMessage(t.live.Export().PublicJSON())
+		c["artifact_bindings"] = t.references.bindings
+		c["omissions"] = t.references.omissions
+		c["feedback"] = map[string]any{"profile": t.compatibility.EffectiveProfile(), "allowed_kinds": t.compatibility.AllowedKinds()}
+		c["scenario_bundle"] = input
+	} else {
+		c["task"] = map[string]any{"task_id": t.work.Task.ID, "brief": input}
 	}
-	descriptor["size_bytes"] = len(t.bundle.JSON())
-	descriptor["digest"] = contracts.RawDigest(t.bundle.JSON())
 	out, err := json.Marshal(c)
 	if err != nil {
 		return nil, err
@@ -264,7 +278,11 @@ func (t *Target) Persist(w *campaign.Writer, context []byte) (*Stored, error) {
 	digest := func(b []byte, n int) string { d, _ := contracts.CanonicalDigest(b, n); return d }
 	pin, _ := t.protocol.PackageIdentity()
 	reg := t.protocol.RegistryDigests()
-	if mode, err := modes.Of(m.Mode); err != nil || mode.ID != t.mode.ID || m.Target != t.Binding() || m.CampaignID != t.live.CampaignID() || m.InitialRevision != int64(t.live.Binding().RunRevision) || m.HostPolicyDigest != digest(t.hostPolicy, campaign.ManifestLimit) || m.EngineContextDigest != digest(context, contracts.EngineContextLimit) || m.ScenarioBundleDigest != digest(t.bundle.JSON(), contracts.OrdinaryLimit) || m.Contract.Version != pin.Version || m.Contract.Digest != pin.Digest || m.Contract.CatalogDigest != reg["catalog_digest"] || m.Contract.OperationsDigest != reg["operations_digest"] {
+	expected := m
+	if err := t.bindInput(&expected); err != nil {
+		return nil, err
+	}
+	if mode, err := modes.Of(m.Mode); err != nil || mode.ID != t.mode.ID || m.Target != t.Binding() || m.CampaignID != t.CampaignID() || m.InitialRevision != t.Revision() || m.HostPolicyDigest != digest(t.hostPolicy, campaign.ManifestLimit) || m.EngineContextDigest != digest(context, contracts.EngineContextLimit) || m.ScenarioBundleDigest != expected.ScenarioBundleDigest || m.Task != expected.Task || m.TaskBriefDigest != expected.TaskBriefDigest || m.SourceDigest != expected.SourceDigest || m.Contract.Version != pin.Version || m.Contract.Digest != pin.Digest || m.Contract.CatalogDigest != reg["catalog_digest"] || m.Contract.OperationsDigest != reg["operations_digest"] {
 		return nil, ErrPreparation
 	}
 	projected, err := t.Context(context)
@@ -298,7 +316,7 @@ func (t *Target) Persist(w *campaign.Writer, context []byte) (*Stored, error) {
 	if total > int64(maxBytes) || int64(len(t.artifacts)) > int64(maxObjects) {
 		return nil, ErrPreparation
 	}
-	record, _ := json.Marshal(map[string]any{"api_version": "operator.dev/campaign-preparation/v1alpha1", "instance_id": t.instance, "target": t.Binding(), "host_policy": json.RawMessage(t.hostPolicy), "compatibility": json.RawMessage(t.compatibility.RecordJSON()), "authoring_source": json.RawMessage(t.authoring.NativeJSON()), "live_source": json.RawMessage(t.live.Export().NativeJSON()), "bundle": json.RawMessage(t.bundle.JSON()), "engine_context": json.RawMessage(context)})
+	record, _ := json.Marshal(t.preparationRecord(context))
 	if len(record) > 16<<20 {
 		return nil, ErrPreparation
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/imagerelease"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/preparation"
 	"github.com/intrusiveai/operator_sandbox/internal/skills"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
@@ -47,6 +48,7 @@ type Selection struct {
 	ReplacementFile  string   `json:"replacement_file"`
 	AppendFiles      []string `json:"append_files"`
 	Collection       string   `json:"collection,omitempty"` // The customer's label; recorded, never sent to a model.
+	Task             string   `json:"task,omitempty"`       // Set when RunDirectory holds a task instead of a submission.
 }
 
 // InstalledRun keeps private clients alive through finalization and closes them
@@ -86,6 +88,14 @@ func validateSelection(s Selection) error {
 	if s.SkillSetFile != "" && (!filepath.IsAbs(s.SkillSetFile) || filepath.Clean(s.SkillSetFile) != s.SkillSetFile || len(s.SkillSetFile) > 4096 || len(s.SkillDigests) > 0) {
 		return ErrSession
 	}
+	if s.Task != "" {
+		if _, err := modes.TaskOf(s.Task); err != nil {
+			return err
+		}
+		if s.PromptMode != "default" || s.SkillSetFile != "" || len(s.SkillDigests) > 0 {
+			return ErrSession
+		}
+	}
 	seen := map[string]bool{}
 	for _, digest := range s.SkillDigests {
 		if !selectedDigest.MatchString(digest) || seen[digest] {
@@ -108,8 +118,9 @@ type InstalledInputs struct {
 	loaded           hostconfig.Loaded
 	selected         Selection
 	protocol         *contracts.Protocol
-	submitted        *submission.Prepared
+	submitted        *submission.Prepared // With profile, unless the start is a task.
 	profile          *targetprofile.Profile
+	work             *modes.Work
 	model            *modelprovider.Profile
 	credentialConfig credentials.Config
 	skillSet         []byte
@@ -152,22 +163,17 @@ func LoadInputs(ctx context.Context, configPath string, defaults hostconfig.Path
 		return nil, err
 	}
 	p := installed.Protocol()
-	stage = "saved submission loading"
-	submitted, err := submission.Load(ctx, p, selected.RunDirectory)
-	if err != nil {
+	inputs := &InstalledInputs{loaded: loaded, selected: selected, protocol: p}
+	if selected.Task != "" {
+		stage = "saved task loading"
+		if inputs.work, err = modes.LoadWork(ctx, selected.RunDirectory); err != nil {
+			return nil, err
+		}
+		if inputs.work.Task.ID != selected.Task {
+			return nil, ErrSession
+		}
+	} else if err = inputs.loadTarget(ctx, &stage); err != nil {
 		return nil, err
-	}
-	profileFile := c.Target.ProfileFile
-	if target := submitted.Receipt().TargetSelection; target != nil {
-		profileFile = target.ProfileFile
-	}
-	stage = "target profile loading"
-	profile, err := targetprofile.LoadWithLimit(profileFile, c.Target.MaxOperationTimeoutMS)
-	if err != nil {
-		return nil, err
-	}
-	if profile.Settings().TargetID != submitted.TargetID() {
-		return nil, ErrSession
 	}
 	stage = "frozen skill selection"
 	var skillSet []byte
@@ -229,8 +235,8 @@ func LoadInputs(ctx context.Context, configPath string, defaults hostconfig.Path
 			return nil, ErrSession
 		}
 	}
-	if m := profile.HTTP(); m != nil {
-		id := m.Settings().Authentication.CredentialID
+	if inputs.profile != nil && inputs.profile.HTTP() != nil {
+		id := inputs.profile.HTTP().Settings().Authentication.CredentialID
 		if id != "" {
 			found := false
 			for _, ref := range credentialConfig.Credentials {
@@ -252,7 +258,13 @@ func LoadInputs(ctx context.Context, configPath string, defaults hostconfig.Path
 	for _, raw := range appends {
 		promptParts = append(promptParts, contracts.RawDigest(raw))
 	}
-	identity := map[string]any{"selection": selected, "config_path": loaded.Path, "config_digest": loaded.Digest, "effective_config": loaded.Config, "contract": submitted.Receipt().Contract, "submission": submitted.Receipt(), "target_profile_digest": profile.Digest(), "model_profile_digest": model.Digest(), "credential_configuration_digest": contracts.RawDigest(credentialRaw), "replacement_digest": contracts.RawDigest(replacement), "append_digests": promptParts}
+	pin, _ := p.PackageIdentity()
+	identity := map[string]any{"selection": selected, "config_path": loaded.Path, "config_digest": loaded.Digest, "effective_config": loaded.Config, "contract": pin, "model_profile_digest": model.Digest(), "credential_configuration_digest": contracts.RawDigest(credentialRaw), "replacement_digest": contracts.RawDigest(replacement), "append_digests": promptParts}
+	if inputs.work != nil {
+		identity["task_digest"] = inputs.work.Digest()
+	} else {
+		identity["submission"], identity["target_profile_digest"] = inputs.submitted.Receipt(), inputs.profile.Digest()
+	}
 	if len(skillSet) > 0 {
 		identity["skill_set_digest"] = contracts.RawDigest(skillSet)
 	}
@@ -260,11 +272,33 @@ func LoadInputs(ctx context.Context, configPath string, defaults hostconfig.Path
 	if err != nil {
 		return nil, err
 	}
-	fingerprint, err := contracts.CanonicalDigest(identityRaw, contracts.OrdinaryLimit)
+	inputs.fingerprint, err = contracts.CanonicalDigest(identityRaw, contracts.OrdinaryLimit)
 	if err != nil {
 		return nil, err
 	}
-	return &InstalledInputs{loaded: loaded, selected: selected, protocol: p, submitted: submitted, profile: profile, model: model, credentialConfig: credentialConfig, skillSet: skillSet, replacement: replacement, appends: appends, fingerprint: fingerprint}, nil
+	inputs.model, inputs.credentialConfig, inputs.skillSet, inputs.replacement, inputs.appends = model, credentialConfig, skillSet, replacement, appends
+	return inputs, nil
+}
+
+// loadTarget reads the submitted bundle and the profile of the target it is for.
+func (i *InstalledInputs) loadTarget(ctx context.Context, stage *string) (err error) {
+	*stage = "saved submission loading"
+	if i.submitted, err = submission.Load(ctx, i.protocol, i.selected.RunDirectory); err != nil {
+		return err
+	}
+	c := i.loaded.Config.Target
+	profileFile := c.ProfileFile
+	if target := i.submitted.Receipt().TargetSelection; target != nil {
+		profileFile = target.ProfileFile
+	}
+	*stage = "target profile loading"
+	if i.profile, err = targetprofile.LoadWithLimit(profileFile, c.MaxOperationTimeoutMS); err != nil {
+		return err
+	}
+	if i.profile.Settings().TargetID != i.submitted.TargetID() {
+		return ErrSession
+	}
+	return nil
 }
 
 // Open consumes these frozen inputs, acquires startup ownership, validates the
@@ -279,7 +313,7 @@ func (i *InstalledInputs) Open(ctx context.Context, operatorVersion string) (res
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	loaded, selected, p, submitted, profile, model := i.loaded, i.selected, i.protocol, i.submitted, i.profile, i.model
+	loaded, selected, p, model := i.loaded, i.selected, i.protocol, i.model
 	credentialConfig, replacement, appends := i.credentialConfig, i.replacement, i.appends
 	c := loaded.Config
 	stage = "Docker client initialization"
@@ -354,65 +388,87 @@ func (i *InstalledInputs) Open(ctx context.Context, operatorVersion string) (res
 		provider.Close()
 		return nil, preparationCleanup(stage, err, resolver.Close())
 	}
-	stage = "Interceptor connection configuration"
-	native, err := interceptor.NewConfigured(profile.Settings().Interceptor)
-	if err != nil {
-		provider.Close()
-		return nil, preparationCleanup(stage, err, resolver.Close())
+	var native *interceptor.Client
+	if i.work == nil {
+		stage = "Interceptor connection configuration"
+		native, err = interceptor.NewConfigured(i.profile.Settings().Interceptor)
+		if err != nil {
+			provider.Close()
+			return nil, preparationCleanup(stage, err, resolver.Close())
+		}
 	}
-	cleanup := func() error { native.Close(); provider.Close(); return resolver.Close() }
+	cleanup := func() error {
+		if native != nil {
+			native.Close()
+		}
+		provider.Close()
+		return resolver.Close()
+	}
 	success := false
 	defer func() {
 		if !success {
 			err = preparationCleanup(stage, err, cleanup())
 		}
 	}()
-	stage = "target preparation"
-	bundle, authoring, references := submitted.Inputs()
-	var interceptorCheckedAt time.Time
-	var target *preparation.Target
-	var httpTarget *httptarget.Client
-	if profile.HTTP() != nil {
-		stage = "HTTP(S) target initialization"
-		allowance := profile.Settings().OperationTimeoutMS
-		allowance = min(allowance, c.OperationTimeouts["engine.attempt_execute"])
-		httpTarget, err = httptarget.New(profile.HTTP(), audited, time.Duration(allowance)*time.Millisecond)
-		if err != nil {
-			return nil, err
-		}
-		stage = "target preparation"
-		target, err = preparation.Build(preparation.Input{Protocol: p, Profile: profile, CampaignID: selected.CampaignID, WorkerInstanceID: selected.WorkerInstanceID, Authoring: authoring, Bundle: bundle, References: references})
+	launch := Config{StateRoot: c.State.Root}
+	installation := map[string]string{"configuration_digest": loaded.Digest, "private_model_profile_digest": model.Digest(), "operator_version": operatorVersion, "harness_image": c.Engine.Image}
+	if i.work != nil {
+		stage = "task preparation"
+		launch.Target, err = preparation.BuildTask(ctx, p, selected.CampaignID, i.work)
 	} else {
-		stage = "Interceptor attachment"
-		attached, status, e := attachRecorded(ctx, c.State.Root, campaign.AttachmentIntent{
-			Interceptor: profile.Settings().Interceptor,
-			CampaignID:  selected.CampaignID, LaunchID: selected.LaunchID, StartRequestID: selected.StartRequestID, WorkerInstanceID: selected.WorkerInstanceID, InputsFingerprint: i.Fingerprint(), AllowTargetStop: profile.Settings().AllowTargetStop, MinimumFreeBytes: c.Journal.MinimumFreeBytes}, native)
-		if e != nil {
-			return nil, e
-		}
-		interceptorCheckedAt = time.Now().UTC()
-		stage = "target preparation"
-		target, err = preparation.Build(preparation.Input{Protocol: p, Profile: profile, Attachment: attached, Status: status, InstanceID: status.InstanceID, Authoring: authoring, Bundle: bundle, References: references})
+		installation["bundle_digest"] = i.submitted.Receipt().BundleDigest
+		launch.Peer = native
+		err = i.openTarget(ctx, &stage, native, audited, &launch)
 	}
 	if err != nil {
 		return nil, err
 	}
 	stage = "campaign launch preparation"
-	session, err := Prepare(ctx, Config{StateRoot: c.State.Root, Target: target, InterceptorCheckedAt: interceptorCheckedAt,
-		Launch:       preparation.LaunchConfig{Sizes: c.Sizes, OperationTimeouts: c.OperationTimeouts, LaunchID: selected.LaunchID, ContainerID: selected.ContainerID, CreatedAt: time.Now().UTC().Truncate(time.Second), Image: image, Embedded: embedded, Model: model, Skills: selectedSkills, Limits: c.Limits, Retention: campaign.Retention{Mode: "manual-purge", MaxJournalBytes: c.Journal.MaxBytes, MaxSegmentBytes: c.Journal.SegmentBytes}, PromptMode: selected.PromptMode, Collection: selected.Collection, Replacement: replacement, Appends: appends},
-		Requirements: requirements, Peer: native, HTTP: httpTarget, Docker: docker, Provider: provider, MinimumFreeBytes: c.Journal.MinimumFreeBytes, SpoolMaxBytes: c.Spool.MaxBytes, EvidenceMaxBytes: c.Evidence.MaxArchiveBytes, StartRequestID: selected.StartRequestID, Gate: gate, Recovery: recovered})
+	launch.Launch = preparation.LaunchConfig{Sizes: c.Sizes, OperationTimeouts: c.OperationTimeouts, LaunchID: selected.LaunchID, ContainerID: selected.ContainerID, CreatedAt: time.Now().UTC().Truncate(time.Second), Image: image, Embedded: embedded, Model: model, Skills: selectedSkills, Limits: c.Limits, Retention: campaign.Retention{Mode: "manual-purge", MaxJournalBytes: c.Journal.MaxBytes, MaxSegmentBytes: c.Journal.SegmentBytes}, PromptMode: selected.PromptMode, Collection: selected.Collection, Replacement: replacement, Appends: appends}
+	launch.Requirements, launch.Docker, launch.Provider, launch.StartRequestID, launch.Gate, launch.Recovery = requirements, docker, provider, selected.StartRequestID, gate, recovered
+	launch.MinimumFreeBytes, launch.SpoolMaxBytes, launch.EvidenceMaxBytes = c.Journal.MinimumFreeBytes, c.Spool.MaxBytes, c.Evidence.MaxArchiveBytes
+	session, err := Prepare(ctx, launch)
 	if err != nil {
 		return nil, err
 	}
 	owned = false
 	auditWriter = session.writer
 	stage = "installation journal recording"
-	metadata, _ := json.Marshal(map[string]string{"configuration_digest": loaded.Digest, "private_model_profile_digest": model.Digest(), "bundle_digest": submitted.Receipt().BundleDigest})
+	metadata, _ := json.Marshal(installation)
 	if _, err = session.writer.Append(campaign.Entry{RunRevision: session.writer.Revision(), Kind: "campaign.installation-selected", Metadata: metadata}); err != nil {
 		return nil, preparationCleanup(stage, err, session.Cancel())
 	}
 	success = true
 	return &InstalledRun{session: session, cleanup: cleanup}, nil
+}
+
+// openTarget connects to the live target and adds it to the launch.
+func (i *InstalledInputs) openTarget(ctx context.Context, stage *string, native *interceptor.Client, resolver httptarget.Resolver, launch *Config) (err error) {
+	c, selected, profile := i.loaded.Config, i.selected, i.profile
+	bundle, authoring, references := i.submitted.Inputs()
+	input := preparation.Input{Protocol: i.protocol, Profile: profile, Authoring: authoring, Bundle: bundle, References: references}
+	if profile.HTTP() != nil {
+		*stage = "HTTP(S) target initialization"
+		allowance := min(profile.Settings().OperationTimeoutMS, c.OperationTimeouts["engine.attempt_execute"])
+		launch.HTTP, err = httptarget.New(profile.HTTP(), resolver, time.Duration(allowance)*time.Millisecond)
+		if err != nil {
+			return err
+		}
+		input.CampaignID, input.WorkerInstanceID = selected.CampaignID, selected.WorkerInstanceID
+	} else {
+		*stage = "Interceptor attachment"
+		attached, status, err := attachRecorded(ctx, c.State.Root, campaign.AttachmentIntent{
+			Interceptor: profile.Settings().Interceptor,
+			CampaignID:  selected.CampaignID, LaunchID: selected.LaunchID, StartRequestID: selected.StartRequestID, WorkerInstanceID: selected.WorkerInstanceID, InputsFingerprint: i.Fingerprint(), AllowTargetStop: profile.Settings().AllowTargetStop, MinimumFreeBytes: c.Journal.MinimumFreeBytes}, native)
+		if err != nil {
+			return err
+		}
+		launch.InterceptorCheckedAt = time.Now().UTC()
+		input.Attachment, input.Status, input.InstanceID = attached, status, status.InstanceID
+	}
+	*stage = "target preparation"
+	launch.Target, err = preparation.Build(input)
+	return err
 }
 
 // NewSelection assigns fresh opaque host identities. Reuse is handled by a durable

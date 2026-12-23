@@ -180,10 +180,13 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 		return f, nil
 	}
 	d, err := contracts.CanonicalDigest(hostPolicy, campaign.ManifestLimit)
-	if err != nil || d != report.Manifest.HostPolicyDigest || target != report.Manifest.Target || !identifier.MatchString(f.instance) {
+	if err != nil || d != report.Manifest.HostPolicyDigest || target != report.Manifest.Target || report.Manifest.Tests() != identifier.MatchString(f.instance) {
 		return f, campaign.ErrCorrupt
 	}
-	if report.Manifest.Target.Adapter == "http/v1" {
+	if !report.Manifest.Tests() {
+		return f, nil
+	}
+	if !report.Manifest.Target.Native() {
 		var retained struct {
 			Profile struct {
 				Adapter       string `json:"adapter"`

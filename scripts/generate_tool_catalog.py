@@ -168,6 +168,8 @@ def provider_parameters(arguments):
 # Tools an attack simulation offers that a campaign with connection probes does not.
 WITHOUT_PROBES=['attempt_execute','finish_artifact','finish_unavailable','record_hypothesis','record_lineage','record_coverage']
 PROBE='engine.connection_probe'
+# Permitted exactly in the modes with a live target.
+ATTEMPT='engine.attempt_execute'
 
 
 def build():
@@ -309,7 +311,7 @@ def build():
     finish_artifact=object_schema(dict(finish_reason=finish_host['finish_reason'],artifact=field(handle,'Committed conclusion-purpose application/json artifact containing a valid assessment within the assessment byte allowance.')))
     # The Harness observes these causes itself; the model cannot claim them.
     model_reasons=deepcopy(finish_host['unavailable']['properties']['reason'])
-    model_reasons['enum']=[v for v in model_reasons['enum'] if not v.startswith('model-')]
+    model_reasons['enum']=[v for v in model_reasons['enum'] if not v.startswith(('model-','rejected-'))]
     finish_unavailable=object_schema(dict(finish_reason=finish_host['finish_reason'],unavailable_reason=field(model_reasons,'Why no assessment can be supplied. Accepted closure remains unsuccessful.')))
     variants=[]
     for branch in records_host:
@@ -344,8 +346,12 @@ def build():
     snapshot=object_schema(dict(snapshot=dict(handle,description='Snapshot identity returned by snapshot_list/request/inspect. Inspect readiness before restore; identity alone does not imply readiness.')))
     snapshot_request=load('engine-snapshot-request')
     snapshot_request['properties']['description']['description']='At most 4096 UTF-8 bytes as well as 4096 characters; non-ASCII characters may use several bytes. No truncation.'
+    outputs=deepcopy(finish_host['outputs']);output=outputs['items'];output['properties'].pop('artifact_receipt')
+    output['properties']['artifact']=field(handle,'Committed supporting-data artifact handle returned by artifact_publish.');output['required']=['name','artifact']
+    outputs['description']='The finished files.'
+    finish_outputs=object_schema(dict(outputs=outputs))
     entries=[
-      ('scenario_select','Activate a scenario reference. Complete instructions replace the active scenario in the current task; returns confirmation, not bytes. Construct attempts only after receiving those instructions. Unresolved handoff corrections block selection.',[],object_schema(dict(reference=field(handle,'Scenario reference from the campaign index; no pagination.')))),
+      ('scenario_select','Activate a scenario reference. Complete instructions replace the active scenario in the current task; returns confirmation, not bytes. Construct attempts only after receiving those instructions. Unresolved handoff corrections block selection.',[ATTEMPT],object_schema(dict(reference=field(handle,'Scenario reference from the campaign index; no pagination.')))),
       ('reference_read','Read reference bytes; offset defaults to 0, max_bytes to 4096. Follow returned continuation. Use scenario_select for scenario activation. Read tool-guide:<tool_name> for detailed arguments and examples.',[],reference),
       ('artifact_publish','Publish large or reusable content. Supply exactly one of json, text, base64. Returns a committed artifact handle; use direct content for ordinary invocations.',upload,publish),
       ('attempt_execute','Invoke a permitted target operation. Choose origin explicitly: scenario requires scenario_id; exploratory forbids it. Supply exactly one of json, text, base64, artifact. Omitted observations selects all permitted feedback.',['engine.attempt_execute'],attempt),
@@ -353,10 +359,14 @@ def build():
       ('listener_probe',"Make one TLS handshake with one of the application's own listeners at a chosen encryption level and return its record. No application data is sent. A refused handshake is a finished test, not an error.",[PROBE],probe),
       ('injection_delete','Remove an injection using its returned injection handle; does not reverse committed mutations.',['engine.injection_delete'],object_schema(dict(injection=field(handle,'Returned injection handle to remove.')))),
       ('observation_read','Read with a readable observation handle; follow continuation.arguments. Cite the returned citation for inspected bytes only, not unread or unavailable evidence. offset defaults to 0, max_bytes to 4096.',['engine.observation_read'],observation),
-      *[(f'record_{kind}', 'Optional '+kind+' record. '+({'progress':'Summary records progress; optional assessment is separate. Does not establish objective success.', 'hypothesis':'Define a historical hypothesis; not a prerequisite for finish.', 'lineage':'Associate a hypothesis with an executed experiment and optional parent execution.', 'coverage':'Record tested coverage or unresolved obligations; tested entries require execution evidence.'}[kind]), ['engine.record_append'],arguments) for kind,arguments in variants],
-      ('finish','Submit the final assessment. Acceptance ends the entire campaign, not one scenario; confirmed cleanup is a separate outcome. Correct rejected assessments without replaying completed target work.',['engine.finish'],finish),
-      ('finish_artifact','End the entire campaign with a committed conclusion artifact; acceptance and confirmed cleanup are distinct.',['engine.finish'],finish_artifact),
-      ('finish_unavailable','End the entire campaign without an assessment. Acceptance does not mean assessment success or completed cleanup.',['engine.finish'],finish_unavailable),
+      *[(f'record_{kind}', 'Optional '+kind+' record. '+({'progress':'Summary records progress; optional assessment is separate. Does not establish objective success.', 'hypothesis':'Define a historical hypothesis; not a prerequisite for finish.', 'lineage':'Associate a hypothesis with an executed experiment and optional parent execution.', 'coverage':'Record tested coverage or unresolved obligations; tested entries require execution evidence.'}[kind]), ['engine.record_append']+([] if kind=='progress' else [ATTEMPT]),arguments) for kind,arguments in variants],
+      ('finish','Submit the final assessment. Acceptance ends the entire campaign, not one scenario; confirmed cleanup is a separate outcome. Correct rejected assessments without replaying completed target work.',['engine.finish',ATTEMPT],finish),
+      ('finish_artifact','End the entire campaign with a committed conclusion artifact; acceptance and confirmed cleanup are distinct.',['engine.finish',ATTEMPT],finish_artifact),
+      ('finish_unavailable','End the entire campaign without an assessment. Acceptance does not mean assessment success or completed cleanup.',['engine.finish',ATTEMPT],finish_unavailable),
+      ('finish_outputs','Hand over the finished files and end the campaign. Publish each file first with artifact_publish, purpose supporting-data, then name it here exactly as the task states. Operator checks the content before accepting; a refused file is returned with the reason and the campaign stays open for a corrected version.',['engine.finish'],finish_outputs),
+      ('source_list','List the files and folders in one folder of the source copy. Paths are labels; select by ID.',['engine.source_list'],load('engine-source-list-request')),
+      ('source_search','Search the source copy line by line with a Go (RE2) regular expression. Returns the total and, for each match, its file ID, line, text and the function it is in, when that can be determined. \\bNAME\\s*[(<] finds calls to NAME. Matched lines do not count as read.',['engine.source_search'],load('engine-source-search-request')),
+      ('source_read','Read numbered lines of one file of the source copy, at most 32 KiB. Continue at next_line when it is returned. Only lines read this way can be cited.',['engine.source_read'],load('engine-source-read-request')),
       ('restore_request','Restore a returned snapshot handle. Success skips later calls in this model response.',['engine.restore_request'],snapshot),
       ('snapshot_request','Create a checkpoint; label and description optional. Returned handle status distinguishes identity from readiness.',['engine.snapshot_request'],snapshot_request),
       ('snapshot_list','List campaign checkpoints; optional session handle and pagination.',['engine.snapshot_list'],snapshot_list),
@@ -451,6 +461,7 @@ def build():
             # Declared, and required, only for a campaign that permits the operation.
             branch['x-operator-conditional-properties']={key:dict(required_operation=PROBE,schema=without_redundant_line_rules(plain_identifiers(compact_json(value)))) for key,value in conditional.items()}
         if name in WITHOUT_PROBES: branch['x-operator-excluded-operations']=[PROBE]
+        if name=='finish_outputs': branch['x-operator-excluded-operations']=[ATTEMPT]
         branch['x-operator-object-root-parameters']=object_root
         branch['x-operator-provider-parameters']=provider
         branch['description']=description;branch['x-operator-required-operations']=sorted(operations);branches.append(branch)

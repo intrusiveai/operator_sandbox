@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:review-common:v1alpha1",
+  "description": "Parts shared by every review document. Operator adds the fields marked readOnly.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "x-operator-correction": "Use 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit."
+    },
+    "name": {"type": "string", "minLength": 1, "maxLength": 300},
+    "text": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "basis": {
+      "title": "Basis",
+      "description": "confirmed: the cited lines show it directly; inferred: concluded from them.",
+      "enum": ["confirmed", "inferred"]
+    },
+    "sources": {
+      "title": "Sources",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "path", "first_line", "last_line"],
+        "properties": {
+          "file": {"type": "string", "pattern": "^f[1-9][0-9]*$"},
+          "path": {"type": "string", "minLength": 1, "readOnly": true},
+          "first_line": {"type": "integer", "minimum": 1},
+          "last_line": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "source": {
+      "description": "The code that was reviewed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["digest", "files"],
+      "properties": {
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "commit": {"type": "string", "minLength": 1},
+        "modified": {"type": "boolean"},
+        "files": {"type": "integer", "minimum": 0}
+      }
+    },
+    "coverage": {
+      "description": "From Operator's own records, not from the model.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files_read", "files_not_read", "files_skipped", "languages_without_function_names"],
+      "properties": {
+        "files_read": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "lines_read", "lines"],
+            "properties": {
+              "path": {"type": "string"},
+              "lines_read": {"type": "integer", "minimum": 0},
+              "lines": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "files_not_read": {"type": "array", "items": {"type": "string"}},
+        "files_skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "reason"],
+            "properties": {"path": {"type": "string"}, "reason": {"type": "string"}}
+          }
+        },
+        "languages_without_function_names": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

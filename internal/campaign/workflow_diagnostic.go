@@ -177,7 +177,7 @@ func (d WorkflowDiagnostic) Valid() bool {
 		return false
 	}
 	switch d.Stopping {
-	case "", "no-progress-limit", "invalid-call-limit", "tool-call-limit", "model-turn-limit", "wall-time-limit", "context-limit", "budget-limit", "local-error", "model-reply-cut-off", "model-refusal", "model-reply-filtered", "model-context-exceeded":
+	case "", "no-progress-limit", "invalid-call-limit", "tool-call-limit", "model-turn-limit", "wall-time-limit", "context-limit", "budget-limit", "local-error", "model-reply-cut-off", "model-refusal", "model-reply-filtered", "model-context-exceeded", "rejected-output-limit":
 	default:
 		return false
 	}
@@ -218,8 +218,12 @@ func (d WorkflowDiagnostic) Message() string {
 		if d.HostFinalized && !d.AssessmentAccepted {
 			text += " No final assessment was committed."
 		}
-	} else if d.Stopping == "invalid-call-limit" {
-		text = fmt.Sprintf("Harness stopped after %d invalid tool calls (configured limit %d).", d.Observed, d.Limit)
+	} else if d.Stopping == "invalid-call-limit" || d.Stopping == "rejected-output-limit" {
+		what := "invalid tool calls"
+		if d.Stopping == "rejected-output-limit" {
+			what = "refused versions of its files"
+		}
+		text = fmt.Sprintf("Harness stopped after %d %s (configured limit %d).", d.Observed, what, d.Limit)
 		if d.HostFinalized && !d.AssessmentAccepted {
 			text += " No final assessment was committed."
 		}

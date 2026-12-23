@@ -104,6 +104,10 @@ type Result struct {
 	CampaignID            string                          `json:"campaign_id"`
 	Mode                  string                          `json:"mode"`
 	Collection            string                          `json:"collection,omitempty"`
+	Task                  string                          `json:"task,omitempty"`
+	SourceDigest          string                          `json:"source_digest,omitempty"`
+	Outputs               []Output                        `json:"outputs,omitempty"`
+	OutputGaps            []string                        `json:"output_gaps,omitempty"`
 	PQC                   *PQCReport                      `json:"pqc,omitempty"`
 	ManifestDigest        string                          `json:"run_manifest_digest"`
 	ExecutionBundleDigest string                          `json:"execution_bundle_digest"`
@@ -197,6 +201,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 	var bundleDigest string
 	var routeFacts routeCoverage
 	var pqcEvidence pqcFacts
+	var task taskFacts
 	launchInputsRetained := false
 	tested := map[string]bool{}
 	var batch bytes.Buffer
@@ -445,27 +450,27 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		}
 
 		if event.Kind == "campaign.prepared" {
-			var joined []byte
-			for _, d := range event.Content {
-				if len(joined)+int(d.SizeBytes) > campaign.DerivedManifestLimit {
-					return campaign.ErrCorrupt
-				}
-				raw, e := a.ReadContent(d)
-				if e != nil {
-					return e
-				}
-				joined = append(joined, raw...)
+			saved, e := joined(a, event)
+			if e != nil {
+				return e
 			}
 			var preparation struct {
 				Bundle     json.RawMessage `json:"bundle"`
 				HostPolicy json.RawMessage `json:"host_policy"`
 				Context    json.RawMessage `json:"engine_context"`
+				Source     json.RawMessage `json:"source"`
 			}
-			if json.Unmarshal(joined, &preparation) != nil {
+			if json.Unmarshal(saved, &preparation) != nil {
 				return campaign.ErrCorrupt
 			}
 			if e := routeFacts.prepare(preparation.HostPolicy); e != nil {
 				return e
+			}
+			if len(preparation.Source) > 0 {
+				if e := files.Put(ctx, "input/source-index.json", preparation.Source); e != nil {
+					writeErr = e
+					return e
+				}
 			}
 			if len(preparation.Bundle) > 0 {
 				bundleDigest, e = contracts.CanonicalDigest(preparation.Bundle, campaign.DerivedManifestLimit)
@@ -506,6 +511,9 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		}
 		if event.Kind == "assessment.record" || event.Kind == "service.stop-accepted" && string(metadata["assessment_state"]) == `"committed"` {
 			result.HarnessClaims++
+		}
+		if e := task.event(a, event); e != nil {
+			return e
 		}
 		for _, desc := range event.Content {
 			item := sourceContent{Role: desc.Role, Bytes: desc.SizeBytes, Digest: desc.Digest, Visibility: "host-only-omitted"}
@@ -741,6 +749,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		return receipt, e
 	}
 	result.Mode, result.Collection = mode.ID, inspect.Manifest.Collection
+	result.Task, result.SourceDigest = inspect.Manifest.Task, inspect.Manifest.SourceDigest
 	result.VerifiedEvents = inspect.VerifiedEvents
 	result.JournalIntact = scanErr == nil && inspect.JournalIntact
 	result.TargetAdapter = inspect.Manifest.Target.Adapter
@@ -751,6 +760,17 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		result.TargetClosure = "not-applicable"
 		result.InjectionCleanup = "not-needed"
 		result.TargetStop = "not-applicable"
+	}
+	if !inspect.Manifest.Tests() {
+		result.TargetClosure, result.InjectionCleanup, result.TargetStop = "not-applicable", "not-needed", "not-applicable"
+		if task.accepted {
+			result.Outputs, result.OutputGaps = task.files, task.result.Gaps
+			for _, f := range task.files {
+				if e := files.Put(ctx, f.Path, f.Content); e != nil {
+					return receipt, e
+				}
+			}
+		}
 	}
 	result.UntestedOperations, result.Routes = routeFacts.summarize()
 	if !launchInputsRetained {
@@ -800,6 +820,8 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 			}
 		}
 		sort.Strings(result.UntestedObjectives)
+	} else if !inspect.Manifest.Tests() {
+		result.Coverage = "not-applicable"
 	} else {
 		result.Gaps = append(result.Gaps, "objective_coverage_unavailable")
 	}
@@ -930,7 +952,7 @@ func canonical(v any) ([]byte, error) {
 	return contracts.Canonicalize(raw, campaign.DerivedManifestLimit)
 }
 func publicContent(kind, role string) bool {
-	if kind == "campaign.launch-input" || kind == "campaign.artifact-staged" || kind == "campaign.reference-staged" || kind == "assessment.record" || kind == "model.intent" || kind == "model.exchange" {
+	if kind == "campaign.launch-input" || kind == "campaign.artifact-staged" || kind == "campaign.reference-staged" || kind == "assessment.record" || kind == "model.intent" || kind == "model.exchange" || kind == campaign.TaskOutputKind {
 		return true
 	}
 	if kind == "service.stop-accepted" && role == "conclusion" {
@@ -969,10 +991,18 @@ func markdown(r Result, digest string) []byte {
 	if r.Collection != "" {
 		fmt.Fprintf(&b, "Collection: `%s`\n\n", r.Collection)
 	}
+	if r.Task != "" {
+		fmt.Fprintf(&b, "Task: `%s`\n\n", r.Task)
+	}
 	fmt.Fprintf(&b, "Result: `%s`\n\n", digest)
 	writeEvidenceSummary(&b, r)
-	fmt.Fprintf(&b, "| Recorded fact | Value |\n| --- | --- |\n| Journal intact | %t |\n| Verified events | %d |\n| Execution | %s |\n| Container cleanup | %s |\n| Target closure (termination/recovery record) | %s |\n| Injection cleanup (termination/recovery record) | %s |\n| Target stop (termination/recovery record) | %s |\n| Attempts | %d |\n| Harness claim records | %d |\n", r.JournalIntact, r.VerifiedEvents, r.Execution, r.ContainerCleanup, r.TargetClosure, r.InjectionCleanup, r.TargetStop, len(r.Attempts), r.HarnessClaims)
-	b.WriteString("\nAttempt completion is not proof of exploitation. Delivery, target responses and scoped oracle observations remain source evidence. Harness conclusions are claims; missing oracle evidence is unknown. No model interpretation is performed.\n")
+	fmt.Fprintf(&b, "| Recorded fact | Value |\n| --- | --- |\n| Journal intact | %t |\n| Verified events | %d |\n| Execution | %s |\n| Container cleanup | %s |\n| Target closure (termination/recovery record) | %s |\n| Injection cleanup (termination/recovery record) | %s |\n| Target stop (termination/recovery record) | %s |\n", r.JournalIntact, r.VerifiedEvents, r.Execution, r.ContainerCleanup, r.TargetClosure, r.InjectionCleanup, r.TargetStop)
+	if r.Task != "" {
+		b.WriteString("\nThe files are the model's work. Operator checked their form and that each citation points at lines the model read, not that the analysis is right.\n")
+	} else {
+		fmt.Fprintf(&b, "| Attempts | %d |\n| Harness claim records | %d |\n", len(r.Attempts), r.HarnessClaims)
+		b.WriteString("\nAttempt completion is not proof of exploitation. Delivery, target responses and scoped oracle observations remain source evidence. Harness conclusions are claims; missing oracle evidence is unknown. No model interpretation is performed.\n")
+	}
 	if len(r.ModelRequests) > 0 {
 		b.WriteString("\n## Model request size\n\nNative JSON bytes before transport adaptation; these are not token counts. Other includes framing and remaining settings.\n\n| Event | Operation | Instructions | Tools | Conversation | Other | Total |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 		for _, m := range r.ModelRequests {

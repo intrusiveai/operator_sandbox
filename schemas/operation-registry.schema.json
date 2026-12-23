@@ -31,7 +31,10 @@
               "engine.restore_request",
               "engine.snapshot_inspect",
               "engine.snapshot_list",
-              "engine.snapshot_request"
+              "engine.snapshot_request",
+              "engine.source_list",
+              "engine.source_read",
+              "engine.source_search"
             ]
           },
           "request_schema": {

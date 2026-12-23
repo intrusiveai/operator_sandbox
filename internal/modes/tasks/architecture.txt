@@ -1,0 +1,16 @@
+Describe how this application is built. Later reviews, tests and a simulated environment are made from
+this summary, so a reader must be able to run the application, call it and replace everything it depends
+on without opening the code again.
+
+Establish:
+- how it starts: the exact command, its folder, and every setting it reads, by name;
+- what it accepts: each interface, its operations, the shape of their input, and how callers sign in;
+- what it depends on: each database, service, model, queue or external API, the protocol, the setting that
+  holds its address, the operations the code really uses, and whether the connection is encrypted;
+- what it stores, and what state it keeps between requests;
+- its models, agents, prompts and tools, and what each tool can do;
+- the identities it acts for or as, and the boundaries where data or authority crosses.
+
+List each interface and dependency once, with an ID that later documents can refer to. For encryption, say
+what the code sets, including where certificate checks are turned off, and say so when it sets nothing.
+Tests, examples and documentation can point to something; the running code decides it.

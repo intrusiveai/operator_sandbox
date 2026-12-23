@@ -112,7 +112,7 @@ type TerminalResult struct {
 }
 
 func New(ctx context.Context, c Config) (*Service, error) {
-	if c.Prepared == nil || (c.Peer == nil && c.HTTP == nil) || c.Runtime == nil || c.StateRoot == "" || ctx.Err() != nil {
+	if c.Prepared == nil || c.Runtime == nil || c.StateRoot == "" || ctx.Err() != nil {
 		return nil, ErrService
 	}
 	if c.Evidence == nil {
@@ -124,7 +124,15 @@ func New(ctx context.Context, c Config) (*Service, error) {
 	if c.Evidence.MaxArchiveBytes < 1 || c.Evidence.MaxArchiveBytes > contracts.MaxSafeInteger || c.Evidence.Timeout <= 0 || c.Evidence.Timeout > 5*time.Minute || c.Evidence.TotalTimeout <= 0 || c.Evidence.TotalTimeout > 30*time.Minute {
 		return nil, ErrService
 	}
-	if m := c.Prepared.Target().Profile().HTTP(); m != nil {
+	target := c.Prepared.Target()
+	if target.Native() && c.Peer == nil {
+		return nil, ErrService
+	}
+	if !target.Tests() {
+		if c.HTTP != nil {
+			return nil, ErrService
+		}
+	} else if m := target.Profile().HTTP(); m != nil {
 		if c.HTTP == nil || c.HTTP.MappingDigest() != m.Digest() {
 			return nil, ErrService
 		}
@@ -205,19 +213,8 @@ func New(ctx context.Context, c Config) (*Service, error) {
 	s.history = map[string]attemptadapter.Parent{}
 	s.checkpointLineage = map[string]nativeLineage{}
 	s.gate <- struct{}{}
-	b, err := attemptadapter.NewBroker(attemptadapter.BrokerConfig{Catalog: c.Prepared.Target().Protocol().Catalog(), Protocol: c.Prepared.Target().Protocol(), Writer: w, Attempts: a, Deadline: deadline, AttemptAllowanceMS: c.Prepared.Target().Profile().Settings().OperationTimeoutMS, OperationTimeouts: s.operationTimeouts, Admitted: s.admitted.Load, Prepare: s.prepare, ResolveAttempt: s.resolveAttempt, Rejection: s.recordArgumentRejection, TimeoutDiagnostic: s.recordAttemptTimeout, TargetDiagnostic: s.recordTargetFailure, IntegrationDiagnostic: s.recordIntegrationFailure, Cleanup: s.cleanupTarget, ReadKinds: func() []string { return s.target().ReadKinds() }})
-	if err != nil {
-		w.Fence().Stop(err)
-		return nil, err
-	}
-	s.broker = b
-	policy := campaign.EvidencePolicy{MaxArchiveBytes: c.Evidence.MaxArchiveBytes, TimeoutNS: int64(c.Evidence.Timeout), TotalTimeoutNS: int64(c.Evidence.TotalTimeout)}
-	if _, err = w.Append(campaign.Entry{RunRevision: m.InitialRevision, Kind: "evidence.policy", Metadata: marshal(policy)}); err != nil {
-		w.Fence().Stop(err)
-		return nil, err
-	}
-	if c.HTTP == nil {
-		if err = s.rememberEvidenceTarget(c.Prepared.Target(), nil); err != nil {
+	if target.Tests() {
+		if err = s.bindTarget(); err != nil {
 			w.Fence().Stop(err)
 			return nil, err
 		}
@@ -234,10 +231,25 @@ func New(ctx context.Context, c Config) (*Service, error) {
 		s.timer.Stop()
 		s.shutdownOnce.Do(func() { go s.finish() })
 	}()
-	if c.HTTP == nil {
+	if target.Native() {
 		go s.watchTarget()
 	}
 	return s, nil
+}
+
+// bindTarget adds what only a campaign with a live target has: the broker that
+// runs attempts, and the collection of native evidence.
+func (s *Service) bindTarget() (err error) {
+	t, evidence := s.target(), s.config.Evidence
+	s.broker, err = attemptadapter.NewBroker(attemptadapter.BrokerConfig{Catalog: t.Protocol().Catalog(), Protocol: t.Protocol(), Writer: s.writer, Attempts: s.attempts, Deadline: s.deadline, AttemptAllowanceMS: t.Profile().Settings().OperationTimeoutMS, OperationTimeouts: s.operationTimeouts, Admitted: s.admitted.Load, Prepare: s.prepare, ResolveAttempt: s.resolveAttempt, Rejection: s.recordArgumentRejection, TimeoutDiagnostic: s.recordAttemptTimeout, TargetDiagnostic: s.recordTargetFailure, IntegrationDiagnostic: s.recordIntegrationFailure, Cleanup: s.cleanupTarget, ReadKinds: func() []string { return s.target().ReadKinds() }})
+	if err != nil {
+		return err
+	}
+	policy := campaign.EvidencePolicy{MaxArchiveBytes: evidence.MaxArchiveBytes, TimeoutNS: int64(evidence.Timeout), TotalTimeoutNS: int64(evidence.TotalTimeout)}
+	if _, err = s.writer.Append(campaign.Entry{RunRevision: s.writer.Manifest().InitialRevision, Kind: "evidence.policy", Metadata: marshal(policy)}); err != nil || !t.Native() {
+		return err
+	}
+	return s.rememberEvidenceTarget(t, nil)
 }
 
 func (s *Service) target() *preparation.Target { return s.live.Load() }
@@ -472,7 +484,7 @@ func (s *Service) Admit(ctx context.Context, in campaign.LaunchInputs) error {
 		s.model.limits = context.Model.ContextLimits
 		s.model.policy = policy
 	}
-	if s.config.HTTP == nil {
+	if s.target().Native() {
 		if _, err := s.inspect(ctx, false); err != nil {
 			s.Stop(err)
 			return err
@@ -817,6 +829,8 @@ func (s *Service) operationHandler(name string) func(context.Context, []byte, in
 		return func(ctx context.Context, raw []byte, sequence int64) ([]byte, error) {
 			return s.broker.Handle(ctx, raw, sequence)
 		}
+	case "engine.source_list", "engine.source_search", "engine.source_read":
+		return s.handleSource
 	default:
 		return nil
 	}

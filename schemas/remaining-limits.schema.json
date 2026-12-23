@@ -33,6 +33,10 @@
     },
     "observation_bytes": {
       "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/integer"
+    },
+    "source_reads": {
+      "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/integer",
+      "description": "Present exactly when the campaign may read a source copy."
     }
   },
   "required": [

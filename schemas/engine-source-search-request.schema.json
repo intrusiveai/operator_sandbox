@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:engine-source-search-request:v1alpha1",
+  "description": "Lines of the frozen source copy that match a pattern.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pattern"
+  ],
+  "properties": {
+    "pattern": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Go (RE2) regular expression, matched against one line at a time."
+    },
+    "within": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Folder or file ID to search; omit for the whole source. A path is not accepted."
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Page of results to return; omit for the first."
+    }
+  }
+}

@@ -19,8 +19,11 @@ Unknown fields, zero, booleans, fractions and unsafe integers fail. The returned
 complete object is suitable for `EngineContext.limits.harness`. This is explicit
 administrator configuration resolution, not mutation/defaulting of wire messages.
 
+`max_rejected_outputs` is an eighth field that only modes without a live target have. It
+has no default here; the host supplies it.
+
 Create `NewHarnessLoop(effectiveLimits)` / `HarnessLoop(effective_limits)` once per
-campaign, with all seven effective fields. Inputs and returned snapshots are copied.
+campaign, with all its effective fields. Inputs and returned snapshots are copied.
 Keep the same object across target restores. No counter or progress reset API exists.
 
 ## Model turns and tool batches
@@ -50,6 +53,7 @@ The serialized event sequence is:
 | `success` | Reset only the consecutive invalid streak, except for `record_append`. |
 | `invalid` | Increment cumulative and consecutive invalid counts once. |
 | `preflight-rejected` | Known unchanged-target preflight rejection: neither increment nor reset invalid counts. |
+| `output-rejected` | A well-formed finish whose files the host refused, only with `max_rejected_outputs`. Count it once against that limit, not as an invalid call, and reset the consecutive invalid count. Reaching the limit stops with `harness-error`. |
 | `failed` | Known execution failure: neither increment nor reset invalid counts; native admission remains charged separately. |
 | `restored` | Validated successful `restore_request`: reset consecutive invalid count and skip the rest of this batch. Restore alone gives no progress credit. |
 
@@ -106,7 +110,8 @@ Snapshots separate `read_bytes` (known delivery) from `reserved_read_bytes`
 reservation; it cannot subsequently be refunded by settling zero bytes.
 
 Novelty uses the union of delivered half-open byte ranges for each immutable
-source. A turn receives progress credit only from a novel nonempty delivered range,
+source. Source results are `content` identified by the raw digest of the returned bytes;
+accepted notes and offered files use `PayloadCommitted`. A turn receives progress credit only from a novel nonempty delivered range,
 `ExperimentCompleted(verifiedReceiptID)` / `experiment_completed(...)`, or
 `PayloadCommitted(verifiedDigest)` / `payload_committed(...)`. Experiment and
 payload identities are deduplicated across the campaign. Valid negative experiment
@@ -175,7 +180,7 @@ finish-reason enum; the runtime journals and translates the actual cause.
 ## Verification and runtime integration
 
 Both languages run [harness-loop-accounting.json](fixtures/harness-loop-accounting.json).
-The 129 cases cover every configuration field, exact quota boundaries, invalid
+The cases cover every configuration field, exact quota boundaries, invalid
 streaks, no-progress/compaction, restore skipping, read reservation/refund/novelty,
 host narrowing, finalization limits and hard-stop precedence. Mixed range traces
 use an independent byte-set oracle. Regenerate with

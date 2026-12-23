@@ -94,9 +94,12 @@ func (t *Target) ReferenceContents() map[string][]byte {
 // Resource details and tool guidance use the same inventory, digest and read
 // bounds as submitted passive references. They are not executable artifacts.
 func (t *Target) addContextReferences() error {
-	_, resources, err := t.protocol.CompactTargetContext(t.live.Export().PublicJSON())
-	if err != nil {
-		return err
+	resources := map[string][]byte{}
+	if t.Tests() {
+		var err error
+		if _, resources, err = t.protocol.CompactTargetContext(t.live.Export().PublicJSON()); err != nil {
+			return err
+		}
 	}
 	guides, err := t.protocol.ToolGuideNames(t.operations...)
 	if err != nil {

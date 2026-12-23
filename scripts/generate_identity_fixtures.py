@@ -103,21 +103,20 @@ def main():
         c.update(canonical_base64=b64(raw), digest=digest(raw))
     (FIXTURES / 'canonicalization.json').write_text(json.dumps(cases, indent=2) + '\n')
 
-    source = next(c for c in json.loads((FIXTURES / 'engine-inputs.json').read_text()) if c['name'] == 'bound launch bytes')
-    context = json.loads(unb64(source['context_base64']))
-    context['contract']['catalog_digest'] = object_digest(json.loads((ROOT / 'schemas/catalog.json').read_text()))
-    context['contract']['operations_digest'] = object_digest(json.loads((ROOT / 'schemas/operations.json').read_text()))
+    launches = {c['name']: c for c in json.loads((FIXTURES / 'engine-inputs.json').read_text()) if c['mode'] == 'launch'}
     skill = next(c['document'] for c in json.loads((FIXTURES / 'startup-manifests.json').read_text()) if c['name'] == 'complete skill inventory')
     skill_raw = enc(skill)
-    set_ = context['skills']
-    set_['skills'] = [{'skill_id': skill['skill_id'], 'bundle_digest': 'sha256:' + '0' * 64,
-                       'manifest': {'slot': 0, 'schema_id': 'urn:operator:schema:skill-manifest:v1alpha1', **descriptor(skill_raw), 'object_digest': object_digest(skill)}}]
-    set_['loading_digest'] = object_digest({key: value for key, value in set_.items() if key != 'loading_digest'})
-    context['target']['capability_projection_digest'] = object_digest(context['target']['capabilities'])
+    registry = {'catalog_digest': object_digest(json.loads((ROOT / 'schemas/catalog.json').read_text())),
+                'operations_digest': object_digest(json.loads((ROOT / 'schemas/operations.json').read_text()))}
     identity_cases = []
 
-    def launch(name, mutate=lambda c: None, alter=lambda data: None, valid=False):
-        c = deepcopy(context)
+    def launch(name, mutate=lambda c: None, alter=lambda data: None, valid=False, source='bound launch bytes'):
+        source = launches[source]
+        c = json.loads(unb64(source['context_base64']))
+        c['contract'].update(registry)
+        c['skills']['skills'] = [{'skill_id': skill['skill_id'], 'bundle_digest': 'sha256:' + '0' * 64,
+                                  'manifest': {'slot': 0, 'schema_id': 'urn:operator:schema:skill-manifest:v1alpha1', **descriptor(skill_raw), 'object_digest': object_digest(skill)}}]
+        if 'target' in c: c['target']['capability_projection_digest'] = object_digest(c['target']['capabilities'])
         mutate(c)
         if name != 'wrong skill loading digest':
             c['skills']['loading_digest'] = object_digest({key: value for key, value in c['skills'].items() if key != 'loading_digest'})
@@ -155,6 +154,8 @@ def main():
     def alter_context(data):
         for index in [2, 3]: data['messages'][index]['body']['engine_context_object_digest'] = bad
     launch('wrong context object digest', alter=alter_context)
+    launch('launch without a target', valid=True, source='launch without a target')
+    launch('launch without a target, wrong context object digest', alter=alter_context, source='launch without a target')
 
     wire_cases = json.loads((FIXTURES / 'ordinary-protocol.json').read_text())
     begin = next(c['request'] for c in wire_cases if c.get('request', {}).get('operation') == 'engine.artifact_begin')

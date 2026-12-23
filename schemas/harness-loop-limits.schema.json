@@ -56,6 +56,12 @@
       "minimum": 1,
       "maximum": 9007199254740991,
       "description": "Administrator omission selects 10 before effective-limit publication."
+    },
+    "max_rejected_outputs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Present exactly in the modes that finish with files. Administrator omission selects 10 before effective-limit publication."
     }
   }
 }
