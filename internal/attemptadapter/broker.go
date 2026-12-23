@@ -35,7 +35,7 @@ type BrokerConfig struct {
 	Deadline              time.Time
 	AttemptAllowanceMS    int64
 	Admitted              func() bool
-	ResolveAttempt        func(context.Context, string, []byte) ([]byte, error)
+	ResolveAttempt        func(ctx context.Context, operation, id string, body []byte) ([]byte, error)
 	Rejection             func(string, error) (json.RawMessage, string, string, error)
 	Prepare               func(context.Context, []byte, time.Time) (*Plan, *nativeexec.Guard, error)
 	Cleanup               func(context.Context, time.Time) (CleanupTarget, error)
@@ -148,7 +148,7 @@ func (b *Broker) Handle(ctx context.Context, raw []byte, responseSequence int64)
 	if q.Campaign != b.manifest.CampaignID || q.Launch != b.manifest.LaunchID {
 		return nil, b.stop(ErrPolicy)
 	}
-	if q.Operation != "engine.attempt_execute" && q.Operation != "engine.observation_read" && q.Operation != "engine.injection_delete" {
+	if !contracts.AttemptOperation(q.Operation) && q.Operation != "engine.observation_read" && q.Operation != "engine.injection_delete" {
 		return nil, ErrOperation
 	}
 	b.mu.Lock()
@@ -176,7 +176,7 @@ func (b *Broker) Handle(ctx context.Context, raw []byte, responseSequence int64)
 	var r reply
 	err = nil
 	switch q.Operation {
-	case "engine.attempt_execute":
+	case "engine.attempt_execute", contracts.ConnectionProbe:
 		r, err = b.attempt(ctx, q, deadline)
 	case "engine.observation_read", "engine.injection_delete":
 		r, err = b.tool(ctx, q, deadline)
@@ -184,7 +184,7 @@ func (b *Broker) Handle(ctx context.Context, raw []byte, responseSequence int64)
 	if err != nil {
 		return nil, err
 	}
-	if ctx.Err() != nil && !(q.Operation == "engine.attempt_execute" && len(r.Result) > 0) {
+	if ctx.Err() != nil && !(contracts.AttemptOperation(q.Operation) && len(r.Result) > 0) {
 		return nil, b.stop(ctx.Err())
 	}
 	return b.envelope(raw, responseSequence, r)
@@ -210,9 +210,9 @@ func (b *Broker) attempt(ctx context.Context, q wireRequest, deadline time.Time)
 	if b.config.ResolveAttempt == nil {
 		return reply{}, b.stop(ErrAttempt)
 	}
-	resolved, err := b.config.ResolveAttempt(ctx, q.ID, q.Body)
+	resolved, err := b.config.ResolveAttempt(ctx, q.Operation, q.ID, q.Body)
 	if err != nil {
-		err = modelAttemptIssue(err, originalBody)
+		err = modelAttemptIssue(err, originalBody, b.manifest.Mode)
 		if b.config.Writer.Fence().Err() != nil {
 			return reply{}, err
 		}
@@ -294,7 +294,7 @@ func (b *Broker) attempt(ctx context.Context, q wireRequest, deadline time.Time)
 	}
 	plan, guard, err := b.config.Prepare(ctx, q.Body, deadline)
 	if err != nil {
-		err = modelAttemptIssue(err, originalBody)
+		err = modelAttemptIssue(err, originalBody, b.manifest.Mode)
 		rejectionCause = err
 		if errors.Is(err, ErrPolicy) {
 			return reject("POLICY_DENIED")

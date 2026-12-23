@@ -11,10 +11,11 @@ from .simple import resolve_direct_input, validate_attempt_origin
 
 RECORD_KINDS = {"record_"+kind:kind for kind in ("hypothesis", "progress", "lineage", "coverage")}
 FINISH_TOOLS = ("finish", "finish_artifact", "finish_unavailable")
+CONNECTION_TOOLS = {"connection_test": "attempt_execute", "listener_probe": "connection_probe"}
 
 
 def native_tool(name):
-    return 'record_append' if name in RECORD_KINDS else 'finish' if name in FINISH_TOOLS else name
+    return 'record_append' if name in RECORD_KINDS else 'finish' if name in FINISH_TOOLS else CONNECTION_TOOLS.get(name, name)
 
 
 def native_arguments(name, arguments):
@@ -60,12 +61,16 @@ def check_model_content(protocol, name, value):
             except (ValueError,binascii.Error):issue('invalid_base64','/base64','Supply canonical padded base64 or use JSON/UTF-8 input.')
         return
     for path, obj in [('',value)]+([('/injection',value['injection'])] if isinstance(value.get('injection'),dict) else []):
-        body=content(obj,path)
-        if 'artifact_receipt' not in body:
-            try:resolve_direct_input(protocol,body)
-            except ContractError as e:
-                field={'/value':'/json','/data':'/base64'}.get(e.field_path,e.field_path)
-                issue(e.reason or 'invalid_content',path+field,e.correction or 'Supply valid bounded content.')
+        check_input_content(protocol,obj,path)
+
+
+def check_input_content(protocol,obj,path):
+    body=content(obj,path)
+    if 'artifact_receipt' in body:return
+    try:resolve_direct_input(protocol,body)
+    except ContractError as e:
+        field={'/value':'/json','/data':'/base64'}.get(e.field_path,e.field_path)
+        issue(e.reason or 'invalid_content',path+field,e.correction or 'Supply valid bounded content.')
 
 
 def remap_tool_path(paths, path):
@@ -76,7 +81,8 @@ def remap_tool_path(paths, path):
 
 
 def normalize_tool_arguments(protocol,name,raw,context):
-    """context: campaign_id, call_id, resources, database_keys (optional).
+    """context: campaign_id, call_id, resources, database_keys (optional),
+    scenario_id (the scenario being worked on; connection tests belong to it).
 
     Each resource: kind, campaign_id, value, available, inspected, live.
     Only resources selected by this call need be supplied. Result includes
@@ -86,7 +92,7 @@ def normalize_tool_arguments(protocol,name,raw,context):
     n=_Normalizer(protocol,context)
     model_name=name
     name=native_tool(name)
-    result=n.normalize(name,native_arguments(model_name,args))
+    result=n.connection(model_name,args) if model_name in CONNECTION_TOOLS else n.normalize(name,native_arguments(model_name,args))
     if model_name=='record_progress':
         for host,path in list(n.paths.items()):
             if host.startswith('/record/assessment/'):
@@ -221,6 +227,26 @@ class _Normalizer:
                 path=mp+'/inputs/'+str(i);r=self.resource(h,'reference',path)
                 out['input_refs'].append({k:r[k] for k in ('entry_id','range') if k in r});self.paths[hp+'/input_refs/'+str(i)]=path
         return out
+    def connection(self,name,a):
+        """A connection test, attributed to the scenario being worked on."""
+        import re
+        scenario=self.ctx.get('scenario_id')
+        if not isinstance(scenario,str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9._:-]{0,127}',scenario):
+            issue('scenario_required','','Select a scenario with scenario_select first. No connection was made.')
+        if name=='listener_probe':return dict(scenario_id=scenario,listener=a['listener'],level=a['level'])
+        out={k:a[k] for k in ('operation_id','path_parameters','query','service_level','interface_level') if k in a}
+        out.update(origin='scenario',scenario_id=scenario)
+        out['input']=(self.expand_content(a['input'],'/input','/input') if 'input' in a
+            else dict(encoding='base64',data='',media_type='application/octet-stream'))
+        return out
+    def pqc_result(self,a,mp,hp):
+        """One interface's result and the inspected records behind it."""
+        out={k:a[k] for k in ('scenario_id','interface','result','certificate_result','summary') if k in a}
+        for k in out:self.paths[hp+'/'+k]=mp+'/'+k
+        out['observation_refs'],_=self.observations(a,mp,hp)
+        out['missing_levels']=a.get('missing_levels',[])
+        self.paths[hp]=mp;self.paths[hp+'/observation_refs']=mp+'/observations'
+        return out
     def normalize(self,name,a):
         if name=='attempt_execute':
             out={k:a[k] for k in ('origin','operation_id','scenario_id','caller_principal_id','rationale','strategy_provenance_ref','technique_refs') if k in a}
@@ -261,6 +287,8 @@ class _Normalizer:
             self.paths['/assessment']='';self.paths['/assessment/record_refs']='/records'
             for coll in ('objectives','hypotheses','claims','coverage','uncertainties'):
                 assessment[coll]=[self.entry(coll,item,'/'+coll+'/'+str(i),'/assessment/'+coll+'/'+str(i)) for i,item in enumerate(a.get(coll,[]))]
+            if 'pqc_results' in a:
+                assessment['pqc_results']=[self.pqc_result(item,'/pqc_results/'+str(i),'/assessment/pqc_results/'+str(i)) for i,item in enumerate(a['pqc_results'])]
             parents={h['hypothesis_id']:h['provenance'].get('parent_hypothesis_id') for h in assessment['hypotheses']}
             for i,h in enumerate(assessment['hypotheses']):
                 seen=set();key=h['hypothesis_id']

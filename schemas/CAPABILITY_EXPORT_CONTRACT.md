@@ -65,7 +65,7 @@ Unknown adapter/native versions fail explicitly; never guess a mapping.
 | `action:injection:<surface>` | One injection action capability, e.g. `action:injection:mcp_tool_result`. Its execution type remains `interceptor.injection/v1alpha1`. |
 | `service:<id>` | A logical service and its safe delivery/selector context. |
 | `file_namespace:<id>` | A logical mutable-file namespace, never its host/container root. |
-| `evidence:<kind>` | One permitted feedback class: `target_output`, `operation_error`, `injection_delivery` or `oracle_outcome`. |
+| `evidence:<kind>` | One permitted feedback class: `target_output`, `operation_error`, `injection_delivery`, `oracle_outcome` or `transport_handshake`. |
 | `feature:snapshots` | The adapter supports target checkpoint creation/restoration. |
 
 References are at most 256 ASCII characters, using the existing ID character set
@@ -243,9 +243,10 @@ the manifest does not define.
 
 Every manifest from that release lists the `transport_handshake` feedback kind
 and the `connection.probe` operation, whether or not it declares a level.
-Recognizing them does not make them available: the public projection currently
-omits them, the level data and the `interceptor-transport` service, whose role is
-`transport`. The files in `fixtures/encryption-levels/` are real exports from an
+The public projection MUST contain each service's `encryption`, the `listeners` with
+their levels, the full definition of every level, the class (`classical`, `pq_hybrid` or
+`pq`) of each key exchange and certificate algorithm, each operation's path parameters
+and query, and the `interceptor-transport` service, whose role is `transport`. The files in `fixtures/encryption-levels/` are real exports from an
 ordinary environment and from Interceptor's PQC reference environment.
 
 ## Application model responses

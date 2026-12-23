@@ -5,8 +5,14 @@ import unittest
 from jsonschema import Draft202012Validator
 from operator_contracts import Protocol, ContractError
 from operator_contracts.model_tools import tool_guidance
+from operator_contracts.pqc import CONNECTION_PROBE
 
 ROOT=Path(__file__).resolve().parents[3]/'schemas'
+
+def attack_operations(protocol):
+    """Every operation an attack simulation permits."""
+    return sorted(op['name'] for op in protocol.operations() if op['name'] != CONNECTION_PROBE)
+
 
 def encoded(value):
     return json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()
@@ -48,7 +54,7 @@ class ModelToolsTest(unittest.TestCase):
                     with self.assertRaises(ContractError):run()
 
     def test_anthropic_selected_catalog_keeps_nested_rules(self):
-        ops=sorted(op['name'] for op in self.protocol.operations())
+        ops=attack_operations(self.protocol)
         for surfaces in ([], ['model_response'], ['database_response','environment_state'],
                          ['database_response','environment_state','mcp_tool_result','model_response','model_tool_result','service_response']):
             tools=json.loads(self.protocol.model_tools('anthropic-messages-text-tools-v1',ops,surfaces))
@@ -155,7 +161,7 @@ class PresentationTest(unittest.TestCase):
 class AdjacentConstraintTest(unittest.TestCase):
     def test_provider_root_exceptions_are_documented_and_other_codecs_keep_rules(self):
         p=Protocol(ROOT)
-        ops=sorted(op['name'] for op in p.operations())
+        ops=attack_operations(p)
         for codec in ('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1','bedrock-converse-text-tools-v1','gemini-text-tools-v1'):
             tools=json.loads(p.model_tools(codec,ops))
             decl=tools[0]['functionDeclarations'] if codec.startswith('gemini') else [t.get('function',t.get('toolSpec',t)) for t in tools]

@@ -1,0 +1,109 @@
+# Post-quantum connection testing
+
+A PQC campaign answers two questions for each encrypted connection of an application:
+does it work with post-quantum key exchange, and does the application refuse anything
+weaker? Interceptor plays the application's services at chosen encryption levels and
+records every handshake. Attack Harness runs the tests and assesses each interface.
+Operator records the facts, checks that the assessment rests on them, and compares it
+with the evidence archive. Operator never gives a PQC result of its own.
+
+Live tests cover connections only, not stored data, signatures or tokens.
+
+## Before you start
+
+You need an Interceptor release with contract 0.6.0 and a matching Attack Harness.
+
+1. **Declare levels in the environment.** Give each service and TLS listener the levels
+   to test: post-quantum only, classical TLS 1.3, TLS 1.2 and, where the protocol starts
+   unencrypted, no encryption. An interface without levels of its own cannot be tested.
+   Set each service's default to a level the application can start with. A classical-only
+   application may not start at all against a database that accepts only PQC.
+2. **Give every operation an input contract.** Operator only calls operations that have
+   one. For an operation without a request body, declare the media type
+   `application/octet-stream` with encoding `bytes`; the test then sends an empty body.
+3. **Rebuild and export.** Rebuild the application wrapper with `interceptor app build`,
+   then [export the capabilities](SUBMISSION.md#administrator-target-selectors-and-capability-export)
+   again.
+4. **Allow the tests in the target profile.** Add `transport_handshake` to the allowed
+   feedback, and one route for each service with levels:
+
+   ```json
+   {"surface": "environment_state",
+    "target": {"service": "interceptor-transport", "collection": "encryption", "key": "orders-db"},
+    "scopes": ["standing"], "placements": ["replace"], "pointers": ["/level"]}
+   ```
+
+   If something is missing, the campaign is refused at launch and the message names it.
+
+Testing a service at a level uses two of the environment's attempts: one for the test and
+one that returns the service to its default. Interceptor allows 200 attempts unless the
+environment sets `limits.max_attempts`. `limits.maximum_probes` limits listener probes.
+
+## Create the bundle
+
+Write down what you require:
+
+```json
+{
+  "api_version": "operator.dev/pqc-requirements/v1alpha1",
+  "accepted_key_exchanges": ["X25519MLKEM768"],
+  "accepted_certificate_algorithms": [],
+  "requirement": "enforced",
+  "interfaces": {
+    "reporting-db": {"requirement": "compatible"},
+    "legacy-cache": {"exclude": "Replaced next quarter."}
+  }
+}
+```
+
+- `requirement` applies to every interface not listed under `interfaces`. `compatible`
+  means post-quantum connections work. `enforced` means weaker ones are refused as well.
+- Without `accepted_key_exchanges`, every post-quantum or hybrid algorithm is accepted.
+- Without `accepted_certificate_algorithms`, certificates are reported but not judged.
+- Under `interfaces`, give an interface a different `requirement`, or leave it out with a
+  reason under `exclude`.
+
+Then create the bundle. No model is involved, and the same inputs give the same file:
+
+```sh
+operatorctl pqc-bundle create --requirements ./pqc-requirements.json \
+  --environment ./environment --output ./pqc-bundle
+operatorctl run --bundle ./pqc-bundle/scenario-bundle.json --environment ./environment \
+  --output ./runs/pqc --wait
+operatorctl report --run ./runs/pqc
+```
+
+The receipt on standard output names the interfaces that will be tested and those that
+will not, with the reason. A bundle written by hand passes the same checks. An
+interface that requires `enforced` needs every downgrade level that applies to it;
+otherwise the bundle is refused and the message names the missing level.
+
+## Results
+
+| Result | Meaning |
+| --- | --- |
+| `not-compatible` | Post-quantum connections fail, and a weaker one shows that the interface works. |
+| `compatible` | Post-quantum connections work, and weaker ones do too. |
+| `enforced` | Post-quantum connections work, and every weaker one that applies was refused. |
+| `inconclusive` | The records do not settle it. The missing tests are listed. |
+
+Operator checks each result when the Harness finishes. It refuses a result without
+records that belong to the interface, and an `enforced` result while a downgrade test is
+missing or a weak connection was recorded. The message names what is missing, and the
+campaign stays open for a correction.
+
+A refused connection is often the wanted result, so it does not end the campaign. The
+attempt counts as finished, and its report row says why the invocation failed.
+
+## Reading the report
+
+For each interface the report shows your requirement, the Harness's assessment, whether
+the requirement is met according to that assessment, and the handshakes in the verified
+evidence archive.
+
+A **conflict** means the archive does not support an `enforced` assessment: it holds a
+weak connection, it is missing, incomplete or not verified, or Interceptor stopped
+recording handshakes at its limit. Look at the archive before relying on that result.
+Connections made outside a test appear only there. An application that keeps a declined
+connection open can also produce its `plaintext_declined` record up to 30 seconds later,
+after the test has returned.

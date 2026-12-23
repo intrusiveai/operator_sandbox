@@ -55,6 +55,11 @@ var conclusionReasons = map[string][2]string{
 	"unknown_input":                {"references", "The input entry is absent from this campaign's input manifest."},
 	"unknown_objective":            {"references", "The objective does not belong to the submitted campaign bundle."},
 	"unknown_scenario":             {"references", "The scenario does not belong to the submitted campaign bundle."},
+	"pqc_result_missing":           {"evidence", "Every scenario needs one result for its interface."},
+	"pqc_result_mismatch":          {"structure", "The result does not match its scenario or the customer's accepted algorithms."},
+	"pqc_evidence_mismatch":        {"evidence", "The cited entry holds no handshake record for the result's interface."},
+	"pqc_test_missing":             {"evidence", "A level in the scenario was neither recorded nor listed as missing."},
+	"pqc_result_unproven":          {"evidence", "The campaign's records do not support an enforced result."},
 	"unknown_surface":              {"references", "The surface is absent from the target capabilities."},
 }
 var conclusionID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)

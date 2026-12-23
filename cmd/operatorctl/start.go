@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/hostrun"
 	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
@@ -25,6 +26,7 @@ type startReceipt struct {
 	APIVersion     string                   `json:"api_version"`
 	StartRequestID string                   `json:"start_request_id"`
 	CampaignID     string                   `json:"campaign_id"`
+	Collection     string                   `json:"collection,omitempty"`
 	RequestDigest  string                   `json:"request_digest"`
 	Phase          string                   `json:"phase"`
 	Submission     string                   `json:"service_submission"`
@@ -34,8 +36,10 @@ type startReceipt struct {
 }
 
 func describeStart(s startrequest.Snapshot, submission string) startReceipt {
-	return startReceipt{"operator.dev/start-observation/v1alpha1", s.Request.Selection.StartRequestID, s.Request.Selection.CampaignID, s.Digest, s.Phase(), submission, s.Accepted, s.Completion, s.Retired}
+	return startReceipt{"operator.dev/start-observation/v1alpha1", s.Request.Selection.StartRequestID, s.Request.Selection.CampaignID, s.Request.Selection.Collection, s.Digest, s.Phase(), submission, s.Accepted, s.Completion, s.Retired}
 }
+
+const invalidCollection = "--collection must be 1 to 128 characters: letters, digits, and . _ : - after the first"
 
 type stringsFlag []string
 
@@ -80,6 +84,7 @@ func startCampaignWith(ctx context.Context, action string, args []string, stdout
 	fresh := f.Bool("new-campaign", false, "select a fresh campaign instead of the saved start")
 	replacement := f.String("system-prompt", "", "replacement prompt file")
 	skillSet := f.String("skill-set", "", "frozen SkillSetManifest file")
+	collection := f.String("collection", "", "your own ID for grouping related campaigns")
 	var skills, appends stringsFlag
 	f.Var(&skills, "skill", "installed skill digest (repeatable)")
 	f.Var(&appends, "system-prompt-append", "prompt extension file (repeatable)")
@@ -89,6 +94,10 @@ func startCampaignWith(ctx context.Context, action string, args []string, stdout
 	}
 	provided := map[string]bool{}
 	f.Visit(func(f *flag.Flag) { provided[f.Name] = true })
+	if provided["collection"] && !campaign.ValidID(*collection) {
+		fmt.Fprintln(stderr, invalidCollection)
+		return 2
+	}
 	if f.NArg() != 0 || (provided["skill-set"] && (*skillSet == "" || provided["skill"])) || *runDir == "" || *config == "" || (provided["system-prompt"] && *replacement == "") || (*replacement != "" && len(appends) > 0) || *timeout <= 0 || *timeout > 10*time.Minute || len(skills) > 16 || len(appends) > 16 {
 		fmt.Fprintln(stderr, "invalid campaign start arguments")
 		return 2
@@ -122,6 +131,9 @@ func startCampaignWith(ctx context.Context, action string, args []string, stdout
 		}
 	} else {
 		selection = hostrun.NewSelection(directory)
+	}
+	if provided["collection"] {
+		selection.Collection = *collection
 	}
 	if provided["skill-set"] {
 		selection.SkillSetFile, err = filepath.Abs(*skillSet)

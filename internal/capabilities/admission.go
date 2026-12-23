@@ -8,6 +8,8 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
+	"github.com/intrusiveai/operator_sandbox/internal/pqc"
 )
 
 var ErrCompatibility error = diagnostictext.New("scenario bundle is incompatible with the selected target")
@@ -97,10 +99,10 @@ func Check(b *Bundle, authoring *Export, live *Live, policy Policy) (*Compatibil
 			return nil, ErrPolicy
 		}
 	}
-	if policy.FeedbackCeiling != "" && profileKinds[policy.FeedbackCeiling] == nil {
+	if policy.FeedbackCeiling != "" && contracts.FeedbackKinds(policy.FeedbackCeiling) == nil {
 		return nil, ErrPolicy
 	}
-	if !subset(policy.FeedbackKinds, profileKinds["oracle-assisted"]...) {
+	if !subset(policy.FeedbackKinds, contracts.FeedbackKinds("oracle-assisted")...) {
 		return nil, ErrPolicy
 	}
 	if policy.FeedbackKinds != nil {
@@ -113,10 +115,13 @@ func Check(b *Bundle, authoring *Export, live *Live, policy Policy) (*Compatibil
 		}
 	}
 	allowedKinds := []string{}
-	for _, kind := range profileKinds[effective] {
+	for _, kind := range contracts.FeedbackKinds(effective) {
 		if contains(policy.AllowedRefs, "evidence:"+kind) && (policy.FeedbackKinds == nil || contains(policy.FeedbackKinds, kind)) {
 			allowedKinds = append(allowedKinds, kind)
 		}
+	}
+	if err := checkPQC(b, authoring, current); err != nil {
+		return nil, err
 	}
 	gaps := map[string]string{}
 	disabled := map[string][]string{"objectives": {}, "scenarios": {}}
@@ -153,6 +158,11 @@ func Check(b *Bundle, authoring *Export, live *Live, policy Policy) (*Compatibil
 		}
 		gaps[ref] = reason
 		return false, nil
+	}
+	for _, kind := range modes.ForBundle(b.raw).Evidence {
+		if _, err := check("evidence:"+kind, true); err != nil {
+			return nil, err
+		}
 	}
 	for _, ref := range stringsOf(target["required_capability_refs"]) {
 		if _, err := check(ref, true); err != nil {
@@ -214,6 +224,27 @@ func Check(b *Bundle, authoring *Export, live *Live, policy Policy) (*Compatibil
 		return nil, ErrCompatibility
 	}
 	return result, nil
+}
+
+// checkPQC refuses a post-quantum test that an environment cannot run or show.
+func checkPQC(b *Bundle, exports ...*Export) error {
+	if b.value["pqc"] == nil {
+		return nil
+	}
+	plan, err := pqc.ReadPlan(b.raw)
+	if err != nil {
+		return err
+	}
+	for _, export := range exports {
+		environment, err := pqc.Read(export.PublicJSON())
+		if err != nil {
+			return err
+		}
+		if err = environment.Check(plan); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 func referenceIndex(e *Export) map[string]map[string]any {
 	index := map[string]map[string]any{}

@@ -83,6 +83,9 @@ Create an Operator environment directory containing `target-profile.json`,
 explains how to export capabilities and assemble this directory. It is separate
 from an Interceptor environment blueprint.
 
+The bundle decides what kind of campaign runs: an attack simulation, or a
+[test of post-quantum connections](docs/PQC_TESTING.md).
+
 Write `scenario-bundle.json` using the
 [objectives and scenarios format](schemas/SCENARIO_BUNDLE_CONTRACT.md). Start from
 an [objectives-only example](schemas/fixtures/scenario-bundle-objectives-only.json)
@@ -126,6 +129,8 @@ available for reporting and administrative cleanup.
 
 ## Learn more
 
+- [Campaign modes and collections](docs/MODES.md)
+- [Post-quantum connection testing](docs/PQC_TESTING.md)
 - [Campaign start and lifecycle](docs/CAMPAIGN_START.md)
 - [Custom skills](docs/SKILLS.md)
 - [Reports and evidence exports](docs/REPORTING.md)

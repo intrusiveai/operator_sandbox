@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
@@ -137,7 +138,7 @@ func (s *NativeSteps) Begin(parent string, p interceptor.PreparedOperation) (Nat
 		return NativeStep{}, false, err
 	}
 	owner, ok := a.records[parent]
-	allowed := ok && owner.State == "admitted" && owner.Dispatched && q.SessionID == owner.Target.SessionID && (q.AttemptID == "" || q.AttemptID == owner.AttemptID)
+	allowed := ok && owner.State == "admitted" && owner.Dispatched && q.SessionID == owner.Target.SessionID && (q.AttemptID == "" || q.AttemptID == owner.AttemptID || strings.HasPrefix(q.AttemptID, owner.AttemptID+"-restore-"))
 	if tool, exists := a.tools[parent]; exists && tool.Operation == "engine.injection_delete" && tool.Result == nil && tool.InjectionID != "" {
 		for _, previous := range a.nativeSteps {
 			if previous.ParentID == parent {

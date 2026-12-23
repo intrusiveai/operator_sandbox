@@ -20,6 +20,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/httptarget"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/nativeexec"
 	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"github.com/intrusiveai/operator_sandbox/internal/preparation"
@@ -59,6 +60,7 @@ type Service struct {
 	sizes                contracts.SizeLimits
 	operationTimeouts    map[string]int64
 	resolvedAttempts     map[string]resolvedAttempt
+	mode                 modes.Mode
 	modelDiagnostic      atomic.Pointer[modelprovider.Diagnostic]
 	conclusionDiagnostic atomic.Pointer[campaign.ConclusionDiagnostic]
 	workflowDiagnostic   atomic.Pointer[campaign.WorkflowDiagnostic]
@@ -131,6 +133,10 @@ func New(ctx context.Context, c Config) (*Service, error) {
 	}
 	w := c.Prepared.Writer()
 	m := w.Manifest()
+	mode, err := modes.Of(m.Mode)
+	if err != nil {
+		return nil, err
+	}
 	parsed, err := c.Prepared.Target().Protocol().ValidateEngineContext(c.Prepared.Context())
 	if err != nil {
 		return nil, err
@@ -192,7 +198,7 @@ func New(ctx context.Context, c Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{sizes: sizes, operationTimeouts: operationpolicy.FromContext(c.Prepared.Context()), config: c, writer: w, attempts: a, gate: make(chan struct{}, 1), operations: operations, deadline: deadline, killDone: make(chan struct{}), terminalDone: make(chan struct{})}
+	s := &Service{mode: mode, sizes: sizes, operationTimeouts: operationpolicy.FromContext(c.Prepared.Context()), config: c, writer: w, attempts: a, gate: make(chan struct{}, 1), operations: operations, deadline: deadline, killDone: make(chan struct{}), terminalDone: make(chan struct{})}
 	s.live.Store(c.Prepared.Target())
 	s.artifacts = newArtifactStore()
 	s.lineage = cloneLineage(nativeLineage{}, "")
@@ -382,6 +388,7 @@ func (s *Service) prepare(ctx context.Context, raw []byte, deadline time.Time) (
 	}
 	in.KnownTurnIDs = append([]string{}, s.lineage.Turns...)
 	in.SessionRevision = view.Session.Revision
+	in.NativeUse = s.attempts.NativeSteps().Used(s.target().Live().Binding().SessionID)
 	in.CreatedAt = time.Now()
 	in.Deadline = deadline
 	// The caller supplies the original whole-attempt deadline, including preparation.
@@ -540,7 +547,7 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 		return reply, rejectionErr
 	}
 	ceiling := s.operationTimeouts[request["operation"].(string)]
-	if request["operation"] == "engine.attempt_execute" {
+	if contracts.AttemptOperation(request["operation"].(string)) {
 		ceiling = min(ceiling, s.target().Profile().Settings().OperationTimeoutMS)
 	}
 	milliseconds, _ := request["timeout_ms"].(json.Number).Float64()
@@ -560,7 +567,7 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 	ctx, operationCancel := context.WithDeadline(ctx, operationDeadline)
 	ctx = modelprovider.WithDeadlineSource(ctx, deadlineSource)
 	defer operationCancel()
-	if request["operation"] == "engine.attempt_execute" {
+	if contracts.AttemptOperation(request["operation"].(string)) {
 		s.writer.Fence().ArmTimeoutReply(ctx, replyDeadline)
 		defer func() {
 			if !s.writer.Fence().Reporting() {
@@ -592,7 +599,7 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 			return nil, attemptadapter.ErrOperation
 		}
 		result, err = handler(ctx, raw, sequence)
-		if err == nil && request["operation"] == "engine.attempt_execute" {
+		if err == nil && contracts.AttemptOperation(request["operation"].(string)) {
 			err = s.rememberAttempt(raw, result)
 		}
 	}
@@ -630,7 +637,7 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 		return nil, err
 	}
 	// Attempt outcome is a host fact, distinct from earlier correctable arguments.
-	if request["operation"] == "engine.attempt_execute" {
+	if contracts.AttemptOperation(request["operation"].(string)) {
 		var reply struct {
 			Error  *attemptadapter.Fault          `json:"error"`
 			Result struct{ Status, Stage string } `json:"result"`
@@ -648,7 +655,7 @@ func (s *Service) Handle(ctx context.Context, raw []byte, sequence int64) ([]byt
 				if reply.Result.Stage == "cleanup" {
 					reason, source = "cleanup_failed", "cleanup"
 				}
-				d := campaign.NewWorkflowDiagnostic(request["operation_id"].(string), source, reply.Result.Stage, reason, "", "attempt_execute", request["call_id"].(string))
+				d := campaign.NewWorkflowDiagnostic(request["operation_id"].(string), source, reply.Result.Stage, reason, "", s.attemptTool(request["operation_id"].(string)), request["call_id"].(string))
 				d.RetainDetails("The target operation result was "+reply.Result.Status+"; failure origin unknown. Inspect its retained execution evidence. The operation will not be replayed.", "", nil)
 				if known := s.WorkflowFailure(); known != nil && (known.Timeout != nil || known.TargetFailure != nil || known.Integration != nil) && known.OperationID == d.OperationID {
 					return result, nil
@@ -806,7 +813,7 @@ func (s *Service) operationHandler(name string) func(context.Context, []byte, in
 		return s.handleSnapshot
 	case "engine.artifact_begin", "engine.artifact_put_part", "engine.artifact_commit":
 		return s.handleArtifact
-	case "engine.attempt_execute", "engine.observation_read", "engine.injection_delete":
+	case "engine.attempt_execute", contracts.ConnectionProbe, "engine.observation_read", "engine.injection_delete":
 		return func(ctx context.Context, raw []byte, sequence int64) ([]byte, error) {
 			return s.broker.Handle(ctx, raw, sequence)
 		}

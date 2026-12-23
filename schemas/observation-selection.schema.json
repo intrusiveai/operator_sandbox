@@ -28,14 +28,15 @@
         "kinds": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 4,
+          "maxItems": 5,
           "uniqueItems": true,
           "items": {
             "enum": [
               "target_output",
               "operation_error",
               "injection_delivery",
-              "oracle_outcome"
+              "oracle_outcome",
+              "transport_handshake"
             ]
           }
         }

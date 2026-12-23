@@ -14,6 +14,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/schemas"
 )
 
@@ -47,6 +48,8 @@ var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[
 type RunManifest struct {
 	APIVersion           string          `json:"api_version"`
 	CampaignID           string          `json:"campaign_id"`
+	Mode                 string          `json:"mode,omitempty"`       // Absent in records of attack simulations made before modes.
+	Collection           string          `json:"collection,omitempty"` // The customer's own label for grouping campaigns.
 	LaunchID             string          `json:"launch_id"`
 	ContainerID          string          `json:"container_id"`
 	InitialRevision      int64           `json:"initial_revision"`
@@ -119,6 +122,9 @@ var installedCatalog = sync.OnceValues(func() (*contracts.Catalog, error) {
 	return contracts.LoadCatalog(schemas.Files)
 })
 
+// ValidID is the rule for campaign and collection IDs.
+func ValidID(s string) bool { return validID(s) }
+
 func validID(s string) bool     { return idPattern.MatchString(s) }
 func validDigest(s string) bool { return digestPattern.MatchString(s) }
 func validTime(s string) bool {
@@ -130,6 +136,12 @@ func (m RunManifest) Validate() error {
 	if m.APIVersion != ManifestVersion || !validID(m.CampaignID) || !validID(m.LaunchID) || !dockerIDPattern.MatchString(m.ContainerID) ||
 		m.InitialRevision < 0 || m.InitialRevision > contracts.MaxSafeInteger || !validTime(m.CreatedAt) ||
 		m.RuntimeProfile != "operator-container/v1" || !versionPattern.MatchString(m.Contract.Version) || len(m.Contract.Version) > 128 {
+		return ErrInvalid
+	}
+	if _, err := modes.Of(m.Mode); err != nil {
+		return err
+	}
+	if m.Collection != "" && !validID(m.Collection) {
 		return ErrInvalid
 	}
 	parts := strings.Split(m.HostPlatform, "/")

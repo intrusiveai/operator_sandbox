@@ -58,6 +58,7 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 	// Retain only the last state of deletion attempts, to avoid replaying a lost
 	// deletion. A successfully completed historical deletion may be restored later.
 	deletions := map[string]string{}
+	deleted := map[string]bool{} // Confirmed in the current session, so final.
 	report, err := a.Inspect(ctx, func(e campaign.Event) error {
 		switch e.Kind {
 		case "campaign.prepared":
@@ -97,6 +98,7 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 			}
 			f.binding = v.Binding
 			deletions = map[string]string{}
+			deleted = map[string]bool{}
 		case "service.native-close-intent":
 			f.closeAttempted = true
 		case "service.native-cleanup-intent":
@@ -133,7 +135,8 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 				}
 				deletions[s.ID] = s.State
 			}
-			if e.Kind != "native.resolved" || s.Operation != "injection.arm" || s.State != campaign.ResultCommitted || s.Outcome != "succeeded" {
+			remove := s.Operation == "injection.delete" && s.SessionID == f.binding.SessionID
+			if e.Kind != "native.resolved" || s.Operation != "injection.arm" && !remove || s.State != campaign.ResultCommitted || s.Outcome != "succeeded" {
 				return nil
 			}
 			raw, err := readParts(a, s.Request)
@@ -141,7 +144,7 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 				return err
 			}
 			p, err := interceptor.ParsePreparedOperation(raw)
-			if err != nil || p.Request().CampaignID != e.CampaignID || p.Request().Operation != "injection.arm" {
+			if err != nil || p.Request().CampaignID != e.CampaignID || p.Request().Operation != s.Operation {
 				return campaign.ErrCorrupt
 			}
 			var q struct {
@@ -149,7 +152,12 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 					Definition struct {
 						ID string `json:"id"`
 					} `json:"definition"`
+					InjectionID string `json:"injection_id"`
 				} `json:"body"`
+			}
+			if json.Unmarshal(raw, &q) == nil && remove {
+				deleted[q.Body.InjectionID] = true
+				return nil
 			}
 			if json.Unmarshal(raw, &q) != nil || !identifier.MatchString(q.Body.Definition.ID) {
 				return campaign.ErrCorrupt
@@ -216,7 +224,9 @@ func loadFacts(ctx context.Context, a *campaign.NativeRecovery) (facts, error) {
 		}
 	}
 	for id := range ids {
-		f.injections = append(f.injections, id)
+		if !deleted[id] {
+			f.injections = append(f.injections, id)
+		}
 	}
 	sort.Strings(f.injections)
 	return f, nil

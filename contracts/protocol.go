@@ -39,7 +39,7 @@ type Protocol struct {
 	operations       map[string]Operation
 	operationsDigest string
 	packageIdentity  *PackageIdentity
-	toolGuides       func() (map[string][]byte, error)
+	toolGuides       func() (map[string]toolGuide, error)
 }
 
 // Catalog is the frozen catalog compiled with this protocol's installed bytes.
@@ -235,7 +235,7 @@ func (p *Protocol) ValidateResponse(request, response []byte) (map[string]any, e
 		if result["purpose"] == "conclusion" {
 			valid = valid && number(artifact["size_bytes"]) <= 1<<20 && artifact["media_type"] == "application/json"
 		}
-	case "engine.attempt_execute":
+	case "engine.attempt_execute", "engine.connection_probe":
 		if id, ok := result["request_id"]; ok {
 			valid = same(id, req["operation_id"])
 		}

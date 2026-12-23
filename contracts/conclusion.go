@@ -35,6 +35,9 @@ func (p *Protocol) ValidateConclusion(raw []byte) (map[string]any, error) {
 			return nil, conclusionIssue("duplicate_entry", "/"+field, "")
 		}
 	}
+	if results, ok := c["pqc_results"].([]any); ok && !uniqueEntries(results, "scenario_id") {
+		return nil, conclusionIssue("duplicate_entry", "/pqc_results", "")
+	}
 	gaps := map[string]bool{}
 	for i, item := range c["uncertainties"].([]any) {
 		gap := item.(map[string]any)

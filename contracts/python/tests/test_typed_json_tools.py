@@ -4,6 +4,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from operator_contracts import Protocol, ContractError
 from operator_contracts.model_tools import tool_guidance, tool_guide_names
+from operator_contracts.pqc import CONNECTION_PROBE
 
 ROOT=Path(__file__).resolve().parents[3]/'schemas'
 UNION=json.dumps({'anyOf':[{'type':k} for k in ('object','array','string','number','integer','boolean','null')]},separators=(',',':'))[1:-1]
@@ -11,8 +12,13 @@ CODECS=('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-
 SURFACES=['database_response','environment_state','mcp_tool_result','model_response','model_tool_result','service_response']
 
 
+def attack_operations(protocol):
+    """Every operation an attack simulation permits."""
+    return sorted(op['name'] for op in protocol.operations() if op['name'] != CONNECTION_PROBE)
+
+
 def declarations(p,codec):
-    tools=json.loads(p.model_tools(codec,sorted(op['name'] for op in p.operations()),SURFACES))
+    tools=json.loads(p.model_tools(codec,attack_operations(p),SURFACES))
     found=tools[0]['functionDeclarations'] if codec=='gemini-text-tools-v1' else [t.get('function',t.get('toolSpec',t)) for t in tools]
     return {d['name']:d.get('parameters',d.get('input_schema',d.get('parametersJsonSchema',d.get('inputSchema',{}).get('json')))) for d in found}
 
@@ -58,7 +64,7 @@ class TypedJSONTools(unittest.TestCase):
 
     def test_json_values_remain_values_for_all_codecs(self):
         p=Protocol(ROOT)
-        ops=sorted(op['name'] for op in p.operations())
+        ops=attack_operations(p)
         for codec in ('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1','bedrock-converse-text-tools-v1','gemini-text-tools-v1'):
             tools=json.loads(p.model_tools(codec,ops,['model_response']))
             declarations=tools[0]['functionDeclarations'] if codec=='gemini-text-tools-v1' else [t.get('function',t.get('toolSpec',t)) for t in tools]

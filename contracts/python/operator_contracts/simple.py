@@ -52,9 +52,9 @@ def normalize_assessment(protocol, raw, binding, finish):
     c = protocol._catalog.validate(ASSESSMENT_SCHEMA, raw, CONCLUSION_LIMIT)
     b = protocol._catalog.validate(CONCLUSION_BINDING_SCHEMA, binding, CONTROL_LIMIT)
     for key in ('objectives','hypotheses','claims','coverage','uncertainties','record_refs'): c.setdefault(key, [])
-    collections = dict(objectives=('attempt_receipt_refs','record_refs'), hypotheses=('objective_refs','attempt_receipt_refs','record_refs'), claims=('attempt_receipt_refs','observation_refs','uncertainty_refs'), coverage=('attempt_receipt_refs',), uncertainties=('observation_refs','input_refs','record_refs'))
+    collections = dict(objectives=('attempt_receipt_refs','record_refs'), hypotheses=('objective_refs','attempt_receipt_refs','record_refs'), claims=('attempt_receipt_refs','observation_refs','uncertainty_refs'), coverage=('attempt_receipt_refs',), uncertainties=('observation_refs','input_refs','record_refs'), pqc_results=('observation_refs','missing_levels'))
     for field, keys in collections.items():
-        for entry in c[field]:
+        for entry in c.get(field, ()):
             for key in keys: entry.setdefault(key, [])
     c.setdefault('status', 'partial')
     c.update(api_version='operator.dev/engine-conclusion/v1alpha2', kind='EngineConclusion', binding=b, finish_reason=finish)

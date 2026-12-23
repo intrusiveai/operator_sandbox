@@ -38,6 +38,7 @@ func Resolve(overrides map[string]int64) (map[string]int64, error) {
 		values[op.Name] = 30000
 	}
 	values["engine.attempt_execute"] = 120000
+	values[contracts.ConnectionProbe] = 120000
 	values["engine.model_generate"] = DefaultModelTimeoutMS
 	for _, name := range []string{"engine.snapshot_request", "engine.restore_request"} {
 		values[name] = 300000

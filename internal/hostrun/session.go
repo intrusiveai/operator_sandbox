@@ -58,6 +58,8 @@ type Receipt struct {
 	StartRequestID string `json:"start_request_id"`
 	ManifestDigest string `json:"run_manifest_digest"`
 	Status         string `json:"status"`
+	Mode           string `json:"mode,omitempty"`
+	Collection     string `json:"collection,omitempty"`
 }
 
 // Session holds a fresh worker and its private resources. Run and Cancel are
@@ -181,7 +183,7 @@ func Prepare(ctx context.Context, c Config) (session *Session, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s.receipt = Receipt{APIVersion: "operator.dev/campaign-start/v1alpha1", CampaignID: launch.Manifest.CampaignID, LaunchID: launch.Manifest.LaunchID, StartRequestID: c.StartRequestID, ManifestDigest: s.writer.ManifestDigest(), Status: "accepted"}
+	s.receipt = Receipt{APIVersion: "operator.dev/campaign-start/v1alpha1", CampaignID: launch.Manifest.CampaignID, LaunchID: launch.Manifest.LaunchID, StartRequestID: c.StartRequestID, ManifestDigest: s.writer.ManifestDigest(), Status: "accepted", Mode: launch.Manifest.Mode, Collection: launch.Manifest.Collection}
 	raw, err := json.Marshal(s.receipt)
 	if err != nil {
 		return nil, err

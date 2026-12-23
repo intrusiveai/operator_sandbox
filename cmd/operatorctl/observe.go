@@ -17,6 +17,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
 )
@@ -37,6 +38,8 @@ type observationReceipt struct {
 	Start                 *startReceipt                  `json:"start,omitempty"`
 	APIVersion            string                         `json:"api_version"`
 	CampaignID            string                         `json:"campaign_id"`
+	Mode                  string                         `json:"mode,omitempty"`
+	Collection            string                         `json:"collection,omitempty"`
 	LaunchID              string                         `json:"launch_id"`
 	ManifestDigest        string                         `json:"run_manifest_digest"`
 	Verified              bool                           `json:"prefix_verified"`
@@ -214,6 +217,9 @@ func observeCampaign(ctx context.Context, action string, args []string, stdout, 
 		if start != nil && start.Completion != nil && start.Completion.Diagnostic != nil && start.Completion.Diagnostic.Workflow.Valid() && (result.WorkflowDiagnostic == nil || start.Completion.Diagnostic.Workflow.HostFinalized) {
 			d := start.Completion.Diagnostic.Workflow
 			result.WorkflowDiagnostic = &d
+		}
+		if mode, err := modes.Of(snapshot.Manifest.Mode); err == nil && snapshot.ManifestDigest != "" {
+			result.Mode, result.Collection = mode.ID, snapshot.Manifest.Collection
 		}
 		result.LaunchID, result.ManifestDigest = snapshot.Manifest.LaunchID, snapshot.ManifestDigest
 		result.Sequence, result.Bytes = snapshot.VerifiedEvents, snapshot.VerifiedBytes

@@ -26,6 +26,8 @@ IDs or counters. Host messages retain their canonical input and assessment shape
 | Tool | Model arguments |
 | --- | --- |
 | attempt_execute | Required origin, operation_id and exactly one json/text/base64/artifact. Scenario origin requires scenario_id; exploratory forbids it. Optional media_type, parent, caller_principal_id, rationale, observations, setup, injection, retain_injections, strategy_provenance_ref, technique_refs. |
+| connection_test | `pqc-testing` only. operation_id; optional input (as the operation declares it), path_parameters, query, service_level (service, level) and interface_level. The host requires at least one of the two levels. |
+| listener_probe | `pqc-testing` only. listener and level. |
 | observation_read | observation; optional offset and max_bytes. |
 | finish | finish_reason, summary, objectives with optional status/hypotheses/claims/coverage/uncertainties/records. finish_artifact and finish_unavailable expose the other forms separately. |
 | artifact_publish | purpose, media_type and exactly one json/text/base64. |

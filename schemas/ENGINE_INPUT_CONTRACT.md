@@ -48,8 +48,12 @@ requests using its installed profile, trusted prompt and tool catalog. The
 provider metadata does not require a shared-interface revision. Unsupported
 conversation formats still fail before model execution.
 
+`mode` names the campaign's mode, `attack-simulation` or `pqc-testing`. A harness MUST
+refuse a mode it does not know. `pqc-testing` requires the bundle's `pqc` block and
+`engine.connection_probe` among the operations; `attack-simulation` permits neither.
+
 Feedback kinds use the order `target_output`, `operation_error`,
-`injection_delivery`, `oracle_outcome`. The allowed list may be empty; otherwise it
+`injection_delivery`, `oracle_outcome`, `transport_handshake`. The allowed list may be empty; otherwise it
 must be an ordered subset permitted by the effective profile. Launch validation
 rejects a profile broader than the bundle requests. The host separately computes
 the effective profile from the native profile and policy, following the

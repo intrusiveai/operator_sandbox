@@ -289,7 +289,7 @@ class Protocol:
         elif name == "engine.artifact_commit":
             _require(result["upload_id"] == body["upload_id"])
             _conclusion_artifact(result)
-        elif name == "engine.attempt_execute":
+        elif name in ("engine.attempt_execute", "engine.connection_probe"):
             if "request_id" in result:
                 _require(result["request_id"] == req["operation_id"])
         elif name == "engine.injection_delete":

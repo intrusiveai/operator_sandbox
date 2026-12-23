@@ -36,7 +36,7 @@ func (p *Protocol) CompactTargetContext(raw []byte) ([]byte, map[string][]byte, 
 		items := []any{}
 		for _, v := range caps[group].([]any) {
 			item := v.(map[string]any)
-			short := copyFields(item, "ref", "operation_id", "service_id", "namespace_id", "kind", "role", "transports", "injection_surfaces", "delivery_status", "maximum_input_bytes")
+			short := copyFields(item, "ref", "operation_id", "service_id", "namespace_id", "kind", "role", "transports", "injection_surfaces", "delivery_status", "maximum_input_bytes", "path_parameters", "query", "encryption")
 			short["details_reference"] = detail(item)
 			if group == "operations" {
 				if d, ok := item["delivery"].(map[string]any); ok {
@@ -60,6 +60,22 @@ func (p *Protocol) CompactTargetContext(raw []byte) ([]byte, map[string][]byte, 
 			items = append(items, short)
 		}
 		out[group] = items
+	}
+	if listeners, ok := caps["listeners"]; ok {
+		out["listeners"] = listeners
+	}
+	if levels, ok := caps["encryption_levels"].([]any); ok {
+		items := []any{}
+		for _, v := range levels {
+			level := v.(map[string]any)
+			short := copyFields(level, "id", "behavior", "min_version", "max_version", "key_exchanges", "certificate", "client_auth")
+			short["details_reference"] = detail(level)
+			items = append(items, short)
+		}
+		out["encryption_levels"] = items
+	}
+	if algorithms, ok := caps["algorithms"]; ok {
+		out["algorithms"] = algorithms
 	}
 	result["capabilities"] = out
 	result["details_deferred"] = true

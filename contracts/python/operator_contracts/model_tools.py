@@ -6,6 +6,19 @@ from .canonical import _canonical_value
 from .schema_ids import MODEL_TOOL_ARGUMENTS_SCHEMA
 
 
+def tool_offered(branch,operations):
+    """Whether a campaign's permitted operations include a tool."""
+    return (all(op in operations for op in branch['x-operator-required-operations'])
+            and not any(op in operations for op in branch.get('x-operator-excluded-operations',())))
+
+
+def add_conditional_properties(branch,parameters,operations):
+    """Declare arguments a tool requires only in campaigns permitting an operation."""
+    for field,rule in sorted(branch.get('x-operator-conditional-properties',{}).items()):
+        if rule['required_operation'] in operations:
+            parameters['properties'][field]=deepcopy(rule['schema']);parameters['required'].append(field)
+
+
 def model_tools(protocol,codec,operations,surfaces=None):
     if surfaces is not None:
         require(type(surfaces) is list and surfaces==sorted(set(surfaces)) and all(s in ('model_tool_result','model_response','mcp_tool_result','service_response','environment_state','database_response') for s in surfaces))
@@ -14,10 +27,11 @@ def model_tools(protocol,codec,operations,surfaces=None):
     document=protocol._catalog._validators[MODEL_TOOL_ARGUMENTS_SCHEMA].schema
     tools=[];declarations=[]
     for branch in document['oneOf']:
-        if not all(op in operations for op in branch['x-operator-required-operations']):continue
+        if not tool_offered(branch,operations):continue
         name=branch['properties']['name']['const'];parameters=deepcopy(branch.get('x-operator-provider-parameters',branch['properties']['arguments']));description=branch['description']
         if codec in ('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1'):
             parameters=deepcopy(branch.get('x-operator-object-root-parameters',parameters))
+        add_conditional_properties(branch,parameters,operations)
         if name=='attempt_execute' and ('engine.injection_delete' not in operations or surfaces==[]):
             for field in ('setup','injection','retain_injections'):parameters['properties'].pop(field,None)
             if 'allOf' in parameters:
@@ -61,6 +75,9 @@ def validate_tool_arguments(protocol,name,raw):
         try: check_model_content(protocol,name,value)
         except ContractError as error:
             if error.reason in ('input_depth_exceeded','direct_input_too_large','invalid_base64','content_choice','invalid_media_type','media_type_required','artifact_media_override'):raise
+    if name=='connection_test' and isinstance(value.get('input'),dict):
+        from .tool_normalization import check_input_content
+        check_input_content(protocol,value['input'],'/input')
     from .schema_diagnostic import selected_error_key
     errors = list(validator.evolve(schema=branch['properties']['arguments']).iter_errors(value))
     if errors:
@@ -75,19 +92,24 @@ def validate_tool_arguments(protocol,name,raw):
     return value
 
 
-def tool_guide_names(protocol):
-    """Every tool-guide reference: one per tool plus its section guides."""
+def tool_guide_names(protocol,operations=None):
+    """Every tool-guide reference: one per tool plus its section guides.
+
+    Permitted operations, when given, limit it to the tools a campaign offers.
+    """
     document=protocol._catalog._validators[MODEL_TOOL_ARGUMENTS_SCHEMA].schema
     names=[]
     for branch in document['oneOf']:
+        if operations is not None and not tool_offered(branch,operations):continue
         tool=branch['properties']['name']['const']
         names+=[tool]+[tool+'.'+section for section in branch.get('x-operator-guides',{})]
     return sorted(names)
 
 
-def tool_guidance(protocol,name):
+def tool_guidance(protocol,name,operations=None):
     """A tool's model-facing declaration and examples, or one section guide.
 
+    Permitted operations, when given, select the arguments a campaign requires.
     Runtime validation of the complete arguments remains authoritative.
     """
     document=protocol._catalog._validators[MODEL_TOOL_ARGUMENTS_SCHEMA].schema
@@ -95,7 +117,9 @@ def tool_guidance(protocol,name):
         tool=branch['properties']['name']['const']
         sections=branch.get('x-operator-guides',{})
         if name==tool:
-            guide = dict(tool=tool,description=branch['description'],arguments=branch['x-operator-provider-parameters'],guidance="Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch.")
+            arguments=deepcopy(branch['x-operator-provider-parameters'])
+            add_conditional_properties(branch,arguments,operations or ())
+            guide = dict(tool=tool,description=branch['description'],arguments=arguments,guidance="Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch.")
             if sections: guide['section_guides']=['tool-guide:'+tool+'.'+section for section in sorted(sections)]
             if 'x-operator-guidance' in branch: guide['examples'] = deepcopy(branch['x-operator-guidance'])
             return _canonical_value(guide,ORDINARY_LIMIT)

@@ -273,6 +273,36 @@
           },
           "metadata": {
             "$ref": "#/$defs/metadata"
+          },
+          "pqc": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "interface",
+              "requirement",
+              "levels"
+            ],
+            "properties": {
+              "interface": {
+                "$ref": "#/$defs/id"
+              },
+              "requirement": {
+                "enum": [
+                  "compatible",
+                  "enforced"
+                ]
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1,
+                "maxItems": 64,
+                "uniqueItems": true
+              }
+            },
+            "description": "One simulated service or application listener, the customer's requirement and the encryption levels to test."
           }
         },
         "required": [
@@ -532,6 +562,69 @@
     },
     "metadata": {
       "$ref": "#/$defs/metadata"
+    },
+    "pqc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accepted_key_exchanges": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            }
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Key exchanges the customer accepts. Omission accepts every algorithm whose class is pq or pq_hybrid."
+        },
+        "accepted_certificate_algorithms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            }
+          },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true,
+          "description": "Certificate algorithms the customer accepts. Empty or omitted means certificates are reported but not judged."
+        },
+        "not_tested": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "interface",
+              "reason"
+            ],
+            "properties": {
+              "interface": {
+                "$ref": "#/$defs/id"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "description": "Interfaces left out of the test, with the reason."
+        }
+      },
+      "description": "Post-quantum cryptography test. Its presence makes the campaign pqc-testing."
     }
   },
   "required": [
@@ -603,5 +696,39 @@
       "minItems": 0,
       "uniqueItems": true
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "pqc"
+        ]
+      },
+      "then": {
+        "properties": {
+          "scenarios": {
+            "minItems": 1,
+            "items": {
+              "required": [
+                "pqc"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "scenarios": {
+            "items": {
+              "not": {
+                "required": [
+                  "pqc"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

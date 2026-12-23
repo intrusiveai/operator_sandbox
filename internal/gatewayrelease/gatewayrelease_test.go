@@ -15,6 +15,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/livequalification"
 	"github.com/intrusiveai/operator_sandbox/internal/modelcodec"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/schemas"
 )
 
@@ -59,11 +60,24 @@ func TestCompatibilityIsStableAndListsEveryForm(t *testing.T) {
 	if err != nil || len(surfaces) == 0 {
 		t.Fatal(surfaces, err)
 	}
-	if f.SchemaVersion != 1 || len(f.Prompts) != 1 || !hex64.MatchString(f.Prompts[0]) || len(first) > 1<<20 {
+	if f.SchemaVersion != 1 || len(f.Prompts) != 1+len(modes.All()) || !hex64.MatchString(f.Prompts[0]) || len(first) > 1<<20 {
 		t.Fatalf("file shape: %+v", f)
+	}
+	for i, mode := range modes.All() {
+		if f.Prompts[i+1] != sum(string(mode.Prompt())) {
+			t.Fatalf("the %s prompt is not listed", mode.ID)
+		}
+	}
+	for _, name := range []string{"connection_test", "listener_probe"} {
+		if len(f.Tools[name]) == 0 {
+			t.Fatalf("%s is not listed", name)
+		}
 	}
 	for name, hashes := range f.Tools {
 		want := 1
+		if name == "finish" {
+			want = 2 // a PQC test also requires pqc_results
+		}
 		if name == "attempt_execute" {
 			want = 1 << len(surfaces) // one per set of surfaces, the empty set included
 		}
@@ -222,12 +236,15 @@ func TestSampleIsTheProbeAndItsReleaseFileListsIt(t *testing.T) {
 
 func TestCampaignSampleIsACampaignsFirstRequest(t *testing.T) {
 	p := protocol(t)
-	prompt := []byte("You conduct authorized campaigns <safely> & carefully.\n")
-	raw, err := CampaignSample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+	mode, err := modes.Of(contracts.ModeAttackSimulation)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := CampaignSample(p, "v0.1.7", "v0.1.7-candidate.12345.1", prompt)
+	raw, err := CampaignSample(p, "v0.1.7", "v0.1.7-candidate.12345.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := CampaignSample(p, "v0.1.7", "v0.1.7-candidate.12345.1")
 	if err != nil || !bytes.Equal(raw, again) {
 		t.Fatal("sample is not stable", err)
 	}
@@ -246,7 +263,7 @@ func TestCampaignSampleIsACampaignsFirstRequest(t *testing.T) {
 	}
 	content, err := SystemPrompt(sample.Request)
 	messages := sample.Request["messages"].([]any)
-	if err != nil || sum(content) != sum(string(prompt)) || len(messages) != 2 || messages[0].(map[string]any)["role"] != "system" ||
+	if err != nil || sum(content) != sum(string(mode.Prompt())) || len(messages) != 2 || messages[0].(map[string]any)["role"] != "system" ||
 		messages[1].(map[string]any)["content"] != OpeningMessage || sample.Request["model"] != "flint" {
 		t.Fatalf("request: %v %v", messages, err)
 	}
@@ -259,7 +276,8 @@ func TestCampaignSampleIsACampaignsFirstRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var f file
-	if err = json.Unmarshal(compatibility, &f); err != nil || len(tools) != len(f.Tools) {
+	// The connection tests belong to the PQC mode, not to an attack campaign.
+	if err = json.Unmarshal(compatibility, &f); err != nil || len(tools) != len(f.Tools)-2 || tools["connection_test"] != "" || tools["listener_probe"] != "" {
 		t.Fatalf("sample has %d of %d tools: %v", len(tools), len(f.Tools), err)
 	}
 	for name, hash := range tools {
@@ -268,11 +286,8 @@ func TestCampaignSampleIsACampaignsFirstRequest(t *testing.T) {
 		}
 	}
 	for _, bad := range [][2]string{{"0.1.7", "v0.1.7"}, {"v0.1.7", "latest"}, {"v0.1.7", ""}} {
-		if _, err := CampaignSample(p, bad[0], bad[1], prompt); err == nil {
+		if _, err := CampaignSample(p, bad[0], bad[1]); err == nil {
 			t.Fatal("accepted versions", bad)
 		}
-	}
-	if _, err := CampaignSample(p, "v0.1.7", "v0.1.7", nil); err == nil {
-		t.Fatal("accepted an empty prompt")
 	}
 }

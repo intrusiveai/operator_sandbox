@@ -62,7 +62,7 @@ func wire(b *Broker, id, op string, body []byte) []byte {
 		// Broker tests supply a trusted resolved-plan fixture. Production resolution
 		// is exercised by campaignservice integration tests with real direct inputs.
 		plan := bytes.Clone(body)
-		b.config.ResolveAttempt = func(context.Context, string, []byte) ([]byte, error) { return bytes.Clone(plan), nil }
+		b.config.ResolveAttempt = func(context.Context, string, string, []byte) ([]byte, error) { return bytes.Clone(plan), nil }
 		var original map[string]any
 		_ = json.Unmarshal(body, &original)
 		body = encode(map[string]any{"origin": "exploratory", "operation_id": original["invocation"].(map[string]any)["operation_id"], "input": map[string]any{"encoding": "json", "value": map[string]any{"fixture_digest": contracts.RawDigest(plan)}}})

@@ -35,6 +35,7 @@
         "engine.artifact_commit",
         "engine.artifact_put_part",
         "engine.attempt_execute",
+        "engine.connection_probe",
         "engine.diagnostic_report",
         "engine.finish",
         "engine.injection_delete",

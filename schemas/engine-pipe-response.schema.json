@@ -35,6 +35,7 @@
         "engine.artifact_commit",
         "engine.artifact_put_part",
         "engine.attempt_execute",
+        "engine.connection_probe",
         "engine.diagnostic_report",
         "engine.finish",
         "engine.injection_delete",
@@ -175,6 +176,40 @@
       "properties": {
         "operation": {
           "const": "engine.attempt_execute"
+        },
+        "result": {
+          "$ref": "urn:operator:schema:engine-attempt-result:v1alpha2"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "urn:operator:schema:operation-error:v1alpha1"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "DEADLINE_EXCEEDED",
+                    "IDEMPOTENCY_CONFLICT",
+                    "INTERNAL_ERROR",
+                    "INVALID_ARGUMENTS",
+                    "LIMIT_EXCEEDED",
+                    "OUTCOME_UNKNOWN",
+                    "POLICY_DENIED",
+                    "STATE_CHANGED",
+                    "UNSUPPORTED_CAPABILITY"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "engine.connection_probe"
         },
         "result": {
           "$ref": "urn:operator:schema:engine-attempt-result:v1alpha2"

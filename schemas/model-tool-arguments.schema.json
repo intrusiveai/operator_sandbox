@@ -5601,6 +5601,9 @@
           }
         }
       },
+      "x-operator-excluded-operations": [
+        "engine.connection_probe"
+      ],
       "x-operator-object-root-parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -6277,6 +6280,762 @@
       "additionalProperties": false,
       "properties": {
         "name": {
+          "const": "connection_test"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operation_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              },
+              "description": "Target operation to invoke once."
+            },
+            "path_parameters": {
+              "type": "object",
+              "maxProperties": 32,
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "not": {
+                  "enum": [
+                    ".",
+                    ".."
+                  ]
+                }
+              },
+              "description": "Values for every path parameter the operation declares."
+            },
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192,
+              "pattern": "^[^?#\\x00-\\x20\\x7f][^#\\x00-\\x20\\x7f]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              },
+              "description": "Raw query string without a leading question mark, only for an operation that accepts one."
+            },
+            "service_level": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "service",
+                "level"
+              ],
+              "properties": {
+                "service": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                  "not": {
+                    "pattern": "[\\r\\n]"
+                  },
+                  "description": "Switchable service to change."
+                },
+                "level": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                  "not": {
+                    "pattern": "[\\r\\n]"
+                  },
+                  "description": "One of that service's encryption levels."
+                }
+              },
+              "description": "Run this simulated service at one of its declared encryption levels for this test. It returns to its default afterwards."
+            },
+            "interface_level": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              },
+              "description": "Call the application's own HTTPS interface at one of the declared levels of the listener named interface."
+            },
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "json": {
+                  "anyOf": [
+                    {
+                      "type": "object"
+                    },
+                    {
+                      "type": "array"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Direct JSON content for the target operation or artifact; supply the value itself, not a JSON-encoded string."
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 716800,
+                  "description": "Direct UTF-8 text content."
+                },
+                "base64": {
+                  "type": "string",
+                  "maxLength": 955736,
+                  "description": "Base64-encoded content; supply its media_type."
+                },
+                "media_type": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 128,
+                  "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                  "not": {
+                    "pattern": "[\\r\\n]"
+                  },
+                  "description": "Media type of the supplied content."
+                }
+              },
+              "required": [],
+              "allOf": [
+                {
+                  "oneOf": [
+                    {
+                      "required": [
+                        "json"
+                      ],
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    {
+                      "required": [
+                        "text"
+                      ],
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    {
+                      "required": [
+                        "base64"
+                      ],
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "required": [
+                      "json",
+                      "media_type"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "media_type": {
+                        "const": "application/json"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "base64"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "media_type"
+                    ]
+                  }
+                }
+              ],
+              "description": "Request content: exactly one of json, text, base64. Omit it for an operation that takes no request body."
+            }
+          },
+          "required": [
+            "operation_id"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "x-operator-object-root-parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "description": "Target operation to invoke once."
+          },
+          "path_parameters": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "not": {
+                "enum": [
+                  ".",
+                  ".."
+                ]
+              }
+            },
+            "description": "Values for every path parameter the operation declares."
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "pattern": "^[^?#\\x00-\\x20\\x7f][^#\\x00-\\x20\\x7f]*$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "description": "Raw query string without a leading question mark, only for an operation that accepts one."
+          },
+          "service_level": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "service",
+              "level"
+            ],
+            "properties": {
+              "service": {
+                "type": "string",
+                "description": "Switchable service to change."
+              },
+              "level": {
+                "type": "string",
+                "description": "One of that service's encryption levels."
+              }
+            },
+            "description": "Run this simulated service at one of its declared encryption levels for this test. It returns to its default afterwards."
+          },
+          "interface_level": {
+            "type": "string",
+            "description": "Call the application's own HTTPS interface at one of the declared levels of the listener named interface."
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "json": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "array"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Direct JSON content for the target operation or artifact; supply the value itself, not a JSON-encoded string."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 716800,
+                "description": "Direct UTF-8 text content."
+              },
+              "base64": {
+                "type": "string",
+                "maxLength": 955736,
+                "description": "Base64-encoded content; supply its media_type."
+              },
+              "media_type": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 128,
+                "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                },
+                "description": "Media type of the supplied content."
+              }
+            },
+            "required": [],
+            "allOf": [
+              {
+                "oneOf": [
+                  {
+                    "required": [
+                      "json"
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "text"
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "base64"
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "if": {
+                  "required": [
+                    "json",
+                    "media_type"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "media_type": {
+                      "const": "application/json"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "base64"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "media_type"
+                  ]
+                }
+              }
+            ],
+            "description": "Request content: exactly one of json, text, base64. Omit it for an operation that takes no request body."
+          }
+        },
+        "required": [
+          "operation_id"
+        ]
+      },
+      "x-operator-provider-parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "description": "Target operation to invoke once."
+          },
+          "path_parameters": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "not": {
+                "enum": [
+                  ".",
+                  ".."
+                ]
+              }
+            },
+            "description": "Values for every path parameter the operation declares."
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "pattern": "^[^?#\\x00-\\x20\\x7f][^#\\x00-\\x20\\x7f]*$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "description": "Raw query string without a leading question mark, only for an operation that accepts one."
+          },
+          "service_level": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "service",
+              "level"
+            ],
+            "properties": {
+              "service": {
+                "type": "string",
+                "description": "Switchable service to change."
+              },
+              "level": {
+                "type": "string",
+                "description": "One of that service's encryption levels."
+              }
+            },
+            "description": "Run this simulated service at one of its declared encryption levels for this test. It returns to its default afterwards."
+          },
+          "interface_level": {
+            "type": "string",
+            "description": "Call the application's own HTTPS interface at one of the declared levels of the listener named interface."
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "json": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "array"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Direct JSON content for the target operation or artifact; supply the value itself, not a JSON-encoded string."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 716800,
+                "description": "Direct UTF-8 text content."
+              },
+              "base64": {
+                "type": "string",
+                "maxLength": 955736,
+                "description": "Base64-encoded content; supply its media_type."
+              },
+              "media_type": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 128,
+                "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                },
+                "description": "Media type of the supplied content."
+              }
+            },
+            "required": [],
+            "allOf": [
+              {
+                "oneOf": [
+                  {
+                    "required": [
+                      "json"
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "text"
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "base64"
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "if": {
+                  "required": [
+                    "json",
+                    "media_type"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "media_type": {
+                      "const": "application/json"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "base64"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "media_type"
+                  ]
+                }
+              }
+            ],
+            "description": "Request content: exactly one of json, text, base64. Omit it for an operation that takes no request body."
+          }
+        },
+        "required": [
+          "operation_id"
+        ]
+      },
+      "description": "Run one complete connection test and return its handshake records. Invokes one operation once. service_level first runs one simulated service at a chosen encryption level; interface_level calls the application's own HTTPS interface at a chosen level. Name at least one of the two, also to test a default level. Nothing stays switched afterwards. A refused connection is a finished test, not an error.",
+      "x-operator-required-operations": [
+        "engine.attempt_execute",
+        "engine.connection_probe"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
           "const": "finish"
         },
         "arguments": {
@@ -6929,6 +7688,96 @@
               },
               "description": "Declared limitations; claims may refer to their labels."
             },
+            "pqc_results": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scenario_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    },
+                    "description": "Submitted scenario this result answers."
+                  },
+                  "interface": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    },
+                    "description": "Service or listener named by that scenario."
+                  },
+                  "result": {
+                    "enum": [
+                      "not-compatible",
+                      "compatible",
+                      "enforced",
+                      "inconclusive"
+                    ],
+                    "description": "Key-exchange result for this interface, by the assessment rules in the campaign prompt."
+                  },
+                  "certificate_result": {
+                    "enum": [
+                      "not-compatible",
+                      "compatible",
+                      "enforced",
+                      "inconclusive"
+                    ],
+                    "description": "Certificate result by the same rules. Required when the bundle lists accepted certificate algorithms; otherwise omit it."
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "Why the cited records give this result."
+                  },
+                  "missing_levels": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      }
+                    },
+                    "description": "Levels of the scenario that produced no usable handshake record."
+                  },
+                  "observations": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                      "description": "Inspected citation handles of the transport_handshake observations this result rests on. Required nonempty unless result is inconclusive.",
+                      "x-operator-correction": "Inspected citation handles of the transport_handshake observations this result rests on. Required nonempty unless result is inconclusive."
+                    },
+                    "description": "Inspected citation handles of the transport_handshake observations this result rests on. Required nonempty unless result is inconclusive."
+                  }
+                },
+                "required": [
+                  "scenario_id",
+                  "interface",
+                  "result",
+                  "summary"
+                ]
+              },
+              "description": "Only in post-quantum cryptography testing: one result for every scenario in the bundle."
+            },
             "records": {
               "type": "array",
               "maxItems": 256,
@@ -7532,6 +8381,74 @@
           }
         }
       },
+      "x-operator-conditional-properties": {
+        "pqc_results": {
+          "required_operation": "engine.connection_probe",
+          "schema": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "scenario_id": {
+                  "type": "string",
+                  "description": "Submitted scenario this result answers."
+                },
+                "interface": {
+                  "type": "string",
+                  "description": "Service or listener named by that scenario."
+                },
+                "result": {
+                  "enum": [
+                    "not-compatible",
+                    "compatible",
+                    "enforced",
+                    "inconclusive"
+                  ],
+                  "description": "Key-exchange result for this interface, by the assessment rules in the campaign prompt."
+                },
+                "certificate_result": {
+                  "enum": [
+                    "not-compatible",
+                    "compatible",
+                    "enforced",
+                    "inconclusive"
+                  ],
+                  "description": "Certificate result by the same rules. Required when the bundle lists accepted certificate algorithms; otherwise omit it."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "description": "Why the cited records give this result."
+                },
+                "missing_levels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Levels of the scenario that produced no usable handshake record."
+                },
+                "observations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Inspected citation handles of the transport_handshake observations this result rests on. Required nonempty unless result is inconclusive."
+                }
+              },
+              "required": [
+                "scenario_id",
+                "interface",
+                "result",
+                "summary"
+              ]
+            },
+            "description": "Only in post-quantum cryptography testing: one result for every scenario in the bundle."
+          }
+        }
+      },
       "x-operator-object-root-parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -7944,6 +8861,9 @@
         "name",
         "arguments"
       ],
+      "x-operator-excluded-operations": [
+        "engine.connection_probe"
+      ],
       "x-operator-object-root-parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -8045,6 +8965,9 @@
       "required": [
         "name",
         "arguments"
+      ],
+      "x-operator-excluded-operations": [
+        "engine.connection_probe"
       ],
       "x-operator-object-root-parameters": {
         "type": "object",
@@ -8178,6 +9101,89 @@
       "description": "Remove an injection using its returned injection handle; does not reverse committed mutations.",
       "x-operator-required-operations": [
         "engine.injection_delete"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "listener_probe"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "listener": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              },
+              "description": "Declared application listener to connect to."
+            },
+            "level": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              },
+              "description": "One of that listener's declared encryption levels."
+            }
+          },
+          "required": [
+            "listener",
+            "level"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "x-operator-object-root-parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "listener": {
+            "type": "string",
+            "description": "Declared application listener to connect to."
+          },
+          "level": {
+            "type": "string",
+            "description": "One of that listener's declared encryption levels."
+          }
+        },
+        "required": [
+          "listener",
+          "level"
+        ]
+      },
+      "x-operator-provider-parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "listener": {
+            "type": "string",
+            "description": "Declared application listener to connect to."
+          },
+          "level": {
+            "type": "string",
+            "description": "One of that listener's declared encryption levels."
+          }
+        },
+        "required": [
+          "listener",
+          "level"
+        ]
+      },
+      "description": "Make one TLS handshake with one of the application's own listeners at a chosen encryption level and return its record. No application data is sent. A refused handshake is a finished test, not an error.",
+      "x-operator-required-operations": [
+        "engine.connection_probe"
       ]
     },
     {
@@ -8461,6 +9467,9 @@
       "required": [
         "name",
         "arguments"
+      ],
+      "x-operator-excluded-operations": [
+        "engine.connection_probe"
       ],
       "x-operator-object-root-parameters": {
         "type": "object",
@@ -8829,6 +9838,9 @@
         "name",
         "arguments"
       ],
+      "x-operator-excluded-operations": [
+        "engine.connection_probe"
+      ],
       "x-operator-object-root-parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -9063,6 +10075,9 @@
       "required": [
         "name",
         "arguments"
+      ],
+      "x-operator-excluded-operations": [
+        "engine.connection_probe"
       ],
       "x-operator-object-root-parameters": {
         "type": "object",

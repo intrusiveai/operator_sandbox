@@ -27,6 +27,7 @@ func TestSelectionRejectsInvalidIdentityAndPromptModesBeforeIO(t *testing.T) {
 			s.SkillDigests = []string{"sha256:" + strings.Repeat("a", 64), "sha256:" + strings.Repeat("a", 64)}
 		},
 		func(s *Selection) { s.AppendFiles = make([]string, 17) },
+		func(s *Selection) { s.Collection = "not a label" },
 	} {
 		s := NewSelection("/tmp/run")
 		change(&s)

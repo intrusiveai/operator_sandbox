@@ -25,7 +25,7 @@ func preparationInvariant(rule string, facts contracts.FailureFacts, cause error
 
 // Remap only known translation paths. Keep arbitrary payload-member paths as
 // data and never parse, repair or infer the submitted value's intended encoding.
-func modelAttemptIssue(cause error, raw []byte) error {
+func modelAttemptIssue(cause error, raw []byte, mode string) error {
 	if diagnostictext.FailureFromError(cause) != nil {
 		return cause
 	}
@@ -38,7 +38,11 @@ func modelAttemptIssue(cause error, raw []byte) error {
 		return cause
 	}
 	paths := map[string]string{"/parent_attempt_receipt_id": "/parent", "/observation_selection": "/observations", "/observation_selection/kinds": "/observations"}
-	for host, model := range map[string]string{"input": "", "injection_input": "/injection"} {
+	direct := "" // attempt_execute takes its content at the top level; connection_test takes it in input.
+	if mode == contracts.ModePQCTesting {
+		direct = "/input"
+	}
+	for host, model := range map[string]string{"input": direct, "injection_input": "/injection"} {
 		input, _ := body[host].(map[string]any)
 		if _, ok := input["artifact_receipt"]; ok {
 			paths["/"+host+"/value"] = model + "/artifact"

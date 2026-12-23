@@ -37,6 +37,37 @@ func TestInterceptorContractEncryptionCapabilities(t *testing.T) {
 	}
 }
 
+// The public document is what a campaign, a bundle author and the Harness see.
+func TestPublicEncryptionLevels(t *testing.T) {
+	e, err := FromNative(catalogForTest(t), encryptionFixture(t, "pqc-reference-export.json"), "pqc-reference")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path := os.Getenv("OPERATOR_WRITE_PUBLIC_FIXTURE"); path != "" {
+		var public any
+		_ = json.Unmarshal(e.PublicJSON(), &public)
+		indented, _ := json.MarshalIndent(public, "", "  ")
+		if err := os.WriteFile(path, append(indented, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Import(catalogForTest(t), encryptionFixture(t, "pqc-reference-public.json"), encryptionFixture(t, "pqc-reference-export.json"), "pqc-reference"); err != nil {
+		t.Fatal("the public fixture is not the projection of the export:", err)
+	}
+	ordinary, err := FromNative(catalogForTest(t), encryptionFixture(t, "ordinary-export.json"), "ordinary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"listeners", "encryption_levels", "algorithms"} {
+		if _, exists := e.projection[key]; !exists {
+			t.Error("missing", key)
+		}
+		if _, exists := ordinary.projection[key]; exists {
+			t.Error("an environment without levels declares", key)
+		}
+	}
+}
+
 func TestEncryptionMetadataRejections(t *testing.T) {
 	service := func(m map[string]any, id string) map[string]any { return discoveryService(m, id) }
 	changes := map[string]func(map[string]any){

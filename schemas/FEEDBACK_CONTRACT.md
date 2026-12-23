@@ -11,8 +11,8 @@ schemas validate structure; these semantic rules also require runtime validation
 `EngineAttemptRequest.observation_selection` is optional; omission means
 `{"mode":"all-permitted"}`. A selected subset uses
 `{"mode":"selected","kinds":["target_output","injection_delivery"]}`.
-The four closed kinds are `target_output`, `operation_error`, `injection_delivery`
-and `oracle_outcome`. Reject unknown/duplicate kinds and empty selected lists
+The five closed kinds are `target_output`, `operation_error`, `injection_delivery`,
+`oracle_outcome` and `transport_handshake`. Reject unknown/duplicate kinds and empty selected lists
 before any target contact. No mode chooses a different feedback profile.
 Selection is part of canonical attempt content and duplicate-effect identity;
 changing it requires a new request/attempt, not mutation of an accepted attempt.
@@ -20,7 +20,7 @@ Operator translates selection into Interceptor AttemptContext using the rules be
 
 | Immutable target profile | Permitted feedback |
 |---|---|
-| `black-box` | Natural target output plus basic invocation status. |
+| `black-box` | Natural target output plus basic invocation status, and the handshake records of the connections the invocation made or received. |
 | `diagnostic` | Black-box plus normalized operation errors and recorded injection-delivery facts. |
 | `oracle-assisted` | Diagnostic feedback plus normalized, attributed outcomes from supported oracle detectors. |
 
@@ -53,12 +53,12 @@ feedback restrictions are explicit gaps, not native profile overrides.
 
 For each accepted attempt:
 
-1. Interpret omitted or `all-permitted` selection as all four known kinds; otherwise
+1. Interpret omitted or `all-permitted` selection as all five known kinds; otherwise
    use the validated selected kinds. Intersect those kinds with `allowed_kinds`.
 2. If the intersection is nonempty, register native AttemptContext with the native
    profile and `{"mode":"selected","kinds":[...]}` containing that intersection
    in the table's order (`target_output`, `operation_error`, `injection_delivery`,
-   `oracle_outcome`). Collect the exact invocation's native observation view.
+   `oracle_outcome`, `transport_handshake`). Collect the exact invocation's native observation view.
 3. If the intersection is empty, omit native `observation_selection` at registration
    and record a host-side decision to skip native `observation.read` and content
    reads for this attempt. Omission is a valid native registration default; it is
@@ -66,7 +66,7 @@ For each accepted attempt:
    a selected-empty list, reject an otherwise valid attempt, or invent a native
    receipt. Return a host receipt and a complete manifest with no entries and the
    category states below. Basic invocation disposition still comes from execution.
-4. Construct all four host category summaries independently of native summaries.
+4. Construct all five host category summaries independently of native summaries.
    A kind outside `allowed_kinds` is `withheld`, with reason
    `effective_feedback_policy`, even if also unselected. An allowed but unselected
    kind is `not_requested`, with reason `selection`. For allowed selected kinds,
@@ -75,7 +75,7 @@ For each accepted attempt:
 
 For example, a diagnostic session with a black-box bundle registers a diagnostic
 AttemptContext selecting only `target_output`. Its native view remains diagnostic;
-Operator publishes a black-box manifest and withholds the other three categories.
+Operator publishes a black-box manifest and withholds the kinds black-box does not permit.
 The native view's `not_requested` states do not override host policy withholding.
 
 ### Projection and subsequent reads

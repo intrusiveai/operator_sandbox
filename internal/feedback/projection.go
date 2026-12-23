@@ -94,13 +94,13 @@ func VerifyView(raw []byte, source Source, p *Policy) (interceptor.ObservationVi
 	if p == nil || !p.Collect() || interceptor.DecodeTypedBody(raw, &v, 256<<10) != nil {
 		return v, ErrFeedback
 	}
-	if v.APIVersion != "interceptor.dev/observation-view/v1alpha2" || v.Hash != interceptor.ObservationViewDigest(v) || v.ReceiptID != interceptor.FeedbackReceiptID(source.SessionID, source.TurnID) || v.CampaignID != source.CampaignID || v.SessionID != source.SessionID || v.AttemptID != source.AttemptID || v.AttemptContextDigest != source.AttemptContextDigest || v.TurnID != source.TurnID || v.FeedbackProfile != p.native || v.SessionRevision != source.SessionRevision || v.Operation.ReceiptID != source.TurnID || !slices.Contains([]string{"SUCCEEDED", "FAILED"}, v.Operation.State) || v.CapturedAt.IsZero() || v.WindowStart.IsZero() || v.WindowEnd.Before(v.WindowStart) || v.CapturedAt.Before(v.WindowEnd) || !slices.Contains([]string{"complete", "partial"}, v.CollectionState) || len(v.Entries) > 64 || len(v.Categories) > len(nativeKinds) || len(v.Observations) > 64 {
+	if v.APIVersion != "interceptor.dev/observation-view/v1alpha2" || v.Hash != interceptor.ObservationViewDigest(v) || v.ReceiptID != interceptor.FeedbackReceiptID(source.SessionID, source.TurnID) || v.CampaignID != source.CampaignID || v.SessionID != source.SessionID || v.AttemptID != source.AttemptID || v.AttemptContextDigest != source.AttemptContextDigest || v.TurnID != source.TurnID || v.FeedbackProfile != p.native || v.SessionRevision != source.SessionRevision || v.Operation.ReceiptID != source.TurnID || !slices.Contains([]string{"SUCCEEDED", "FAILED"}, v.Operation.State) || v.CapturedAt.IsZero() || v.WindowStart.IsZero() || v.WindowEnd.Before(v.WindowStart) || v.CapturedAt.Before(v.WindowEnd) || !slices.Contains([]string{"complete", "partial"}, v.CollectionState) || len(v.Entries) > 64 || len(v.Categories) > len(kinds) || len(v.Observations) > 64 {
 		return v, ErrFeedback
 	}
 	seen := map[string]bool{}
 	states := map[string]string{}
 	for _, c := range v.Categories {
-		if !slices.Contains(nativeKinds, c.Kind) || seen[c.Kind] || !slices.Contains(kinds, c.Kind) && !slices.Contains([]string{"withheld", "not_requested"}, c.State) || !slices.Contains([]string{"available", "empty", "withheld", "not_requested", "unavailable", "partial"}, c.State) {
+		if !slices.Contains(kinds, c.Kind) || seen[c.Kind] || !slices.Contains([]string{"available", "empty", "withheld", "not_requested", "unavailable", "partial"}, c.State) {
 			return v, ErrFeedback
 		}
 		seen[c.Kind] = true
@@ -264,6 +264,9 @@ func normalize(kind string, b []byte, truncated bool, actions map[string]string,
 	if truncated {
 		return nil, nil
 	} // partial JSON is never presented as a fact
+	if kind == contracts.HandshakeKind {
+		return handshakes(b, actions, SourceInterfaceLevel)
+	}
 	// Native diagnostics can contain uint64 event sequences that are deliberately
 	// omitted from the shared projection. Keep their native numeric domain while
 	// selecting only the fields below for the guest.
@@ -320,7 +323,7 @@ func normalize(kind string, b []byte, truncated bool, actions map[string]string,
 
 func safeFailureReason(reason, fallback string) string {
 	switch reason {
-	case "oracle_evaluation_unavailable", "state_oracles_require_post_run_evidence":
+	case "oracle_evaluation_unavailable", "state_oracles_require_post_run_evidence", "recording_boundary_unavailable":
 		return reason
 	}
 	return fallback

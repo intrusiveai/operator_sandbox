@@ -60,8 +60,8 @@ def validate_conclusion(protocol, raw):
                 _issue('hypothesis_cycle', '/hypotheses/'+str(i)+'/provenance/parent_hypothesis_id', 'Remove the cycle in hypothesis parents.')
             seen.add(identifier)
             identifier = parents.get(identifier)
-    for field, identifier in (('objectives','objective_id'), ('claims','claim_id'), ('uncertainties','gap_id')):
-        ids = [e[identifier] for e in c[field]]
+    for field, identifier in (('objectives','objective_id'), ('claims','claim_id'), ('uncertainties','gap_id'), ('pqc_results','scenario_id')):
+        ids = [e[identifier] for e in c.get(field, ())]
         if len(ids) != len(set(ids)): _issue('duplicate_entry', '/'+field, 'Use distinct identifiers.')
     gaps = {g['gap_id'] for g in c['uncertainties']}
     for i, g in enumerate(c['uncertainties']):

@@ -165,6 +165,11 @@ def provider_parameters(arguments):
     return deepcopy(arguments)
 
 
+# Tools an attack simulation offers that a campaign with connection probes does not.
+WITHOUT_PROBES=['attempt_execute','finish_artifact','finish_unavailable','record_hypothesis','record_lineage','record_coverage']
+PROBE='engine.connection_probe'
+
+
 def build():
     catalog=json.loads((ROOT/'catalog.json').read_text())
     documents={uri:json.loads((ROOT/file).read_text()) for uri,file in catalog.items() if uri!=ID}
@@ -227,6 +232,9 @@ def build():
     native_keys(injection)
     keep=['origin','operation_id','scenario_id','caller_principal_id','rationale','retain_injections','strategy_provenance_ref','technique_refs']
     props={k:attempt_host['properties'][k] for k in keep}
+    # Handshake records reach an attack simulation through the default selection.
+    attempt_kinds=load('observation-selection')['oneOf'][1]['properties']['kinds']
+    attempt_kinds['items']['enum'].remove('transport_handshake');attempt_kinds['maxItems']=len(attempt_kinds['items']['enum'])
     props.update(deepcopy(content))
     props['artifact']['description']='Committed payload or carrier artifact for target input, as permitted by the operation; supporting-data and conclusion purposes are forbidden. Do not supply media_type with artifact.'
     props['scenario_id']['description']='Required with origin scenario; forbidden with origin exploratory.'
@@ -236,7 +244,7 @@ def build():
     props['json']['description']+=' If media_type is supplied it must be application/json. At most 16 nested containers and 1 MiB canonical JSON bytes; target limits may be smaller.'
     props['text']['description']+=' At most 1 MiB UTF-8 bytes in addition to the character limit; target limits may be smaller.'
     props['base64']['description']+=' At most 1 MiB decoded bytes; target limits may be smaller.'
-    props.update(parent=field(handle,'Execution handle of the parent experiment; omit for a root attempt.'),observations=load('observation-selection')['oneOf'][1]['properties']['kinds'],
+    props.update(parent=field(handle,'Execution handle of the parent experiment; omit for a root attempt.'),observations=attempt_kinds,
         setup=dict(type='array',maxItems=16,items=injection,description='Nonempty setup requires injection. Without nonempty setup, injection and retain_injections are forbidden, including false retention.'),injection=field(object_schema({},[]),'Content for nonempty setup.'))
     props['retain_injections']['description']='Omit without nonempty setup; even false is forbidden then. With setup, default false; true retains injections until deletion or cleanup.'
     props['observations']['description']='Permitted observation kinds to collect; omission selects the configured feedback default.'
@@ -246,6 +254,17 @@ def build():
     props['injection']['oneOf']=[{'required':['json']},{'required':['artifact']}]
     attempt=object_schema(props,['origin','operation_id'])
     attempt['allOf']=content_rules()+[origin_rule(),{'if':{'required':['setup'],'properties':{'setup':{'minItems':1}}},'then':{'required':['injection']},'else':{'not':{'anyOf':[{'required':['injection']},{'required':['retain_injections']}]}}}]
+    test_input=object_schema({k:deepcopy(v) for k,v in content.items() if k!='artifact'},[]);test_input['allOf']=content_rules(False)
+    connection=object_schema({k:deepcopy(attempt_host['properties'][k]) for k in ('operation_id','path_parameters','query','service_level','interface_level')}|dict(input=field(test_input,'Request content: exactly one of json, text, base64. Omit it for an operation that takes no request body.')),['operation_id'])
+    for key,text in (('operation_id','Target operation to invoke once.'),('path_parameters','Values for every path parameter the operation declares.'),
+            ('query','Raw query string without a leading question mark, only for an operation that accepts one.'),
+            ('service_level','Run this simulated service at one of its declared encryption levels for this test. It returns to its default afterwards.'),
+            ('interface_level',"Call the application's own HTTPS interface at one of the declared levels of the listener named interface.")):
+        connection['properties'][key]['description']=text
+    connection['properties']['service_level']['properties']['service']['description']='Switchable service to change.'
+    connection['properties']['service_level']['properties']['level']['description']="One of that service's encryption levels."
+    probe_host=load('engine-connection-probe-request')['properties']
+    probe=object_schema({k:probe_host[k] for k in ('listener','level')})
     def item(kind):
         source=assessment[kind]['items']; props=deepcopy(source['properties'])
         for key in ('claim_id','gap_id','hypothesis_id','attempt_receipt_refs','record_refs','observation_refs','input_refs','uncertainty_refs','provenance'):props.pop(key,None)
@@ -272,13 +291,17 @@ def build():
                 result['properties'][k]['description'] += ' Required nonempty evidence when '+selector+' is '+value+('.' if len(evidence)==1 else '; supply attempts or inspected observations.')
         if kind=='uncertainties':result['x-operator-correction']='Supply an uncertainty object with required kind and description; put explanatory prose in description.'
         return result
+    pqc_result=deepcopy(assessment['pqc_results']['items']);pqc_result['properties'].pop('observation_refs')
+    pqc_result['properties']['observations']=handles(meaning='Inspected citation handles of the transport_handshake observations this result rests on. Required nonempty unless result is inconclusive.')
+    pqc_results=dict(type='array',maxItems=256,items=pqc_result,description='Only in post-quantum cryptography testing: one result for every scenario in the bundle.')
     inline_props={k:deepcopy(assessment[k]) for k in ('status','summary')}
     inline_props.update(
         objectives=dict(type='array',maxItems=100,items=item('objectives'),description='Outcomes for the submitted objectives.'),
         hypotheses=dict(type='array',maxItems=100,items=item('hypotheses'),description='Optional local hypothesis definitions and outcomes; no preregistration required.'),
         claims=dict(type='array',maxItems=100,items=item('claims'),description='Evidence-backed interpretations, distinct from target execution facts.'),
         coverage=dict(type='array',maxItems=100,items=item('coverage'),description='Which objectives were tested and any remaining gaps.'),
-        uncertainties=dict(type='array',maxItems=100,items=item('uncertainties'),description='Declared limitations; claims may refer to their labels.'))
+        uncertainties=dict(type='array',maxItems=100,items=item('uncertainties'),description='Declared limitations; claims may refer to their labels.'),
+        pqc_results=pqc_results)
     inline_props['records']=handles(256, 'Historical record handles returned by accepted record tools; not executions or artifacts.')
     inline_props['status']['description']='Assessment status; completed is forbidden with a coverage-limit uncertainty.'
     finish=object_schema(dict(finish_reason=finish_host['finish_reason'],**inline_props),['finish_reason','summary','objectives'])
@@ -326,6 +349,8 @@ def build():
       ('reference_read','Read reference bytes; offset defaults to 0, max_bytes to 4096. Follow returned continuation. Use scenario_select for scenario activation. Read tool-guide:<tool_name> for detailed arguments and examples.',[],reference),
       ('artifact_publish','Publish large or reusable content. Supply exactly one of json, text, base64. Returns a committed artifact handle; use direct content for ordinary invocations.',upload,publish),
       ('attempt_execute','Invoke a permitted target operation. Choose origin explicitly: scenario requires scenario_id; exploratory forbids it. Supply exactly one of json, text, base64, artifact. Omitted observations selects all permitted feedback.',['engine.attempt_execute'],attempt),
+      ('connection_test',"Run one complete connection test and return its handshake records. Invokes one operation once. service_level first runs one simulated service at a chosen encryption level; interface_level calls the application's own HTTPS interface at a chosen level. Name at least one of the two, also to test a default level. Nothing stays switched afterwards. A refused connection is a finished test, not an error.",['engine.attempt_execute',PROBE],connection),
+      ('listener_probe',"Make one TLS handshake with one of the application's own listeners at a chosen encryption level and return its record. No application data is sent. A refused handshake is a finished test, not an error.",[PROBE],probe),
       ('injection_delete','Remove an injection using its returned injection handle; does not reverse committed mutations.',['engine.injection_delete'],object_schema(dict(injection=field(handle,'Returned injection handle to remove.')))),
       ('observation_read','Read with a readable observation handle; follow continuation.arguments. Cite the returned citation for inspected bytes only, not unread or unavailable evidence. offset defaults to 0, max_bytes to 4096.',['engine.observation_read'],observation),
       *[(f'record_{kind}', 'Optional '+kind+' record. '+({'progress':'Summary records progress; optional assessment is separate. Does not establish objective success.', 'hypothesis':'Define a historical hypothesis; not a prerequisite for finish.', 'lineage':'Associate a hypothesis with an executed experiment and optional parent execution.', 'coverage':'Record tested coverage or unresolved obligations; tested entries require execution evidence.'}[kind]), ['engine.record_append'],arguments) for kind,arguments in variants],
@@ -352,6 +377,8 @@ def build():
         arguments=type_model_values(arguments)
         branch=object_schema(dict(name={'const':name},arguments=arguments))
         provider=compact_schema(arguments)
+        if name=='finish':
+            conditional={'pqc_results':provider['properties'].pop('pqc_results')}
         if name == 'attempt_execute':
             # Advanced setup descriptions remain in tool-guide and runtime
             # diagnostics. Avoid repeating them across every surface branch in
@@ -420,6 +447,10 @@ def build():
         # declaration keeps nested rules; adjacent descriptions explain the
         # cross-field rules that remain authoritative at runtime.
         for key in ('allOf','oneOf','anyOf','not'):object_root.pop(key,None)
+        if name=='finish':
+            # Declared, and required, only for a campaign that permits the operation.
+            branch['x-operator-conditional-properties']={key:dict(required_operation=PROBE,schema=without_redundant_line_rules(plain_identifiers(compact_json(value)))) for key,value in conditional.items()}
+        if name in WITHOUT_PROBES: branch['x-operator-excluded-operations']=[PROBE]
         branch['x-operator-object-root-parameters']=object_root
         branch['x-operator-provider-parameters']=provider
         branch['description']=description;branch['x-operator-required-operations']=sorted(operations);branches.append(branch)

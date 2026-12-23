@@ -16,6 +16,8 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
+	"github.com/intrusiveai/operator_sandbox/internal/pqc"
 	"github.com/intrusiveai/operator_sandbox/internal/targetprofile"
 )
 
@@ -44,6 +46,8 @@ type Target struct {
 	references       *referenceSet
 	artifacts        map[string]attemptadapter.Artifact
 	scenarioIDs      []string
+	mode             modes.Mode
+	operations       []string
 	instance         string
 	hostPolicy       []byte
 	nativeEvidence   interceptor.EvidenceIdentity
@@ -83,7 +87,15 @@ func Build(in Input) (*Target, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &Target{protocol: in.Protocol, profile: in.Profile, live: live, compatibility: compat, policy: policy, bundle: bundle, authoring: in.Authoring, instance: in.InstanceID, artifacts: map[string]attemptadapter.Artifact{}}
+	t := &Target{protocol: in.Protocol, profile: in.Profile, live: live, compatibility: compat, policy: policy, bundle: bundle, authoring: in.Authoring, instance: in.InstanceID, artifacts: map[string]attemptadapter.Artifact{}, mode: modes.ForBundle(bundle.JSON())}
+	if err = checkLevelRoutes(bundle.JSON(), live, policy); err != nil {
+		return nil, err
+	}
+	for _, op := range in.Protocol.Operations() {
+		if t.mode.Allows(op.Name) && t.AllowsOperationFeatures(op.Name) && (in.Profile.HTTP() == nil || op.Name != "engine.injection_delete") {
+			t.operations = append(t.operations, op.Name)
+		}
+	}
 	t.references, err = prepareReferences(in.Protocol, t.bundle.JSON(), in.References)
 	if err != nil {
 		return nil, err
@@ -131,6 +143,51 @@ func Build(in Input) (*Target, error) {
 	t.hostPolicy, _ = json.Marshal(map[string]any{"target_profile": json.RawMessage(in.Profile.RetainedJSON()), "resolved_policy": json.RawMessage(policy.RecordJSON())})
 	return t, nil
 }
+
+// checkLevelRoutes finds, before anything starts, a service the test must switch
+// but the target profile does not allow to change.
+func checkLevelRoutes(bundle []byte, live *capabilities.Live, policy *attemptadapter.Policy) error {
+	if modes.ForBundle(bundle).ID != contracts.ModePQCTesting {
+		return nil
+	}
+	plan, err := pqc.ReadPlan(bundle)
+	if err != nil {
+		return err
+	}
+	environment, err := pqc.Read(live.Export().PublicJSON())
+	if err != nil {
+		return err
+	}
+	missing := []string{}
+	for _, s := range plan.Scenarios {
+		i, _ := environment.Interface(s.Test.Interface)
+		if !i.Listener && !policy.AllowsLevelSwitch(i.ID) {
+			missing = append(missing, i.ID)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	names, _ := diagnostictext.Safe(strings.Join(missing, ", "), 512)
+	return diagnostictext.New("The target profile has no route that lets Operator change the encryption level of: " + names + ". Add an environment_state route for each one, with service interceptor-transport, collection encryption, the service as key, scope standing, placement replace and pointer /level.")
+}
+
+// injectionSurfaces lists what the model may inject into; empty in modes that
+// choose no injections.
+func (t *Target) injectionSurfaces() []string {
+	surfaces := []string{}
+	if !t.mode.Injections {
+		return surfaces
+	}
+	for _, ref := range t.policy.CapabilityPolicy().SelectableActionRefs {
+		if strings.HasPrefix(ref, "action:injection:") {
+			surfaces = append(surfaces, strings.TrimPrefix(ref, "action:injection:"))
+		}
+	}
+	sort.Strings(surfaces)
+	return surfaces
+}
+func (t *Target) Mode() modes.Mode                { return t.mode }
 func (t *Target) Live() *capabilities.Live        { return t.live }
 func (t *Target) Profile() *targetprofile.Profile { return t.profile }
 func (t *Target) Protocol() *contracts.Protocol   { return t.protocol }
@@ -168,14 +225,8 @@ func (t *Target) Context(template []byte) ([]byte, error) {
 	reg := t.protocol.RegistryDigests()
 	c["contract"] = map[string]any{"version": pin.Version, "digest": pin.Digest, "catalog_digest": reg["catalog_digest"], "operations_digest": reg["operations_digest"]}
 	c["target"] = json.RawMessage(t.live.Export().PublicJSON())
-	surfaces := []string{}
-	for _, ref := range t.policy.CapabilityPolicy().SelectableActionRefs {
-		if strings.HasPrefix(ref, "action:injection:") {
-			surfaces = append(surfaces, strings.TrimPrefix(ref, "action:injection:"))
-		}
-	}
-	sort.Strings(surfaces)
-	c["model"].(map[string]any)["tool_selection"] = map[string]any{"injection_surfaces": surfaces}
+	c["mode"] = t.mode.ID
+	c["model"].(map[string]any)["tool_selection"] = map[string]any{"injection_surfaces": t.injectionSurfaces()}
 	c["references"] = t.references.entries
 	c["artifact_bindings"] = t.references.bindings
 	c["omissions"] = t.references.omissions
@@ -213,7 +264,7 @@ func (t *Target) Persist(w *campaign.Writer, context []byte) (*Stored, error) {
 	digest := func(b []byte, n int) string { d, _ := contracts.CanonicalDigest(b, n); return d }
 	pin, _ := t.protocol.PackageIdentity()
 	reg := t.protocol.RegistryDigests()
-	if m.Target != t.Binding() || m.CampaignID != t.live.CampaignID() || m.InitialRevision != int64(t.live.Binding().RunRevision) || m.HostPolicyDigest != digest(t.hostPolicy, campaign.ManifestLimit) || m.EngineContextDigest != digest(context, contracts.EngineContextLimit) || m.ScenarioBundleDigest != digest(t.bundle.JSON(), contracts.OrdinaryLimit) || m.Contract.Version != pin.Version || m.Contract.Digest != pin.Digest || m.Contract.CatalogDigest != reg["catalog_digest"] || m.Contract.OperationsDigest != reg["operations_digest"] {
+	if mode, err := modes.Of(m.Mode); err != nil || mode.ID != t.mode.ID || m.Target != t.Binding() || m.CampaignID != t.live.CampaignID() || m.InitialRevision != int64(t.live.Binding().RunRevision) || m.HostPolicyDigest != digest(t.hostPolicy, campaign.ManifestLimit) || m.EngineContextDigest != digest(context, contracts.EngineContextLimit) || m.ScenarioBundleDigest != digest(t.bundle.JSON(), contracts.OrdinaryLimit) || m.Contract.Version != pin.Version || m.Contract.Digest != pin.Digest || m.Contract.CatalogDigest != reg["catalog_digest"] || m.Contract.OperationsDigest != reg["operations_digest"] {
 		return nil, ErrPreparation
 	}
 	projected, err := t.Context(context)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -75,6 +76,30 @@ func (p *Protocol) InjectionSurfaces() ([]string, error) {
 	}
 	return nil, ErrCatalog
 }
+
+// toolOffered reports whether a campaign's permitted operations include a tool.
+func toolOffered(branch map[string]any, admitted map[string]bool) bool {
+	for _, op := range branch["x-operator-required-operations"].([]any) {
+		if !admitted[op.(string)] {
+			return false
+		}
+	}
+	excluded, _ := branch["x-operator-excluded-operations"].([]any)
+	return !slices.ContainsFunc(excluded, func(op any) bool { return admitted[op.(string)] })
+}
+
+// addConditionalProperties declares the arguments that a tool requires only in
+// campaigns permitting a particular operation.
+func addConditionalProperties(branch, parameters map[string]any, admitted map[string]bool) {
+	conditional, _ := branch["x-operator-conditional-properties"].(map[string]any)
+	for _, field := range slices.Sorted(maps.Keys(conditional)) {
+		rule := conditional[field].(map[string]any)
+		if admitted[rule["required_operation"].(string)] {
+			parameters["properties"].(map[string]any)[field] = rule["schema"]
+			parameters["required"] = append(parameters["required"].([]any), field)
+		}
+	}
+}
 func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]byte, error) {
 	if len(operations) > 64 {
 		return nil, ErrProtocol
@@ -100,13 +125,7 @@ func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]by
 	declarations := []any{}
 	for _, value := range v.(map[string]any)["oneOf"].([]any) {
 		branch := value.(map[string]any)
-		enabled := true
-		for _, op := range branch["x-operator-required-operations"].([]any) {
-			if !admitted[op.(string)] {
-				enabled = false
-			}
-		}
-		if !enabled {
+		if !toolOffered(branch, admitted) {
 			continue
 		}
 		properties := branch["properties"].(map[string]any)
@@ -120,6 +139,7 @@ func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]by
 				parameters = projected
 			}
 		}
+		addConditionalProperties(branch, parameters.(map[string]any), admitted)
 		if name == "attempt_execute" && (!admitted["engine.injection_delete"] || (surfaces != nil && len(surfaces) == 0)) {
 			// Each declaration is decoded afresh, so narrowing cannot mutate the catalog.
 			props := parameters.(map[string]any)["properties"].(map[string]any)
@@ -206,6 +226,11 @@ func (p *Protocol) ValidateToolArguments(name string, raw []byte) (map[string]an
 			}
 		}
 	}
+	if input, ok := object["input"].(map[string]any); ok && name == "connection_test" {
+		if err := p.checkModelContent(input, "/input"); err != nil {
+			return nil, err
+		}
+	}
 	document, _ := Decode(p.catalog.sources[ModelToolArgumentsSchema], OrdinaryLimit)
 	matched := false
 	for index, value := range document.(map[string]any)["oneOf"].([]any) {
@@ -269,14 +294,17 @@ func (p *Protocol) ModelToolNames() ([]string, error) {
 
 // ToolGuideNames lists every tool-guide reference: one per tool plus the
 // section guides that carry details omitted from model-facing declarations.
-func (p *Protocol) ToolGuideNames() ([]string, error) {
+// Permitted operations, when given, limit it to the tools a campaign offers.
+func (p *Protocol) ToolGuideNames(operations ...string) ([]string, error) {
 	guides, err := p.toolGuides()
 	if err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(guides))
-	for name := range guides {
-		names = append(names, name)
+	for name, guide := range guides {
+		if operations == nil || toolOffered(guide.branch, operationSet(operations)) {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	return names, nil
@@ -284,8 +312,9 @@ func (p *Protocol) ToolGuideNames() ([]string, error) {
 
 // ToolGuidance returns a caller-owned copy of immutable, versioned reference
 // material. Preparing guides once avoids decoding the whole catalog for every
-// reference during repeated engine-context integrity checks.
-func (p *Protocol) ToolGuidance(name string) ([]byte, error) {
+// reference during repeated engine-context integrity checks. Permitted
+// operations, when given, select the arguments that the campaign requires.
+func (p *Protocol) ToolGuidance(name string, operations ...string) ([]byte, error) {
 	guides, err := p.toolGuides()
 	if err != nil {
 		return nil, err
@@ -294,17 +323,37 @@ func (p *Protocol) ToolGuidance(name string) ([]byte, error) {
 	if !ok {
 		return nil, ErrProtocol
 	}
-	return bytes.Clone(guide), nil
+	for op, raw := range guide.conditional {
+		if slices.Contains(operations, op) {
+			return bytes.Clone(raw), nil
+		}
+	}
+	return bytes.Clone(guide.raw), nil
+}
+func operationSet(operations []string) map[string]bool {
+	set := map[string]bool{}
+	for _, op := range operations {
+		set[op] = true
+	}
+	return set
+}
+
+// toolGuide is one prepared guide, and its form in campaigns that permit an
+// operation on which some of the tool's arguments depend.
+type toolGuide struct {
+	branch      map[string]any
+	raw         []byte
+	conditional map[string][]byte
 }
 
 // The cache belongs to this loaded protocol, never a process-wide tool name.
 // Runtime argument validation and capability-specific declarations remain separate.
-func (p *Protocol) loadToolGuides() (map[string][]byte, error) {
+func (p *Protocol) loadToolGuides() (map[string]toolGuide, error) {
 	v, err := Decode(p.catalog.sources[ModelToolArgumentsSchema], OrdinaryLimit)
 	if err != nil {
 		return nil, err
 	}
-	guides := map[string][]byte{}
+	guides := map[string]toolGuide{}
 	for _, item := range v.(map[string]any)["oneOf"].([]any) {
 		branch := item.(map[string]any)
 		props := branch["properties"].(map[string]any)
@@ -328,7 +377,27 @@ func (p *Protocol) loadToolGuides() (map[string][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		guides[name] = raw
+		prepared := toolGuide{branch: branch, raw: raw, conditional: map[string][]byte{}}
+		conditional, _ := branch["x-operator-conditional-properties"].(map[string]any)
+		for _, rule := range conditional {
+			op := rule.(map[string]any)["required_operation"].(string)
+			// Decoded afresh so that the variant cannot change the ordinary guide.
+			source, err := canonicalValue(guide["arguments"], OrdinaryLimit)
+			if err != nil {
+				return nil, err
+			}
+			arguments, err := Decode(source, OrdinaryLimit)
+			if err != nil {
+				return nil, err
+			}
+			addConditionalProperties(branch, arguments.(map[string]any), map[string]bool{op: true})
+			variant := maps.Clone(guide)
+			variant["arguments"] = arguments
+			if prepared.conditional[op], err = canonicalValue(variant, OrdinaryLimit); err != nil {
+				return nil, err
+			}
+		}
+		guides[name] = prepared
 		for section, detail := range sections {
 			entry := map[string]any{"tool": name, "guide": name + "." + section}
 			for k, v := range detail.(map[string]any) {
@@ -337,7 +406,7 @@ func (p *Protocol) loadToolGuides() (map[string][]byte, error) {
 			if raw, err = canonicalValue(entry, OrdinaryLimit); err != nil {
 				return nil, err
 			}
-			guides[name+"."+section] = raw
+			guides[name+"."+section] = toolGuide{branch: branch, raw: raw}
 		}
 	}
 	return guides, nil

@@ -10,6 +10,13 @@
     "campaign_id": {
       "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
     },
+    "mode": {
+      "enum": [
+        "attack-simulation",
+        "pqc-testing"
+      ],
+      "description": "Frozen campaign mode. Harness selects the first message, tools and finish check by it and refuses a mode it does not know."
+    },
     "launch_id": {
       "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
     },
@@ -139,10 +146,11 @@
               "target_output",
               "operation_error",
               "injection_delivery",
-              "oracle_outcome"
+              "oracle_outcome",
+              "transport_handshake"
             ]
           },
-          "maxItems": 4,
+          "maxItems": 5,
           "uniqueItems": true
         }
       },
@@ -311,6 +319,7 @@
   "required": [
     "api_version",
     "campaign_id",
+    "mode",
     "launch_id",
     "run_revision",
     "attempt_index_high_watermark",

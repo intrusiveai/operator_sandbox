@@ -101,6 +101,11 @@ trace('known negative experiment counts once; replay not progress', turn()+start
     step('finish_tool',outcome='success'), step('end_turn',dict(no_progress_turns=0))]+start(1)+[
     step('start_tool',name='attempt_execute'), step('experiment',receipt='receipt-1',result=False),
     step('finish_tool',outcome='success'),step('end_turn',dict(no_progress_turns=1))])
+trace('a connection test and a probe are experiments', turn()+start(1)+[
+    step('start_tool',name='connection_test'), step('experiment',receipt='receipt-1',result=True),
+    step('finish_tool',outcome='success'), step('end_turn',dict(no_progress_turns=0))]+start(1)+[
+    step('start_tool',name='listener_probe'), step('experiment',receipt='receipt-2',result=True),
+    step('finish_tool',outcome='success'),step('end_turn',dict(no_progress_turns=0))])
 trace('first content commitment is progress; duplicates are not', turn()+start(1)+[
     step('start_tool',name='artifact_commit'),step('payload',digest=D1,result=True),
     step('finish_tool',outcome='success'),step('end_turn',dict(no_progress_turns=0))]+start(1)+[

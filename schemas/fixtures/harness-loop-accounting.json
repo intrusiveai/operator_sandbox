@@ -4329,6 +4329,114 @@
     ]
   },
   {
+    "name": "a connection test and a probe are experiments",
+    "mode": "loop",
+    "limits": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10
+    },
+    "steps": [
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 0
+      },
+      {
+        "action": "end_turn",
+        "expected": {},
+        "error": ""
+      },
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "connection_test"
+      },
+      {
+        "action": "experiment",
+        "expected": {},
+        "error": "",
+        "receipt": "receipt-1",
+        "result": true
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "success"
+      },
+      {
+        "action": "end_turn",
+        "expected": {
+          "no_progress_turns": 0
+        },
+        "error": ""
+      },
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "listener_probe"
+      },
+      {
+        "action": "experiment",
+        "expected": {},
+        "error": "",
+        "receipt": "receipt-2",
+        "result": true
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "success"
+      },
+      {
+        "action": "end_turn",
+        "expected": {
+          "no_progress_turns": 0
+        },
+        "error": ""
+      }
+    ]
+  },
+  {
     "name": "first content commitment is progress; duplicates are not",
     "mode": "loop",
     "limits": {

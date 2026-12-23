@@ -55,14 +55,12 @@ func Parse(raw []byte) (*Profile, error) {
 	if interceptor.DecodeTypedBody(raw, &s, Limit) != nil || s.APIVersion != Version || !identifier.MatchString(s.ID) || !identifier.MatchString(s.TargetID) || !slices.Contains([]string{"interceptor/v1", httptarget.Adapter}, s.Adapter) || s.OperationTimeoutMS < 1 || s.OperationTimeoutMS > MaximumOperationTimeoutMS || s.Feedback.MaxAttemptBytes < 0 || s.Feedback.MaxAttemptBytes > 1<<30 || len(s.Scopes.OperationIDs) == 0 || len(s.Scopes.OperationIDs) > 64 || len(s.Scopes.Routes) > 64 || len(s.Scopes.CallerPrincipalIDs) > 64 {
 		return nil, ErrProfile
 	}
-	if !slices.Contains([]string{"black-box", "diagnostic", "oracle-assisted"}, s.Feedback.Ceiling) || s.Feedback.Kinds == nil || len(s.Feedback.Kinds) > 4 {
+	if !slices.Contains([]string{"black-box", "diagnostic", "oracle-assisted"}, s.Feedback.Ceiling) || s.Feedback.Kinds == nil || len(s.Feedback.Kinds) > 5 {
 		return nil, ErrProfile
 	}
-	kinds := []string{"target_output", "operation_error", "injection_delivery", "oracle_outcome"}
-	maxKinds := map[string]int{"black-box": 1, "diagnostic": 3, "oracle-assisted": 4}[s.Feedback.Ceiling]
 	seen := map[string]bool{}
 	for _, kind := range s.Feedback.Kinds {
-		if seen[kind] || !slices.Contains(kinds[:maxKinds], kind) {
+		if seen[kind] || !slices.Contains(contracts.FeedbackKinds(s.Feedback.Ceiling), kind) {
 			return nil, ErrProfile
 		}
 		seen[kind] = true

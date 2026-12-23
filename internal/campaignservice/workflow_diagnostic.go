@@ -233,7 +233,7 @@ func (s *Service) recordAttemptTimeout(operationID, callID string, raw []byte) e
 	if json.Unmarshal(raw, &r) != nil || r.Timeout == nil {
 		return nil
 	}
-	d := campaign.NewWorkflowDiagnostic(operationID, "operator", r.Stage, "attempt_timeout", "", "attempt_execute", callID)
+	d := campaign.NewWorkflowDiagnostic(operationID, "operator", r.Stage, "attempt_timeout", "", s.attemptTool(operationID), callID)
 	d.AttemptID = r.AttemptID
 	d.Timeout = r.Timeout
 	d.Invocation = r.Invocation
@@ -277,7 +277,7 @@ func (s *Service) recordTargetFailure(operationID, callID string, failure *campa
 	case "injection.delete":
 		source, stage, reason = "cleanup", "cleanup", "cleanup_failed"
 	}
-	d := campaign.NewWorkflowDiagnostic(operationID, source, stage, reason, "", "attempt_execute", callID)
+	d := campaign.NewWorkflowDiagnostic(operationID, source, stage, reason, "", s.attemptTool(operationID), callID)
 	d.TargetFailure = failure
 	if !d.Valid() {
 		return ErrService
