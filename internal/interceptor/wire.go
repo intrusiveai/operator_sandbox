@@ -59,6 +59,7 @@ var operations = map[string]bool{
 	"session.owner": true, "session.status": true, "operation.status": true, "capabilities.read": true,
 	"artifact.register": true, "artifact.read": true, "attempt.register": true, "injection.arm": true, "injection.delete": true,
 	"application.invoke": true, "observation.read": true, "observation.content.read": true, "snapshot.create": true,
+	"connection.probe": true,
 }
 
 // PrepareOperation computes the raw native body digest. Outer whitespace is

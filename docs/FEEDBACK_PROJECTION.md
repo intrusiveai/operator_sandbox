@@ -12,6 +12,9 @@ the selected permitted kinds.
 `VerifyView` checks the native typed hash, original campaign/session/attempt/turn,
 context digest, session revision, capture window and closed feedback vocabulary.
 Native JSON integer and hash rules remain separate from shared JCS rules.
+Interceptor reports a category for every kind it knows in every view. A kind that
+Operator does not project, currently `transport_handshake`, is accepted only when
+the view says it was withheld or not requested.
 `Assembly` verifies bounded sequential chunks and the complete artifact hash
 before making bytes available.
 

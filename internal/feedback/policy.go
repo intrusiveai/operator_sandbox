@@ -13,6 +13,10 @@ var ErrFeedback = errors.New("invalid native feedback or receipt binding")
 var ErrRead = errors.New("feedback handle, permission or byte range is invalid")
 var kinds = []string{"target_output", "operation_error", "injection_delivery", "oracle_outcome"}
 
+// nativeKinds is every category Interceptor reports in a view. It always reports
+// all of them, so one Operator never requests must be not_requested or withheld.
+var nativeKinds = append(slices.Clone(kinds), "transport_handshake")
+
 type Policy struct {
 	native, effective string
 	allowed, selected []string

@@ -70,6 +70,7 @@ type evidenceConsumed struct {
 	Tokens           int64 `json:"tokens"`
 	SnapshotAttempts int64 `json:"snapshot_attempts"`
 	SnapshotBytes    int64 `json:"snapshot_bytes"`
+	Probes           int64 `json:"probes,omitempty"`
 }
 
 type evidenceMetadata struct {

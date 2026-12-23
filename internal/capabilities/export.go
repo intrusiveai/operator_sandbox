@@ -80,6 +80,9 @@ func FromNative(catalog *contracts.Catalog, raw []byte, targetID string) (*Expor
 		}
 	}
 	for _, svc := range records(source["services"]) {
+		if svc["role"] == "transport" {
+			continue // Level switching has no Harness operation in this contract.
+		}
 		item := map[string]any{"ref": "service:" + svc["id"].(string), "service_id": svc["id"], "transports": sorted(stringsOf(svc["transports"])), "injection_surfaces": sorted(stringsOf(svc["injection_surfaces"]))}
 		copyFields(item, svc, "kind", "role", "implementation", "response_mode", "mcp", "endpoints", "creatable_collections", "database_tables")
 		for key, id := range map[string]string{"endpoints": "id", "creatable_collections": "collection", "database_tables": "id"} {

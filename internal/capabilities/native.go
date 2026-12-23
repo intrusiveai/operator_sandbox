@@ -132,10 +132,10 @@ func validNative(n *nativeManifest) bool {
 	if !allowed(n.Target.Interface, "http", "command", "stdio", "repl", "code") || len(n.FeedbackProfiles) == 0 || !uniqueIDs(n.FeedbackProfiles) || !subset(n.FeedbackProfiles, "black-box", "diagnostic", "oracle-assisted") {
 		return false
 	}
-	if n.Feedback.ViewVersion != "interceptor.dev/observation-view/v1alpha2" || !subset(n.Feedback.SelectionModes, "all-permitted", "selected") || !subset(n.Feedback.Kinds, profileKinds["oracle-assisted"]...) || n.Feedback.MaximumChunkBytes < 1 || n.Feedback.MaximumChunkBytes > 262144 || n.Feedback.MaximumEntries < 1 || n.Feedback.MaximumEntries > 64 {
+	if n.Feedback.ViewVersion != "interceptor.dev/observation-view/v1alpha2" || !subset(n.Feedback.SelectionModes, "all-permitted", "selected") || !subset(n.Feedback.Kinds, nativeFeedbackKinds...) || n.Feedback.MaximumChunkBytes < 1 || n.Feedback.MaximumChunkBytes > 262144 || n.Feedback.MaximumEntries < 1 || n.Feedback.MaximumEntries > 64 {
 		return false
 	}
-	if !subset(n.CrossVMOperations, "application.invoke", "artifact.read", "artifact.register", "attempt.register", "capabilities.read", "injection.arm", "injection.delete", "observation.content.read", "observation.read", "operation.status", "session.owner", "session.status", "session.stop", "snapshot.create") {
+	if !subset(n.CrossVMOperations, "application.invoke", "artifact.read", "artifact.register", "attempt.register", "capabilities.read", "connection.probe", "injection.arm", "injection.delete", "observation.content.read", "observation.read", "operation.status", "session.owner", "session.status", "session.stop", "snapshot.create") {
 		return false
 	}
 	surfaces := []string{"model_tool_result", "model_response", "service_response", "mcp_tool_result", "environment_state", "database_response"}
@@ -176,10 +176,10 @@ func validNative(n *nativeManifest) bool {
 	ids = nil
 	for _, svc := range n.Services {
 		ids = append(ids, svc.ID)
-		if !allowed(svc.Kind, "fixture_http", "stateful_http", "mcp_http", "oidc", "http_sink", "postgresql") || !allowed(svc.Role, "environment", "identity", "attacker") || !allowed(svc.Implementation, "", "generic") || !allowed(svc.ResponseMode, "", "static", "dynamic") || !subset(svc.Transports, "http", "https", "postgresql+tls") || !subset(svc.InjectionSurfaces, surfaces...) {
+		if !allowed(svc.Kind, "fixture_http", "stateful_http", "mcp_http", "oidc", "http_sink", "postgresql", "tls_endpoint", "grpc_fixture", "mysql", "ldap", "kafka", "redis", "mongodb", "transport_state") || !allowed(svc.Role, "environment", "identity", "attacker", "transport") || !allowed(svc.Implementation, "", "generic") || !allowed(svc.ResponseMode, "", "static", "dynamic") || !subset(svc.Transports, nativeTransports...) || !subset(svc.InjectionSurfaces, surfaces...) {
 			return false
 		}
-		if !validDatabaseService(svc) {
+		if !validDatabaseService(svc) || (svc.Kind == "transport_state") != (svc.Role == "transport") {
 			return false
 		}
 		endpoints := []string{}
@@ -219,7 +219,61 @@ func validNative(n *nativeManifest) bool {
 	if !subset(n.Network.DNS.RecordTypes, "A") || !allowed(n.Network.DNS.UnknownPolicy, "", "nxdomain", "refused") || !allowed(n.Network.HTTPS.TrustMode, "", "auto", "bundle", "application-managed") || !allowed(n.Network.HTTPS.MinimumVersion, "", "TLS1.2") {
 		return false
 	}
+	if !validEncryption(n) {
+		return false
+	}
 	return n.Limits.MaximumAttempts > 0 && n.Limits.MaximumArtifacts > 0 && n.Limits.MaximumArtifactBytes > 0 && n.Limits.MaximumInvocations > 0 && n.Limits.MaximumSnapshots >= 0
+}
+
+// nativeFeedbackKinds is every kind Interceptor may advertise. Operator passes
+// on only those in profileKinds; the rest are accepted here and not projected.
+var nativeFeedbackKinds = append(append([]string{}, profileKinds["oracle-assisted"]...), "transport_handshake")
+
+var nativeTransports = func() []string {
+	result := []string{"http", "https", "postgresql+tls"}
+	for _, protocol := range []string{"grpc", "mysql", "ldap", "kafka", "redis", "mongodb", "tls"} {
+		result = append(result, protocol, protocol+"+tls")
+	}
+	return result
+}()
+
+// validEncryption checks that every level a service or listener names is defined
+// once in the manifest. It says nothing about whether a level is acceptable.
+func validEncryption(n *nativeManifest) bool {
+	levels := []string{}
+	if t := n.Network.Transport; t != nil {
+		for _, algorithm := range append(append([]TransportAlgorithm{}, t.KeyExchanges...), t.CertificateAlgorithms...) {
+			if algorithm.Name == "" || !allowed(algorithm.Class, "classical", "pq_hybrid", "pq") {
+				return false
+			}
+		}
+		for _, level := range t.Levels {
+			if !allowed(level.Behavior, "", "negotiate", "withhold", "refuse") || !allowed(level.ClientAuth, "", "none", "request", "require") {
+				return false
+			}
+			levels = append(levels, level.ID)
+		}
+	}
+	if !uniqueIDs(levels) {
+		return false
+	}
+	valid := func(e *EncryptionCapability) bool {
+		return e == nil || len(e.Levels) > 0 && uniqueIDs(e.Levels) && subset(e.Levels, levels...) && contains(e.Levels, e.Default)
+	}
+	interfaces := []string{}
+	for _, svc := range n.Services {
+		if !valid(svc.Encryption) {
+			return false
+		}
+		interfaces = append(interfaces, svc.ID)
+	}
+	for _, listener := range n.Listeners {
+		if !valid(listener.Encryption) || !allowed(listener.Protocol, "https", "grpc", "tls") {
+			return false
+		}
+		interfaces = append(interfaces, listener.ID)
+	}
+	return uniqueIDs(interfaces) && n.Limits.MaximumProbes >= 0
 }
 
 // Database policy fields are public eligibility, never credentials or SQL.
