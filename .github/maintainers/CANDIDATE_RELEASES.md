@@ -490,7 +490,8 @@ gate; the script uses controlled local model replies without paid model calls.
 `scripts/qualify_pqc.py` runs full PQC campaigns in the same way: the installed
 Operator, a Harness image in local Docker and a real Interceptor session for each
 application of Interceptor's `examples/pqc-reference`. It compares every result with
-what that application is known to do, and takes about nine minutes:
+what that application is known to do, has each campaign analyzed for a report, and takes
+about ten minutes:
 
 ```sh
 .venv/bin/python scripts/qualify_pqc.py --operator-archive OPERATOR.tar.gz \

@@ -3,9 +3,9 @@
 
 Runs the installed Operator command, a local Attack Harness image and a real
 Interceptor session for each application policy, and compares what the campaign
-concluded with what that application is known to do. Only the model is scripted:
-it tests what the Harness lists and draws its result from the records it is
-shown. No cloud or model provider is called. Run on an otherwise idle host.
+concluded with what that application is known to do. It then has the campaign
+analyzed for a report. Only the model is scripted: it tests what the Harness lists
+and draws its result from the records it is shown. No cloud or model provider is called. Run on an otherwise idle host.
 """
 import argparse
 from contextlib import closing
@@ -38,6 +38,7 @@ class PQCModel(ModelFixture):
         super().__init__(cert, key)
         self.incomplete, self.refusal = incomplete, None
         self.citations, self.outcomes, self.last = {}, {}, None
+        self.facts = None  # Set once the campaign is over: what the report must cover.
 
     def call(self, name, arguments):
         self.last = f'{name}-{self.turns}'
@@ -56,8 +57,34 @@ class PQCModel(ModelFixture):
                 weak = True
         return ('compatible' if weak else 'enforced') if strong else 'not-compatible'
 
+    def analyze(self, request):
+        """Writes the analysis part of the report from Operator's facts."""
+        shown = [m for m in request['messages'] if m['role'] == 'tool' and m['tool_call_id'] == self.last]
+        result = json.loads(shown[0]['content']) if shown else {}
+        if result.get('status') == 'error' or result.get('diagnostic'):
+            raise ValueError('the analysis was refused: ' + json.dumps(result)[:2000])
+        if not self.last:
+            return self.call('source_list', {})
+        if self.last.startswith('source_list'):
+            self.file = next(f['id'] for f in result['entries'] if f['path'] == 'campaign.json')
+            return self.call('source_read', {'file': self.file, 'first_line': 1, 'last_line': 5})
+        if self.last.startswith('source_read'):
+            said = lambda text: [{'text': text, 'sources': [{'file': self.file, 'first_line': 1, 'last_line': 5}]}]
+            untested = self.facts['untested_scenarios']
+            return self.call('artifact_publish', {'purpose': 'supporting-data', 'media_type': 'application/json', 'json': {
+                'overview': said('Every listed interface was tested.'),
+                'scenarios': [{'scenario_id': name, 'result': 'not-tested' if name in untested else 'supported', 'tried': said('Each level.'),
+                               'observed': [] if name in untested else said('See the handshake records.'), 'meaning': said('See the PQC results.'),
+                               'recommendations': []} for name in (s['scenario_id'] for s in self.facts['requested_scenarios'])],
+                'objectives': [{'objective_id': 'pqc-assessment', 'outcome': 'inconclusive' if self.refusal else 'supported',
+                                'reasons': said('See the PQC results.')}],
+                'other_tests': [], 'limitations': []}})
+        return self.call('finish_outputs', {'outputs': [{'name': 'report.json', 'artifact': result['artifact']}]})
+
     def reply(self, request):
         self.turns += 1
+        if self.facts:
+            return self.analyze(request)
         task = next(t for t in (json.loads(m['content']) for m in request['messages']
                                 if m['role'] == 'user' and m['content'].startswith('{')) if 'scenario_index' in t)
         active, levels = task.get('active_scenario'), task.get('active_scenario_levels', [])
@@ -201,7 +228,17 @@ def campaign(case, args, work, output, runtime, image):
             if finished.returncode or exported.returncode:
                 raise RuntimeError(f'campaign exit {finished.returncode}, export exit {exported.returncode}; model: {model.failures}\n'
                                    + (finished.stderr + exported.stderr)[-6000:])
-            problems = check(case, expected, json.loads((output / 'campaign/result-manifest.json').read_text()), model)
+            facts = json.loads((output / 'campaign/result-manifest.json').read_text())
+            problems = check(case, expected, facts, model)
+            model.facts, model.last = facts, None
+            reported = subprocess.run([str(operator), 'report', '--run', str(work / 'run'), '--output', str(output / 'report')],
+                                      text=True, capture_output=True, timeout=300)
+            if reported.returncode:
+                raise RuntimeError(f'report exit {reported.returncode}; model: {model.failures}\n' + reported.stderr[-6000:])
+            recorded = json.loads((output / 'report/report.json').read_text())['recorded']
+            results = lambda found: {i['interface']: i['harness_assessment']['result'] for i in found['pqc']['interfaces']}
+            if results(recorded) != results(facts):
+                problems.append(f'the report holds other results: {results(recorded)}')
             save(output / 'checks.json', {'case': case, 'expected': expected, 'model_calls': model.turns, 'refusal': model.refusal, 'problems': problems})
             return problems
     finally:
