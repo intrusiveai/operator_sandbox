@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:operator:schema:review-common:v1alpha1",
-  "description": "Parts shared by every review document. Operator adds the fields marked readOnly.",
+  "description": "Parts shared by the review documents and the analysis in a campaign report. Operator adds the fields marked readOnly.",
   "$defs": {
     "id": {
       "type": "string",
@@ -33,7 +33,7 @@
       }
     },
     "source": {
-      "description": "The code that was reviewed.",
+      "description": "What the model worked from: the masked copy of the source, or a campaign's records.",
       "type": "object",
       "additionalProperties": false,
       "required": ["digest", "files"],

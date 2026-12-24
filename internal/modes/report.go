@@ -6,14 +6,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/intrusiveai/operator_sandbox/contracts"
-	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/source"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 const (
@@ -22,7 +20,6 @@ const (
 	analysisSchema = "urn:operator:schema:campaign-analysis:v1alpha1"
 	notTested      = "not-tested"
 	excerptLimit   = 4 << 20
-	reportLimit    = 64 << 20
 	recordMaterial = "campaign"
 )
 
@@ -56,30 +53,12 @@ func ReportWork(task Task, facts any, records map[string]string) (*Work, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err = fits(recordSchema, "the campaign's facts", recorded.Content, materialLimit); err != nil {
+	if err = outputs.Fits(recordSchema, "the record of the campaign", recorded.Content, materialLimit); err != nil {
 		return nil, err
 	}
 	recorded.Private = true
 	copied, err := source.Records(records)
 	return &Work{Task: task, Source: copied, Materials: []Material{recorded}}, err
-}
-
-// fits checks what Operator itself wrote against its published schema. A mismatch is
-// Operator's own fault, so it is not a correction for the model.
-func fits(schema, what string, raw []byte, limit int) error {
-	catalog, err := documents()
-	if err != nil {
-		return err
-	}
-	_, err = catalog.Validate(schema, raw, limit)
-	var issue *contracts.ArgumentError
-	if errors.As(err, &issue) {
-		return diagnostictext.New(fmt.Sprintf("%s do not have the format %s: %s: %s", what, version(schema), issue.FieldPath, issue.Correction))
-	}
-	if err != nil {
-		return fmt.Errorf("%s cannot be checked (%d bytes, at most %d): %w", what, len(raw), limit, err)
-	}
-	return nil
 }
 
 type citation struct{ first, last int }
@@ -106,8 +85,8 @@ type campaignReport struct {
 	Cited    []citedRecord   `json:"cited_records"`
 }
 
-func (w *Work) report(ctx context.Context, outputs []Output) (Result, error) {
-	doc, err := w.handedOver(outputs)
+func (w *Work) report(ctx context.Context, given []Output) (Result, error) {
+	doc, err := w.handedOver(given)
 	if err != nil {
 		return Result{}, err
 	}
@@ -123,7 +102,7 @@ func (w *Work) report(ctx context.Context, outputs []Output) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	report := campaignReport{Version: version(reportSchema), Recorded: facts}
+	report := campaignReport{Version: outputs.Version(reportSchema), Recorded: facts}
 	var written bytes.Buffer
 	if err = ordered(&written, fields, doc); err != nil {
 		return Result{}, err
@@ -134,9 +113,6 @@ func (w *Work) report(ctx context.Context, outputs []Output) (Result, error) {
 	}
 	finished, err := jsonMaterial("", "", report)
 	if err != nil {
-		return Result{}, err
-	}
-	if err = fits(reportSchema, "the report's contents", finished.Content, reportLimit); err != nil {
 		return Result{}, err
 	}
 	result := Result{Files: []File{{Name: w.Task.output(), Type: "application/json", Content: finished.Content}}, Outcome: Outcome{Gaps: []string{}}}

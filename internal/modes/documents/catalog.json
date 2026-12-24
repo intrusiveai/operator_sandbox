@@ -1,13 +1,4 @@
 {
-  "urn:operator:schema:review-common:v1alpha1": "review-common.schema.json",
-  "urn:operator:schema:review-architecture:v1alpha1": "architecture.schema.json",
   "urn:operator:schema:blueprint-dependencies:v1alpha1": "blueprint-dependencies.schema.json",
-  "urn:operator:schema:review-threat-model:v1alpha1": "threat-model.schema.json",
-  "urn:operator:schema:review-cryptography:v1alpha1": "cryptography.schema.json",
-  "urn:operator:schema:review-vulnerability:v1alpha1": "vulnerability.schema.json",
-  "urn:operator:schema:scenario-template:v1alpha1": "scenario-template.schema.json",
-  "urn:operator:schema:scenario-matches:v1alpha1": "scenario-matches.schema.json",
-  "urn:operator:schema:campaign-analysis:v1alpha1": "campaign-analysis.schema.json",
-  "urn:operator:schema:campaign-record:v1alpha1": "campaign-record.schema.json",
-  "urn:operator:schema:campaign-report:v1alpha2": "campaign-report.schema.json"
+  "urn:operator:schema:scenario-matches:v1alpha1": "scenario-matches.schema.json"
 }

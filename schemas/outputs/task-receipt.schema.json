@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:task-receipt:v1alpha1",
+  "title": "Receipt of a review, generation or report",
+  "description": "What operatorctl review, generate or report did. It is written as receipt.json beside the files and printed to standard output, also when the campaign failed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "campaign_id",
+    "mode",
+    "task",
+    "status",
+    "created_at",
+    "outputs",
+    "inputs",
+    "versions",
+    "masked",
+    "skipped",
+    "gaps"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/task-receipt/v1alpha1"
+    },
+    "campaign_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "collection": {
+      "type": "string",
+      "description": "The customer's own name for a group of campaigns."
+    },
+    "mode": {
+      "enum": [
+        "code-review",
+        "artifact-generation"
+      ]
+    },
+    "task": {
+      "type": "string",
+      "description": "Such as threat-model, scenario-bundle or report."
+    },
+    "status": {
+      "enum": [
+        "finished",
+        "failed"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the campaign was created.",
+      "format": "date-time"
+    },
+    "outputs": {
+      "description": "The files that the campaign made. Empty if it failed.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "size_bytes",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A path within the output directory."
+          },
+          "type": {
+            "type": "string",
+            "description": "The media type."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "description": "What the work was made from.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "sha256"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "source, architecture, image, intent, template, threat-model, capabilities or campaign."
+          },
+          "name": {
+            "type": "string",
+            "description": "An image name, target ID or campaign ID."
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "boolean",
+            "description": "Whether the source differed from its commit."
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operator"
+      ],
+      "properties": {
+        "operator": {
+          "type": "string"
+        },
+        "contract": {
+          "type": "string",
+          "description": "The Operator/Harness contract."
+        },
+        "harness_image": {
+          "type": "string"
+        },
+        "harness_image_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "interceptor": {
+          "type": "string"
+        }
+      }
+    },
+    "model": {
+      "type": "string"
+    },
+    "masked": {
+      "description": "Where secrets were masked, never their values. Replace every secret that is listed.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "path",
+          "line",
+          "type",
+          "number"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's ID in the campaign. Empty for a value that was not in a file."
+          },
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The same value has the same number everywhere."
+          }
+        }
+      }
+    },
+    "skipped": {
+      "description": "Source files that were left out.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "failure": {
+      "type": "string",
+      "description": "Why there are no files."
+    },
+    "verification": {
+      "type": "string",
+      "description": "The check that generated files passed. It never means that they were tested."
+    },
+    "dependencies": {
+      "description": "What an environment blueprint does with each dependency.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "result",
+          "effect"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "modelled",
+              "left-out",
+              "unsupported",
+              "unresolved"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "description": "The simulated service that stands in for it."
+          },
+          "effect": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "needs": {
+      "description": "What in the environment meets each need of a scenario template.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario_id",
+          "need",
+          "capability_refs",
+          "explanation"
+        ],
+        "properties": {
+          "scenario_id": {
+            "type": "string"
+          },
+          "need": {
+            "type": "string"
+          },
+          "capability_refs": {
+            "description": "Empty if nothing meets it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gaps": {
+      "description": "What the work leaves open.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

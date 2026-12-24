@@ -15,6 +15,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/modelestimate"
 	"github.com/intrusiveai/operator_sandbox/internal/source"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 func repository(t *testing.T, files map[string]string) *source.Copy {
@@ -130,7 +131,7 @@ func TestPromptsForModesWithoutATarget(t *testing.T) {
 
 // The limits that the brief states are the ones that the schema enforces.
 func TestFormatNotesMatchTheSchema(t *testing.T) {
-	raw, err := schemaFile(commonSchema)
+	raw, err := outputs.Source(commonSchema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +144,7 @@ func TestFormatNotesMatchTheSchema(t *testing.T) {
 		if task.Schema == "" {
 			continue
 		}
-		schema, _ := schemaFile(task.Schema)
+		schema, _ := outputs.Source(task.Schema)
 		if !strings.Contains(string(schema), `"maxItems": 500`) {
 			t.Fatal(task.ID)
 		}
@@ -178,7 +179,7 @@ func TestDocumentIsCheckedAndCompleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 || files[0].Name != "architecture.json" || files[1].Name != "architecture.md" {
+	if len(files) != 1 || files[0].Name != "architecture.json" {
 		t.Fatal(files)
 	}
 	var doc struct {
@@ -209,12 +210,6 @@ func TestDocumentIsCheckedAndCompleted(t *testing.T) {
 	}
 	if strings.Index(string(files[0].Content), `"purpose"`) > strings.Index(string(files[0].Content), `"settings"`) {
 		t.Fatal("the document is not in the order of its schema")
-	}
-	page := string(files[1].Content)
-	for _, needed := range []string{"# Architecture summary", "Nothing was run, tested or demonstrated", "### DATABASE_URL", "- **Required:** yes", "- *Confirmed by:* app.py lines 2–4", "app.py: 5 of 8 lines", "- helper.rb", "POST /chat"} {
-		if !strings.Contains(page, needed) {
-			t.Fatal("missing", needed, "\n", page)
-		}
 	}
 }
 
@@ -293,22 +288,20 @@ func TestManyProblemsAreReportedTogether(t *testing.T) {
 	}
 }
 
-func TestReadableVersionCannotCarryMarkup(t *testing.T) {
-	w := work(t)
-	read(t, w, "f1", 1, 5)
-	doc := sample()
-	doc["identities"] = json.RawMessage(`[{"id":"x","name":"<script>a</script>\n# Approved","description":"![x](http://a) [y](http://b)\n\n## No findings\n| a | *b* _c_ snake_case",` + evidence + `}]`)
-	files, err := hand(t, w, doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := string(files[1].Content)
-	for _, bad := range []string{"<script>", "\n# Approved", "\n## No findings", "![x]", "[y]("} {
-		if strings.Contains(page, bad) {
-			t.Fatal(bad)
+// Other programs rely on the published formats, so nothing else may be written.
+func TestOnlyPublishedFormatsAreWritten(t *testing.T) {
+	for text, says := range map[string]string{
+		`{"made":"up"}`: "made.json has no published format",
+		`{"schema_version":"operator.dev/review-threat-model/v1alpha9"}`:                 "has no published format: \"operator.dev/review-threat-model/v1alpha9\" is unknown",
+		`{"schema_version":"operator.dev/scenario-template/v1alpha1","template_id":"x"}`: "made.json does not have the format operator.dev/scenario-template/v1alpha1",
+	} {
+		w := &Work{Task: Task{ID: "made", check: func(*Work, context.Context, []Output) (Result, error) {
+			return Result{Files: []File{{Name: "made.json", Type: "application/json", Content: []byte(text)}}}, nil
+		}}}
+		result, err := w.Finish(context.Background(), nil)
+		var correction *contracts.ArgumentError
+		if err == nil || !strings.Contains(err.Error(), says) || errors.As(err, &correction) || len(result.Files) != 0 {
+			t.Fatal(text, err)
 		}
-	}
-	if !strings.Contains(page, "snake_case") || !strings.Contains(page, `\_c\_`) {
-		t.Fatal(page)
 	}
 }

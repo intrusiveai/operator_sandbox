@@ -15,6 +15,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/modelestimate"
 	"github.com/intrusiveai/operator_sandbox/internal/source"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 //go:embed tasks/*.txt documents/*.json guides
@@ -210,11 +211,28 @@ type Result struct {
 
 // Finish checks what the model handed over and returns the files to write. The
 // error says what to correct.
-func (w *Work) Finish(ctx context.Context, outputs []Output) (Result, error) {
-	if w.Task.check != nil {
-		return w.Task.check(w, ctx, outputs)
+func (w *Work) Finish(ctx context.Context, given []Output) (Result, error) {
+	check := w.Task.check
+	if check == nil {
+		check = (*Work).review
 	}
-	doc, err := w.handedOver(outputs)
+	result, err := check(w, ctx, given)
+	if err != nil {
+		return Result{}, err
+	}
+	for _, f := range result.Files {
+		// A blueprint's assets are the application's data, in the form that it uses.
+		if f.Type == "application/json" && !strings.HasPrefix(f.Name, assetFolder) {
+			if err = outputs.Check(f.Name, f.Content); err != nil {
+				return Result{}, err
+			}
+		}
+	}
+	return result, nil
+}
+
+func (w *Work) review(_ context.Context, given []Output) (Result, error) {
+	doc, err := w.handedOver(given)
 	if err != nil {
 		return Result{}, err
 	}
@@ -226,7 +244,7 @@ func (w *Work) Finish(ctx context.Context, outputs []Output) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Files: []File{{Name: w.Task.output(), Type: "application/json", Content: raw}, {Name: w.Task.ID + ".md", Type: "text/markdown", Content: markdown(w.Task.Title, fields, doc)}}, Outcome: Outcome{Gaps: w.gaps()}}, nil
+	return Result{Files: []File{{Name: w.Task.output(), Type: "application/json", Content: raw}}, Outcome: Outcome{Gaps: w.gaps()}}, nil
 }
 
 // handedOver joins and checks the parts of the task's one document.

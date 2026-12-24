@@ -25,14 +25,19 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
 	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
 	"github.com/intrusiveai/operator_sandbox/internal/workerjob"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
-const receiptFile = "receipt.json"
+const (
+	receiptFile   = "receipt.json"
+	receiptSchema = "urn:operator:schema:task-receipt:v1alpha1"
+)
 
-// taskReceipt describes one review or generation campaign and its files. It is
-// written beside them and is all that standard output holds.
+// taskReceipt describes one review, generation or report campaign and its files. It is
+// written beside them and is all that standard output holds. Its published format is
+// task-receipt.schema.json.
 type taskReceipt struct {
-	APIVersion string `json:"api_version"`
+	Version    string `json:"schema_version"`
 	CampaignID string `json:"campaign_id"`
 	Collection string `json:"collection,omitempty"`
 	Mode       string `json:"mode"`
@@ -84,13 +89,13 @@ type preparedTask struct {
 
 func newTaskReceipt(prepared preparedTask, selection hostrun.Selection) taskReceipt {
 	work := prepared.work
-	r := taskReceipt{APIVersion: "operator.dev/task-receipt/v1alpha1", CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Outcome: modes.Outcome{Gaps: []string{}}}
+	r := taskReceipt{Version: outputs.Version(receiptSchema), CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Outcome: modes.Outcome{Gaps: []string{}}}
 	if work.Source != nil && !work.Task.Records {
 		index := work.Source.Index()
 		r.Inputs = append(r.Inputs, inputReceipt{Role: "source", Digest: index.Digest, Commit: index.Commit, Modified: index.Modified, Include: index.Include, Exclude: index.Exclude})
 		r.Masked, r.Skipped = index.Masked, index.Skipped
 	}
-	r.Inputs, r.Masked = append(r.Inputs, prepared.inputs...), slices.Concat(r.Masked, prepared.masked)
+	r.Inputs, r.Masked = append(r.Inputs, prepared.inputs...), append(slices.Clip(r.Masked), prepared.masked...)
 	if work.Validator != nil {
 		r.Versions.Interceptor = work.Validator.Version.Product
 	}
@@ -305,7 +310,7 @@ func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, d
 			receipt.Failure = "The campaign ended without accepted files."
 		}
 		fmt.Fprintf(stderr, "No files were written. %s\nSee: operatorctl inspect --campaign %s\n", receipt.Failure, selection.CampaignID)
-		return writeReceipt(stdout, receipt, 1)
+		return writeReceipt(stdout, stderr, receipt, 1)
 	}
 	receipt.Status = "finished"
 	files := []staging.NamedFile{}
@@ -319,7 +324,7 @@ func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, d
 	if err != nil {
 		receipt.Status, receipt.Failure = "failed", "The files could not be written to the output directory: "+err.Error()
 		fmt.Fprintf(stderr, "%s\nThe campaign kept them. Copy them with: operatorctl export --campaign %s --output DIR\n", receipt.Failure, selection.CampaignID)
-		return writeReceipt(stdout, receipt, 1)
+		return writeReceipt(stdout, stderr, receipt, 1)
 	}
 	delivered = true
 	if options.print {
@@ -328,7 +333,7 @@ func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, d
 		}
 	}
 	fmt.Fprintf(stderr, "Wrote %d files and %s to %s.\n", len(outcome.Files), receiptFile, directory)
-	return writeReceipt(stdout, receipt, 0)
+	return writeReceipt(stdout, stderr, receipt, 0)
 }
 
 // saveTask keeps the inputs and the start with the campaign. A failure removes
@@ -364,15 +369,19 @@ func saveTask(ctx context.Context, config string, defaults hostconfig.Paths, roo
 
 func encodeReceipt(r taskReceipt) ([]byte, error) {
 	raw, err := json.MarshalIndent(r, "", "  ")
-	return append(raw, '\n'), err
+	if err != nil {
+		return nil, err
+	}
+	return append(raw, '\n'), outputs.Check(receiptFile, raw)
 }
 
-func writeReceipt(stdout io.Writer, r taskReceipt, code int) int {
+func writeReceipt(stdout, stderr io.Writer, r taskReceipt, code int) int {
 	raw, err := encodeReceipt(r)
 	if err == nil {
 		_, err = stdout.Write(raw)
 	}
 	if err != nil {
+		fmt.Fprintln(stderr, "cannot write the receipt:", err)
 		return 1
 	}
 	return code

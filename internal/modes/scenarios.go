@@ -13,6 +13,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 const (
@@ -57,8 +58,8 @@ type templateScenario struct {
 var targetDetail = regexp.MustCompile(`\b(?:operation|action|service|file_namespace|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*|sha256:[0-9a-f]{64}`)
 
 // readDocument checks a document against its schema and what a schema cannot say.
-func readDocument(name, schema string, raw []byte, into any) error {
-	catalog, err := documents()
+func readDocument(formats func() (*contracts.Catalog, error), name, schema string, raw []byte, into any) error {
+	catalog, err := formats()
 	if err != nil {
 		return err
 	}
@@ -105,7 +106,7 @@ func walkText(value any, path string, visit func(path, text string)) {
 }
 
 func readTemplate(raw []byte) (t template, err error) {
-	if err = readDocument(templateFile, templateSchema, raw, &t); err != nil {
+	if err = readDocument(outputs.Catalog, templateFile, templateSchema, raw, &t); err != nil {
 		return t, err
 	}
 	problems, objectives, scenarios := []string{}, map[string]bool{}, map[string]bool{}
@@ -280,7 +281,7 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 		return Result{}, err
 	}
 	var given matches
-	if err = readDocument(matchesFile, matchesSchema, raw, &given); err != nil {
+	if err = readDocument(handovers, matchesFile, matchesSchema, raw, &given); err != nil {
 		return Result{}, err
 	}
 	wanted, err := readTemplate(w.Material("template"))

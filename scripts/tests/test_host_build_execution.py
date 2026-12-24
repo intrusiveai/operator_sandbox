@@ -1,8 +1,10 @@
 """Bounded build commands and the validation-once reproducibility workflow."""
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +14,26 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_host_release as builder
+
+
+class OutputSchemasTest(unittest.TestCase):
+    def test_archive_holds_every_published_format(self):
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            builder.copy_output_schemas(root, Path(folder) / "schemas")
+            files = {p.name: json.loads(p.read_text()) for p in (Path(folder) / "schemas").iterdir()}
+        catalog = files.pop("catalog.json")
+        self.assertEqual(sorted(catalog.values()), sorted(files))
+        guide = (root / "docs/OUTPUT_SCHEMAS.md").read_text()
+        for identity, name in catalog.items():
+            self.assertEqual(files[name]["$id"], identity)
+            self.assertIn(f"`{name}`", guide)
+            version = files[name].get("properties", {}).get("schema_version", {}).get("const")
+            if version:
+                self.assertEqual(version.split("/")[1:], identity.split(":")[3:])
+                self.assertIn(f"`{version}`", guide)
+            for target in re.findall(r'"\$ref": "([^#"]+)', json.dumps(files[name])):
+                self.assertIn(target, catalog)
 
 
 class BuildCommandTest(unittest.TestCase):
