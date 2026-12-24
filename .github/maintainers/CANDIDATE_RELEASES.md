@@ -487,6 +487,20 @@ not Operator's compatibility policy. Run on an idle Docker host with port 8080
 free. Its result cannot establish compatibility or satisfy promotion's OpenAPI
 gate; the script uses controlled local model replies without paid model calls.
 
+`scripts/qualify_pqc.py` runs full PQC campaigns in the same way: the installed
+Operator, a Harness image in local Docker and a real Interceptor session for each
+application of Interceptor's `examples/pqc-reference`. It compares every result with
+what that application is known to do, and takes about nine minutes:
+
+```sh
+.venv/bin/python scripts/qualify_pqc.py --operator-archive OPERATOR.tar.gz \
+  --interceptor /path/to/interceptor --interceptor-source ../interceptor_sandbox \
+  --harness-image IMAGE --output /new/private/folder
+```
+
+Only the model is scripted, so this does not show how well a real model chooses its
+tests. Run it on an otherwise idle host: Interceptor needs port 8080.
+
 Operator catalog entries MUST contain `interceptor_contract_version` from every
 verified package, alongside `contract_package_version`. The first identifies the
 native integration and the second identifies the Harness protocol. Neither is the

@@ -78,7 +78,7 @@ class PQCModel(ModelFixture):
             for record in result['content']:
                 self.outcomes.setdefault(record['interface'], []).append(record)
         if active:
-            self.citations[active['scenario_id']] = [c for level in levels for c in level['handshake_records']]
+            self.citations.setdefault(active['scenario_id'], set()).update(c for level in levels for c in level['handshake_records'])
         if active and not self.refusal:
             interface = active['pqc']['interface']
             for level in levels:
@@ -97,13 +97,13 @@ class PQCModel(ModelFixture):
         for scenario in task['scenario_index']:
             name = scenario['scenario_id']
             entry = {'scenario_id': name, 'interface': scenario['interface'], 'result': self.conclude(scenario['interface']),
-                     'summary': 'Read from the cited handshake records.', 'observations': sorted(set(self.citations[name]))}
+                     'summary': 'Read from the cited handshake records.', 'observations': sorted(self.citations[name])}
             if self.refusal and scenario['interface'] == LEFT_OUT[0]:
                 entry.update(result='inconclusive', missing_levels=[LEFT_OUT[1]])
             results.append(entry)
         return self.call('finish', {'finish_reason': 'objectives-addressed', 'summary': 'Every listed interface was tested.',
             'objectives': [{'objective_id': 'pqc-assessment', 'outcome': 'inconclusive' if self.refusal else 'supported',
-                            'summary': 'See the PQC results.', 'observations': sorted({c[0] for c in self.citations.values()})}],
+                            'summary': 'See the PQC results.', 'observations': sorted({min(c) for c in self.citations.values()})}],
             'pqc_results': results})
 
 

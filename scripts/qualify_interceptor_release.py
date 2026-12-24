@@ -203,7 +203,7 @@ HTTPServer(("127.0.0.1",8080),Handler).serve_forever()
                 checks = {'compatibility': any(e.get('metadata', {}).get('actual') == pin['interceptor_contract_version'] for e in checked),
                     'attachment': facts['target_adapter'] == 'interceptor/v1' and len(attempts) == 1,
                     'invocation': len(attempts) == 1 and attempts[0]['dispatched'] and attempts[0]['invocation_state'] == 'succeeded' and attempts[0]['scenario_id'] == 'scenario-marker',
-                    'observation_read': model.observed and model.turns == 3 and not model.failures,
+                    'observation_read': model.observed and model.turns == 4 and not model.failures,
                     'finish_accepted': exit_info.get('finish_accepted') is True and exit_info.get('assessment_committed') is True,
                     'exit_zero': exit_info.get('exit_observed') is True and exit_info.get('exit_code') == 0 and not exit_info.get('forced_termination'),
                     'cleanup': exit_info.get('cleanup_complete') is True and facts['target_stop'] == 'confirmed',

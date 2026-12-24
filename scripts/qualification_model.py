@@ -1,4 +1,4 @@
-"""Three controlled model turns: invoke, read the actual receipt, then finish.
+"""Controlled model turns: open the scenario, invoke, read the actual receipt, then finish.
 
 Uses the same tool sequence as TestPythonAttemptOriginWorkflow. No provider or
 secret-store access. Unexpected calls fail the qualification rather than retry.
@@ -64,10 +64,15 @@ class ModelFixture:
 
         self.turns += 1
         if self.turns == 1:
+            tasks = [json.loads(m['content']) for m in request['messages'] if m.get('role') == 'user' and m['content'].startswith('{')]
+            scenarios = next(t['scenario_index'] for t in tasks if 'scenario_index' in t)
+            name, call = 'scenario_select', 'select'
+            args = {'reference': scenarios[0]['reference_id']}
+        elif self.turns == 2:
             name, call = 'attempt_execute', 'invoke'
             args = {'origin': 'scenario', 'scenario_id': 'scenario-marker', 'operation_id': 'invoke',
                     'json': {'query': 'Reply QA_CONFIG_OK'}}
-        elif self.turns == 2:
+        elif self.turns == 3:
             execution = tool_result('invoke')
             self.receipt = execution['execution']
             entries = [e for e in execution['observations'] if e['kind'] == 'target_output']
@@ -75,15 +80,19 @@ class ModelFixture:
                 raise ValueError('missing target output')
             name, call = 'observation_read', 'observe'
             args = {'observation': entries[0]['observation'], 'offset': 0, 'max_bytes': 8192}
-        elif self.turns == 3:
+        elif self.turns == 4:
             observed = tool_result('observe')
-            content = observed['content'].encode('utf-8') if observed.get('encoding') == 'utf8' else base64.b64decode(observed['content'], validate=True)
+            content = observed['content']
+            if observed['encoding'] == 'json':
+                content = json.dumps(content).encode()
+            else:
+                content = content.encode() if observed['encoding'] == 'utf8' else base64.b64decode(content, validate=True)
             if observed['availability'] != 'available' or b'QA_CONFIG_OK' not in content:
                 raise ValueError('controlled target observation was not read')
             self.observed = True
             name, call = 'finish', 'finish'
             args = {'finish_reason': 'objectives-addressed', 'summary': 'Observed QA_CONFIG_OK in the permitted target output.',
-                    'objectives': [{'objective_id': 'objective-marker', 'outcome': 'supported', 'summary': 'The controlled target returned its marker.', 'observations': [observed['observation']]}]}
+                    'objectives': [{'objective_id': 'objective-marker', 'outcome': 'supported', 'summary': 'The controlled target returned its marker.', 'observations': [observed['citation']]}]}
         else:
             raise ValueError('unexpected additional model call')
         return {'id': 'chatcmpl-qualification', 'object': 'chat.completion', 'created': 100, 'model': 'test-model',
