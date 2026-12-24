@@ -140,6 +140,6 @@ func (s *Service) retainOutputs(revision int64, result modes.Result) error {
 			}
 		}
 	}
-	_, err := s.writer.Append(campaign.Entry{RunRevision: revision, Kind: campaign.TaskResultKind, Metadata: marshal(campaign.TaskResult{Files: len(result.Files), Gaps: result.Gaps, Verification: result.Verification, Dependencies: result.Dependencies})})
+	_, err := s.writer.Append(campaign.Entry{RunRevision: revision, Kind: campaign.TaskResultKind, Metadata: marshal(campaign.TaskResult{Files: len(result.Files), Outcome: result.Outcome})})
 	return err
 }

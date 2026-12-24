@@ -1,5 +1,21 @@
 package capabilities
 
+import "github.com/intrusiveai/operator_sandbox/contracts"
+
+// CheckGenerated makes the checks of a submitted bundle on one that Operator wrote
+// for the environment of a public export.
+func CheckGenerated(catalog *contracts.Catalog, bundle, public, native []byte, targetID string) error {
+	export, err := Import(catalog, public, native, targetID)
+	if err != nil {
+		return err
+	}
+	parsed, err := ParseBundle(catalog, bundle)
+	if err == nil {
+		_, err = CheckAuthoring(parsed, export)
+	}
+	return err
+}
+
 // CheckAuthoring validates submission provenance and required references without
 // claiming live compatibility or granting access. Optional gaps remain visible;
 // Check performs the separate live target and administrator-policy admission.

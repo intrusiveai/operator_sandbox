@@ -49,7 +49,9 @@ type Task struct {
 	// one has its own check.
 	Schema string
 	guides []guide
-	check  func(*Work, context.Context, []Output) (Result, error)
+	// example is a guide that the brief shows in full.
+	example string
+	check   func(*Work, context.Context, []Output) (Result, error)
 }
 
 var tasks = []Task{
@@ -62,6 +64,10 @@ var tasks = []Task{
 		{"guide:blueprint-example", "A complete blueprint with its assets", "blueprint"},
 		{"guide:blueprint-services", "Every kind of simulated service and the format of its assets", "blueprint-services.md"},
 		{"guide:blueprint-encryption", "Encryption levels, trust and the application's own listeners", "blueprint-encryption.md"},
+	}},
+	{ID: "scenario-template", Mode: contracts.ModeArtifactGeneration, Title: "Scenario template", check: (*Work).template, example: "scenario-template.json"},
+	{ID: "scenario-bundle", Mode: contracts.ModeArtifactGeneration, Title: "Scenario bundle", check: (*Work).bundle, guides: []guide{
+		{"guide:capabilities", "How to read the capabilities document", "capabilities.md"},
 	}},
 }
 
@@ -89,7 +95,9 @@ type Work struct {
 	Source    *source.Copy
 	Materials []Material
 	Validator *Validator
-	Reads     source.Reads
+	// CheckBundle makes the checks of operatorctl validate.
+	CheckBundle func(bundle []byte, targetID string) error
+	Reads       source.Reads
 }
 
 // File is one finished output. Operator chose its name and checked its content.
@@ -117,6 +125,14 @@ func (w *Work) Brief(ctx context.Context) ([]byte, error) {
 		if err = w.describeDocument(&b); err != nil {
 			return nil, err
 		}
+	}
+	if w.Task.example != "" {
+		example, err := guideText(w.Task.example)
+		if err != nil {
+			return nil, err
+		}
+		b.WriteString("\n")
+		b.Write(example)
 	}
 	w.describeReferences(&b)
 	if w.Source != nil {
@@ -179,10 +195,8 @@ func (w *Work) describeSource(b *strings.Builder) {
 
 // Result is accepted work: the files to write, and what it leaves open.
 type Result struct {
-	Files        []File
-	Gaps         []string
-	Verification string
-	Dependencies []Dependency
+	Files []File
+	Outcome
 }
 
 // Finish checks what the model handed over and returns the files to write. The
@@ -213,7 +227,7 @@ func (w *Work) Finish(ctx context.Context, outputs []Output) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Files: []File{{Name: name, Type: "application/json", Content: raw}, {Name: w.Task.ID + ".md", Type: "text/markdown", Content: markdown(w.Task.Title, fields, doc)}}, Gaps: w.gaps()}, nil
+	return Result{Files: []File{{Name: name, Type: "application/json", Content: raw}, {Name: w.Task.ID + ".md", Type: "text/markdown", Content: markdown(w.Task.Title, fields, doc)}}, Outcome: Outcome{Gaps: w.gaps()}}, nil
 }
 
 // gaps says how much of the source the work rests on.

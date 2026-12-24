@@ -98,7 +98,7 @@ func LoadWork(ctx context.Context, directory, interceptor string) (*Work, error)
 		}
 	}
 	for _, m := range r.Materials {
-		loaded := Material{ID: m.ID, About: m.About, Type: m.Type}
+		loaded := Material{ID: m.ID, About: m.About, Type: m.Type, Private: m.Private}
 		if !materialID.MatchString(m.ID) {
 			return nil, ErrWork
 		}

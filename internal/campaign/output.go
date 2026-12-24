@@ -12,11 +12,8 @@ const TaskOutputKind = "task.output"
 const TaskResultKind = "task.result"
 
 type TaskResult struct {
-	Files int      `json:"files"`
-	Gaps  []string `json:"gaps"`
-	// Verification names the check that generated files passed.
-	Verification string             `json:"verification,omitempty"`
-	Dependencies []modes.Dependency `json:"dependencies,omitempty"`
+	Files int `json:"files"`
+	modes.Outcome
 }
 
 // TaskOutput describes the content of a TaskOutputKind event.

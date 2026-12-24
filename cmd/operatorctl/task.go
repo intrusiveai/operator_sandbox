@@ -38,18 +38,15 @@ type taskReceipt struct {
 	Mode       string `json:"mode"`
 	Task       string `json:"task"`
 	Status     string `json:"status"` // finished or failed
-	Failure    string `json:"failure,omitempty"`
-	CreatedAt  string `json:"created_at"`
-	// Verification names the check that generated files passed. It is never "tested".
-	Verification string             `json:"verification,omitempty"`
-	Outputs      []outputReceipt    `json:"outputs"`
-	Inputs       []inputReceipt     `json:"inputs"`
-	Versions     versionsReceipt    `json:"versions"`
-	Model        string             `json:"model,omitempty"`
-	Masked       []source.Masked    `json:"masked"`
-	Skipped      []source.Skipped   `json:"skipped"`
-	Dependencies []modes.Dependency `json:"dependencies,omitempty"`
-	Gaps         []string           `json:"gaps"`
+	// The time the campaign was created, which purge and reports use too.
+	CreatedAt string           `json:"created_at"`
+	Outputs   []outputReceipt  `json:"outputs"`
+	Inputs    []inputReceipt   `json:"inputs"`
+	Versions  versionsReceipt  `json:"versions"`
+	Model     string           `json:"model,omitempty"`
+	Masked    []source.Masked  `json:"masked"`
+	Skipped   []source.Skipped `json:"skipped"`
+	modes.Outcome
 }
 
 type outputReceipt struct {
@@ -87,7 +84,7 @@ type preparedTask struct {
 
 func newTaskReceipt(prepared preparedTask, selection hostrun.Selection) taskReceipt {
 	work := prepared.work
-	r := taskReceipt{APIVersion: "operator.dev/task-receipt/v1alpha1", CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Gaps: []string{}}
+	r := taskReceipt{APIVersion: "operator.dev/task-receipt/v1alpha1", CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Outcome: modes.Outcome{Gaps: []string{}}}
 	if work.Source != nil {
 		index := work.Source.Index()
 		r.Inputs = append(r.Inputs, inputReceipt{Role: "source", Digest: index.Digest, Commit: index.Commit, Modified: index.Modified, Include: index.Include, Exclude: index.Exclude})
@@ -103,8 +100,7 @@ func newTaskReceipt(prepared preparedTask, selection hostrun.Selection) taskRece
 // record adds what the campaign's own records say.
 func (r *taskReceipt) record(outcome reporting.TaskOutcome) {
 	m := outcome.Manifest
-	r.CreatedAt, r.Model, r.Gaps = m.CreatedAt, outcome.Model, outcome.Gaps
-	r.Verification, r.Dependencies = outcome.Verification, outcome.Dependencies
+	r.CreatedAt, r.Model, r.Outcome = m.CreatedAt, outcome.Model, outcome.Outcome
 	r.Versions.Operator, r.Versions.Contract, r.Versions.HarnessImage, r.Versions.HarnessDigest = outcome.OperatorVersion, m.Contract.Version, outcome.HarnessImage, m.ImageDigest
 	for _, f := range outcome.Files {
 		r.Outputs = append(r.Outputs, outputReceipt{Name: f.Name, Type: f.Type, Bytes: f.Bytes, Digest: f.Digest})

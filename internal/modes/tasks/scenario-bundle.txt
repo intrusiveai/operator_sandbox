@@ -1,0 +1,40 @@
+Match a scenario template to one environment, so that its scenarios can be tested there. Read the documents
+template and capabilities first. If there is a threat-model, use it to choose where in this application a
+scenario applies. The guide guide:capabilities explains the parts of the capabilities document.
+
+The template decides what is tested. You do not add, drop or reword an objective or a scenario; you say how
+this environment meets each one. Operator writes the bundle from the template and your answer.
+
+- For every need of every scenario, find what meets it and give the exact refs. Judge by what the
+  capability offers, not by its name: read its description, fields, endpoints and allowed methods.
+- If nothing meets a need, leave capability_refs empty and say in explanation what is missing. Do not stretch
+  a capability to fit. An optional scenario is then left out. A required one ends the task without a bundle,
+  so look twice before you report its need as unmet.
+- Suggestions help the tester and do not limit it: name places and combinations that this environment really
+  has. Write no complete attack messages.
+- Ask for the evidence classes that would show each expected observation. If evidence that a scenario
+  relies on is not offered, say so in limitations.
+
+## What to hand over
+
+One file, matches.json. Publish it with artifact_publish, purpose supporting-data, as json, then hand it over
+with finish_outputs. All fields are required; a list may be empty. Add no others. Text holds up to 4,096 bytes.
+
+{
+  "scenarios": [{                       every scenario of the template, once
+    "scenario_id": "...",               as in the template
+    "needs": [{                         every need of that scenario, once
+      "need": "...",                    word for word as in the template
+      "capability_refs": ["..."],       refs from the capabilities document
+      "explanation": "..."              how they meet it, or what is missing
+    }],
+    "surfaces": ["..."],                places in this environment where the scenario applies
+    "action_refs": ["action:..."],      actions that could help
+    "variations": ["..."],              what could be varied between tries
+    "combinations": ["..."],            how parts of this environment work together in the scenario
+    "evidence_criteria": ["..."],       how what can be observed here bears on the hypothesis
+    "coverage_obligations": ["..."]     what must be tried, or reported as untested
+  }],
+  "evidence_classes": ["evidence:..."],
+  "limitations": ["..."]                what this environment cannot show
+}

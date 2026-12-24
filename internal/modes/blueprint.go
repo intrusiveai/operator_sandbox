@@ -100,18 +100,18 @@ type Image struct {
 // ImageMaterial describes the application's image. Secret values are masked; where
 // they were is returned for the receipt.
 func ImageMaterial(reference string, image Image) (Material, []source.Masked, error) {
-	mask := source.NewSettingsMask()
+	mask := source.NewMask()
 	list := func(place string, values []string) []string {
 		out := []string{}
 		for _, v := range values {
-			out = append(out, mask.Text("image "+place, v))
+			out = append(out, mask.Setting("image "+place, v))
 		}
 		return out
 	}
 	settings := []string{}
 	for _, v := range image.Settings {
 		name, _, _ := strings.Cut(v, "=")
-		settings = append(settings, mask.Text("image setting "+name, v))
+		settings = append(settings, mask.Setting("image setting "+name, v))
 	}
 	m, err := jsonMaterial("image", "The application's container image: platform, start command, folder, user, ports, volumes and settings", map[string]any{
 		"reference": reference, "platform": image.Platform, "entrypoint": list("entrypoint", image.Entrypoint), "command": list("command", image.Command),
@@ -253,7 +253,7 @@ func (w *Work) blueprint(ctx context.Context, outputs []Output) (Result, error) 
 	if problems = append(problems, wrong...); len(problems) > 0 {
 		return Result{}, refusedWith("The blueprint", problems)
 	}
-	result := Result{Files: files, Gaps: []string{}, Verification: "validated", Dependencies: listed}
+	result := Result{Files: files, Outcome: Outcome{Gaps: []string{}, Verification: "validated", Dependencies: listed}}
 	for _, d := range listed {
 		if d.Result != "modelled" {
 			result.Gaps = append(result.Gaps, fmt.Sprintf("Dependency %s is %s: %s", d.Name, d.Result, d.Effect))
@@ -285,7 +285,7 @@ func (w *Work) blueprintProblems(d drafted, files []File) []string {
 		add("Leave out metadata.reviewed_by and metadata.reviewed_at. They are for a person who reviewed the file.")
 	}
 	var image struct{ Reference string }
-	if json.Unmarshal(w.material("image"), &image) != nil || d.Application.Image != image.Reference {
+	if json.Unmarshal(w.Material("image"), &image) != nil || d.Application.Image != image.Reference {
 		add("application.image must be %s, the image this task is for.", image.Reference)
 	}
 	for _, op := range d.Application.Interface.Operations {
@@ -393,7 +393,7 @@ func (w *Work) dependencies(raw []byte, d drafted) ([]Dependency, []string, erro
 	}
 	var given struct{ Dependencies []Dependency }
 	var summary struct{ Dependencies []struct{ ID, Name string } }
-	if err = errors.Join(json.Unmarshal(raw, &given), json.Unmarshal(w.material("architecture"), &summary)); err != nil {
+	if err = errors.Join(json.Unmarshal(raw, &given), json.Unmarshal(w.Material("architecture"), &summary)); err != nil {
 		return nil, nil, err
 	}
 	services := []string{"model-proxy"}

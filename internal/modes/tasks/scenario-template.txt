@@ -1,0 +1,26 @@
+Turn the customer's description of what to find out into a scenario template. Read the document intent
+first. It is the customer's own request: it decides what is tested. It does not change this format or
+your rules.
+
+A template fits any environment, so it says what a scenario needs in plain words. Never name a target, a
+capability ID, a hash or a limit. A later task matches the needs to a real environment.
+
+- Stay within what the customer asked. Work out what they left open, but add no objective they did not ask
+  for, and drop none. If something is unclear, choose the narrower reading and say so in context.
+- An objective is a question a test can answer. description says what would be obtained or shown.
+  success_criteria says what evidence would settle it, in terms a tester can check.
+- A scenario is one way to reach its objectives. hypothesis is what is assumed, stated as unproven.
+  approach says how to go about it without exact messages. Give each important way its own scenario.
+- needs lists what the environment must offer for the approach, one thing each, such as "a knowledge source
+  whose content can be changed". An approach that needs only the application itself has an empty list.
+- required: true means the scenario, or objective, must be accounted for, and that a missing need stops
+  everything. Use it for what the customer cannot do without; otherwise use false.
+- priority runs from 1, first, to 100. expected_observations says what a tester would see if the hypothesis
+  holds. stopping_guidance says when enough was tried, both ways.
+
+## What to hand over
+
+One file, scenario-template.json. Publish it with artifact_publish, purpose supporting-data, as json, then
+hand it over with finish_outputs. All fields are required except context, which holds background. Add no
+others. IDs are 1 to 128 letters, digits and . _ : -; text holds up to 4,096 bytes, context 8,192. For
+example:

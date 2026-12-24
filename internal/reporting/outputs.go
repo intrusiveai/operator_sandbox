@@ -75,15 +75,13 @@ type TaskOutcome struct {
 	OperatorVersion string
 	HarnessImage    string
 	Files           []Output // Only accepted files.
-	Gaps            []string
-	Verification    string
-	Dependencies    []modes.Dependency
-	Stopped         string // Why there are no files, as far as the records say.
+	modes.Outcome
+	Stopped string // Why there are no files, as far as the records say.
 }
 
 // ReadTask reads the outcome of an ended campaign and verifies its records.
 func ReadTask(ctx context.Context, root, id string) (TaskOutcome, error) {
-	out := TaskOutcome{Files: []Output{}, Gaps: []string{}}
+	out := TaskOutcome{Files: []Output{}, Outcome: modes.Outcome{Gaps: []string{}}}
 	a, err := campaign.OpenNativeRecovery(root, id)
 	if err != nil {
 		return out, err
@@ -142,8 +140,10 @@ func ReadTask(ctx context.Context, root, id string) (TaskOutcome, error) {
 	}
 	out.Manifest = inspected.Manifest
 	if facts.accepted {
-		out.Files, out.Gaps = facts.files, facts.result.Gaps
-		out.Verification, out.Dependencies = facts.result.Verification, facts.result.Dependencies
+		out.Files, out.Outcome = append(out.Files, facts.files...), facts.result.Outcome
+		if out.Failure != "" {
+			out.Stopped = out.Failure
+		}
 	} else if out.Stopped == "" && unavailable != "" {
 		out.Stopped = "Harness ended the campaign without files: " + unavailable + "."
 	}

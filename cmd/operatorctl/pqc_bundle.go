@@ -12,11 +12,9 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
-	"github.com/intrusiveai/operator_sandbox/internal/contractstore"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/pqc"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
-	"github.com/intrusiveai/operator_sandbox/internal/targetprofile"
 )
 
 const bundleFile = "scenario-bundle.json"
@@ -63,26 +61,10 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return fail("cannot load host configuration", err)
 	}
-	c := loaded.Config.Contract
-	installed, err := contractstore.LoadRuntime(ctx, c.Directory, contracts.PackageIdentity{Version: c.Version, Digest: c.Digest})
+	catalog, export, err := selection.loadExport(ctx, loaded.Config)
 	if err != nil {
-		return fail("cannot verify installed contract", err)
-	}
-	profileFile, public, err := selection.resolve()
-	if err != nil {
-		return fail("invalid target selection", err)
-	}
-	if profileFile == "" {
-		profileFile = loaded.Config.Target.ProfileFile
-	}
-	profile, err := targetprofile.LoadWithLimit(profileFile, loaded.Config.Target.MaxOperationTimeoutMS)
-	if err != nil {
-		return fail("cannot load target profile", err)
-	}
-	catalog := installed.Protocol().Catalog()
-	export, err := capabilities.LoadExport(ctx, catalog, public, profile.Settings().TargetID)
-	if err != nil {
-		return fail("cannot load the environment's capability export", err)
+		fmt.Fprintln(stderr, err)
+		return 1
 	}
 	raw, err := staging.Capture(ctx, source, contracts.ControlLimit)
 	if err != nil {
@@ -97,11 +79,7 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 		return fail("cannot create the scenario bundle", err)
 	}
 	// The same checks as `operatorctl validate`, before anything is written.
-	parsed, err := capabilities.ParseBundle(catalog, bundle)
-	if err == nil {
-		_, err = capabilities.CheckAuthoring(parsed, export)
-	}
-	if err != nil {
+	if err = capabilities.CheckGenerated(catalog, bundle, export.PublicJSON(), export.NativeJSON(), export.TargetID()); err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
 	if err = staging.SaveDirectory(ctx, directory, nil, map[string][]byte{bundleFile: bundle}, bundleFile); err != nil {

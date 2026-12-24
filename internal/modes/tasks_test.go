@@ -93,7 +93,10 @@ func TestEveryTaskIsComplete(t *testing.T) {
 		if err != nil || contracts.TestingMode(mode.ID) {
 			t.Fatal(task.ID, err)
 		}
-		w := &Work{Task: task, Source: c}
+		w := &Work{Task: task}
+		if task.Source {
+			w.Source = c
+		}
 		if task.Architecture {
 			w.Materials = []Material{{ID: "architecture", About: "The summary", Content: []byte("{}")}}
 		}
