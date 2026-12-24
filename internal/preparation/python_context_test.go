@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/intrusiveai/operator_sandbox/internal/reporting"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -94,20 +92,6 @@ func TestPythonProcessContextWarningAndFinish(t *testing.T) {
 			}
 			if report.Attempts[0].ScenarioID != "scenario-marker" || report.Attempts[1].ReceiptID == report.Attempts[0].ReceiptID {
 				t.Fatal("scenario/replay mismatch")
-			}
-			// Independently generated report files remain readable after execution cleanup.
-			found := false
-			_ = filepath.WalkDir(run.root, func(path string, d os.DirEntry, e error) error {
-				if e == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
-					b, _ := os.ReadFile(path)
-					if strings.Contains(string(b), "Model context usage") && strings.Contains(string(b), "8200") {
-						found = true
-					}
-				}
-				return nil
-			})
-			if !found {
-				t.Fatal("human-readable context usage missing")
 			}
 		})
 	}

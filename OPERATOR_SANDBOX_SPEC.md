@@ -1491,21 +1491,27 @@ INVALID_ARGUMENTS feedback. Never infer origin from scenario_id. See
 
 ### 11.4 Evidence-based reporting
 
-Report generation and portable exports MUST implement
-[Retained reports and portable exports](docs/REPORTING.md), including immutable
+Reports, retained evidence and portable exports MUST implement
+[Campaign reports and evidence exports](docs/REPORTING.md), including immutable
 document bindings, visibility inventories and incomplete-source handling.
 
-Operator produces deterministic local summaries and exportable source records from
-finalized execution and retained evidence. Reports separate attempted delivery,
+Operator produces a deterministic result manifest and exportable source records from
+finalized execution and retained evidence. They separate attempted delivery,
 observed delivery, target response, oracle/predicate scope, demonstrated effects,
 guest assertions and inference. Include target fidelity, untested objectives/routes,
 incomplete evidence, cumulative usage, termination and cleanup uncertainty. Missing
-oracle evidence is unknown, not a negative result. No report generation invokes a
-model or performs new experiments.
+oracle evidence is unknown, not a negative result. Preparing or exporting this evidence
+MUST NOT invoke a model or perform new experiments.
 
-Consumer applications can interpret exported records independently. A report binds
-an exact result/evidence generation; later evidence can produce another immutable
-result/report generation. Cleanup and execution completion never wait for reporting
+`operatorctl report` MUST submit a finished test campaign's records to Attack Harness for
+analysis, in a campaign of its own, and MUST write the recorded evidence and that analysis
+as one JSON file that follows its published schema. Operator MUST NOT render reports as
+HTML or Markdown. The analysis MUST NOT see withheld feedback, success checks or the raw
+evidence archive, and MUST NOT change a recorded fact.
+
+Consumer applications can interpret exported records independently. A report names
+the exact result/evidence generation that it was made from; later evidence can produce
+another immutable generation. Cleanup and execution completion never wait for reporting
 or an external consumer. Guest conclusions remain non-authoritative claims under
 the existing shared conclusion contract.
 
@@ -1527,7 +1533,7 @@ operatorctl validate --run ./runs/support-agent
 operatorctl campaign prepare --run ./runs/support-agent
 operatorctl campaign start --run ./runs/support-agent
 operatorctl campaign wait --run ./runs/support-agent
-operatorctl report --run ./runs/support-agent
+operatorctl report --run ./runs/support-agent --output ./out/report
 operatorctl export --run ./runs/support-agent --output ./exports/support-agent
 operatorctl purge --campaign <campaign-id>
 operatorctl purge --all
@@ -1540,7 +1546,7 @@ perform submission, validation, preparation, execution and finalization using th
 same saved-state contracts; reference files use the same optional `--artifacts`
 argument. At new-campaign start, resolve and validate the locally installed
 `engine.image` under Section 5.1.1 before freezing accepted launch inputs.
-The worker owns execution/finalization and local report publication.
+The worker owns execution/finalization and local publication of the result evidence.
 `start` and `run` MUST default to foreground execution and return after finalization;
 canceling their owning process MUST terminate execution and perform cleanup.
 `--service` MUST select independent service execution; `--service --wait` attaches
@@ -1572,7 +1578,7 @@ perform no model call, target mutation or automatic privileged repair.
     launch/run-manifest.json
     revisions/<revision>/{transition.json,execution.jsonl,target-evidence-set.json}
     result-manifest.json
-    reports/<generation>/{report.json,report.md}
+    reports/<generation>/{result-manifest,execution-bundle,target-evidence-set,generation}.json
     artifacts/
     logs/               # campaign audit inventories and managed exports
 ```
@@ -1851,7 +1857,7 @@ required-field or enum corrections; correcting a finish MUST NOT replay attempts
 
 The `engine.diagnostic_report` model-token stopping form defined in
 `schemas/SHARED_CONTRACT.md` MUST survive native journaling, completion records,
-inspection, evidence export, and the CLI/Markdown failure summary. A failed next
+inspection, evidence export, reports, and the CLI failure summary. A failed next
 reservation MUST identify allowance, consumed, remaining and required reservation;
 it MUST NOT reuse evidence-byte counters or an earlier recoverable tool error as
 the terminal cause. Unavailable assessment acceptance does not establish campaign

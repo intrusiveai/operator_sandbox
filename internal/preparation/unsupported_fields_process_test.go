@@ -107,19 +107,12 @@ func TestPythonUnsupportedFieldRepairAndExport(t *testing.T) {
 	}
 	destination := filepath.Join(t.TempDir(), "evidence")
 	run("export", "--state-root", r.root, "--campaign", "campaign-1", "--output", destination)
-	report, e := os.ReadFile(filepath.Join(destination, "report.md"))
-	if e != nil {
-		t.Fatal(e)
-	}
-	if !strings.Contains(string(report), "references") || !strings.Contains(string(report), "Inspected observation citation handles") {
-		t.Fatal("report lost details", string(report))
-	}
 	manifest, e := os.ReadFile(filepath.Join(destination, "result-manifest.json"))
 	if e != nil {
 		t.Fatal(e)
 	}
 	var retained map[string]any
-	if json.Unmarshal(manifest, &retained) != nil || !strings.Contains(string(manifest), "unsupported_fields") {
+	if json.Unmarshal(manifest, &retained) != nil || !strings.Contains(string(manifest), "unsupported_fields") || !strings.Contains(string(manifest), "Inspected observation citation handles") {
 		t.Fatal("export lost details")
 	}
 }

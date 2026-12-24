@@ -57,17 +57,15 @@ func retainedSelection(ctx context.Context, run, id, root, config string, defaul
 	return root, id, nil
 }
 
-func reportCampaign(ctx context.Context, action string, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {
-	flags := flag.NewFlagSet(action, flag.ContinueOnError)
+// exportCampaign copies a campaign's complete records. It never contacts a model.
+func exportCampaign(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {
+	flags := flag.NewFlagSet("export", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	id := flags.String("campaign", "", "campaign ID")
 	run := flags.String("run", "", "saved run directory")
 	root := flags.String("state-root", "", "private state root")
 	config := flags.String("config", "", "administrator configuration")
-	var output string
-	if action == "export" {
-		flags.StringVar(&output, "output", "", "new export directory")
-	}
+	output := flags.String("output", "", "new export directory")
 	if flags.Parse(args) != nil {
 		return 2
 	}
@@ -77,8 +75,8 @@ func reportCampaign(ctx context.Context, action string, args []string, stdout, s
 			empty = true
 		}
 	})
-	if empty || flags.NArg() != 0 || (action == "export" && output == "") {
-		fmt.Fprintln(stderr, "invalid report/export arguments")
+	if empty || flags.NArg() != 0 || *output == "" {
+		fmt.Fprintln(stderr, "invalid export arguments")
 		return 2
 	}
 	selected, campaignID, e := retainedSelection(ctx, *run, *id, *root, *config, defaults)
@@ -86,14 +84,14 @@ func reportCampaign(ctx context.Context, action string, args []string, stdout, s
 		fmt.Fprintln(stderr, "cannot resolve retained campaign")
 		return 2
 	}
-	result, e := reporting.Generate(ctx, selected, campaignID, output)
+	result, e := reporting.Generate(ctx, selected, campaignID, *output)
 	if result.APIVersion != "" {
 		if json.NewEncoder(stdout).Encode(result) != nil {
 			return 1
 		}
 	}
 	if e != nil {
-		fmt.Fprintln(stderr, "report/export could not be published; retained evidence is unchanged")
+		fmt.Fprintln(stderr, "the export could not be published; retained evidence is unchanged")
 		return 1
 	}
 	return 0

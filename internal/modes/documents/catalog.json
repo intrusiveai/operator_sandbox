@@ -6,5 +6,8 @@
   "urn:operator:schema:review-cryptography:v1alpha1": "cryptography.schema.json",
   "urn:operator:schema:review-vulnerability:v1alpha1": "vulnerability.schema.json",
   "urn:operator:schema:scenario-template:v1alpha1": "scenario-template.schema.json",
-  "urn:operator:schema:scenario-matches:v1alpha1": "scenario-matches.schema.json"
+  "urn:operator:schema:scenario-matches:v1alpha1": "scenario-matches.schema.json",
+  "urn:operator:schema:campaign-analysis:v1alpha1": "campaign-analysis.schema.json",
+  "urn:operator:schema:campaign-record:v1alpha1": "campaign-record.schema.json",
+  "urn:operator:schema:campaign-report:v1alpha2": "campaign-report.schema.json"
 }

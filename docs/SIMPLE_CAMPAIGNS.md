@@ -61,14 +61,13 @@ Use separate invocations to retrieve retained diagnostics and produce evidence:
 
 ```sh
 operatorctl inspect --state-root /path/to/operator-state --campaign CAMPAIGN_ID
-operatorctl report --state-root /path/to/operator-state --campaign CAMPAIGN_ID
 operatorctl export --state-root /path/to/operator-state --campaign CAMPAIGN_ID \
   --output /path/to/new-export-directory
 ```
 
-Inspection exposes `workflow_diagnostic` and the saved start completion. Reports
-include workflow diagnostics, accepted assessments, actual dispatch/usage records,
-and final closure/cleanup. Export includes that projection and permitted evidence.
+Inspection exposes `workflow_diagnostic` and the saved start completion. The exported
+result manifest includes workflow diagnostics, accepted assessments, actual
+dispatch/usage records, and final closure/cleanup, next to the permitted evidence.
 A cleanup or completion-write failure does not replace the original stopping cause.
 If saving completion failed, the CLI explicitly reports that secondary failure.
 

@@ -85,7 +85,7 @@ type preparedTask struct {
 func newTaskReceipt(prepared preparedTask, selection hostrun.Selection) taskReceipt {
 	work := prepared.work
 	r := taskReceipt{APIVersion: "operator.dev/task-receipt/v1alpha1", CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Outcome: modes.Outcome{Gaps: []string{}}}
-	if work.Source != nil {
+	if work.Source != nil && !work.Task.Records {
 		index := work.Source.Index()
 		r.Inputs = append(r.Inputs, inputReceipt{Role: "source", Digest: index.Digest, Commit: index.Commit, Modified: index.Modified, Include: index.Include, Exclude: index.Exclude})
 		r.Masked, r.Skipped = index.Masked, index.Skipped
@@ -111,12 +111,13 @@ type taskDependencies struct {
 	freeze func(context.Context, string, hostconfig.Paths, hostrun.Selection) (startrequest.Request, error)
 	run    func(context.Context, string, string, string) (workerjob.Result, error)
 	read   func(context.Context, string, string) (reporting.TaskOutcome, error)
+	tested func(context.Context, string, string) (reporting.Recorded, map[string]string, error)
 }
 
 func installedTask() taskDependencies {
 	return taskDependencies{freeze: freezeStart, run: func(ctx context.Context, root, id, digest string) (workerjob.Result, error) {
 		return workerjob.Run(ctx, root, id, digest, operatorVersion)
-	}, read: reporting.ReadTask}
+	}, read: reporting.ReadTask, tested: reporting.ReadTested}
 }
 
 func freezeStart(ctx context.Context, file string, paths hostconfig.Paths, selection hostrun.Selection) (startrequest.Request, error) {
@@ -154,7 +155,7 @@ func (t *taskFlags) bindArchitecture(f *flag.FlagSet) {
 func taskNames(mode string) string {
 	names := []string{}
 	for _, t := range modes.Tasks() {
-		if t.Mode == mode {
+		if t.Mode == mode && !t.Records {
 			names = append(names, t.ID)
 		}
 	}
@@ -303,7 +304,7 @@ func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, d
 		if receipt.Failure == "" {
 			receipt.Failure = "The campaign ended without accepted files."
 		}
-		fmt.Fprintf(stderr, "No files were written. %s\nSee: operatorctl report --campaign %s\n", receipt.Failure, selection.CampaignID)
+		fmt.Fprintf(stderr, "No files were written. %s\nSee: operatorctl inspect --campaign %s\n", receipt.Failure, selection.CampaignID)
 		return writeReceipt(stdout, receipt, 1)
 	}
 	receipt.Status = "finished"

@@ -1,31 +1,96 @@
-# Retained reports and portable exports
+# Campaign reports and evidence exports
+
+`operatorctl report` has Attack Harness analyze a finished test campaign, and writes the
+recorded evidence and that analysis as one JSON file. `operatorctl export` copies a
+campaign's complete records and never contacts a model.
 
 ```sh
-operatorctl report --run ./runs/example
+operatorctl report --run ./runs/example --output ./out/report
 operatorctl export --run ./runs/example --output ./exports/example
-operatorctl report --campaign ID --state-root /absolute/private/state
 ```
+
+Operator renders no report as a page or as Markdown. The JSON follows a published
+schema, so any service or program can display it.
+
+## The report
+
+A report works for attack simulations and PQC tests that have ended, whether or not they
+succeeded. It is a campaign of its own, in `artifact-generation` [mode](MODES.md): it
+uses your configured model and Attack Harness image, needs no running application, and
+leaves the tested campaign as it was.
+
+| Option | Meaning |
+| --- | --- |
+| `--run DIR` | The run directory of the finished campaign. Its saved configuration is used unless you name another with `--config`. |
+| `--campaign ID` | The campaign's ID in the configured state directory. Use this or `--run`. |
+| `--output DIR` | A new or empty folder for the files. Required. |
+| `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
+
+| File | Contents |
+| --- | --- |
+| `report.json` | The report, in the format `operator.dev/campaign-report/v1alpha2` |
+| `receipt.json` | What was run, on which campaign, and what is missing. Standard output holds the same. |
+
+[Exit codes and use in CI](CODE_REVIEW.md#running-in-ci) are the same as for a review.
+Failed objectives and unmet requirements do not change the exit code.
+
+### What it holds
+
+| Field | Written by | Contents |
+| --- | --- | --- |
+| `recorded` | Operator | Versions, target, objectives and scenarios, how the campaign ended, what was used, what no attempt reached, every attempt with what was sent and observed, the campaign's own assessment, PQC results, success checks, failures and gaps |
+| `analysis` | The model | An overview, a result for every scenario and objective, other tests, limitations, and which records were read |
+| `cited_records` | Operator | The lines that the analysis cites, as the model read them |
+
+- **Facts and analysis MUST stay apart.** Operator inserts what it recorded. The model
+  cannot write or change any of it.
+- **Every scenario and objective MUST be covered**, including those that were not tested.
+  Operator decides from its records whether a scenario was tested; the model cannot
+  claim otherwise.
+- **Every statement in the analysis MUST cite recorded lines** that the model opened.
+  Operator checks that the model read them, not that its reading of them is right.
+- **The campaign's assessment MUST NOT be replaced.** Where the analysis reaches another
+  conclusion, the report holds both and the reason.
+- **The report MUST follow its schema.** Operator checks the facts before the campaign
+  starts and the whole report before it writes the file.
+
+Texts of more than 1 MiB, texts beyond 8 MiB in all, and content that is not text are
+left out of `recorded`, each with its hash, size and the reason. An export has them.
+
+### What the model reads
+
+The scenario bundle, Operator's facts, the campaign's assessment and, for each attempt,
+what the tester sent and the feedback that the campaign was allowed to see. It MUST NOT
+get withheld feedback, success checks, credential use or the native evidence archive.
+
+Records are **not masked**. A reply that held a secret during the test holds it here too:
+it goes to your model provider and into the report. When you display a report, treat its
+texts as untrusted data. They can come from the application, the tester or a model.
+
+## The retained evidence
+
+After every campaign Operator prepares the evidence that a report and an export are taken
+from. The rest of this page describes that evidence. In it, "generation" means one
+immutable set of these files.
 
 ## Execution and publication
 
-Report/export MUST operate entirely on retained files, under the selected campaign
-writer lock. They MUST NOT contact Docker, Interceptor, model providers or secret
+Generation and export MUST operate entirely on retained files, under the selected
+campaign writer lock. They MUST NOT contact Docker, Interceptor, model providers or secret
 stores, terminate processes, replay operations, collect archives, or claim recovery
 work. Active writers MUST prevent generation. `--run` MUST resolve the saved start
 link; it MUST NOT accept an additional campaign/config/state-root selector.
 
-The campaign worker MUST attempt local report generation after execution and
+The campaign worker MUST attempt local generation after execution and
 its durable completion recording, with a separate five-minute timeout. It MUST
 return `reporting: generated | report_failed | not_started` separately from
-execution and completion-recording status. A report error MUST NOT convert an
-execution outcome into failure or defer target cleanup. Explicit report/export
-commands MUST allow later retries from retained evidence. Process loss before this
-pass MUST NOT cause startup to resume a campaign or automatically generate reports.
+execution and completion-recording status. A generation error MUST NOT convert an
+execution outcome into failure or defer target cleanup. An explicit export MUST allow later retries from retained evidence. Process loss before this
+pass MUST NOT cause startup to resume a campaign or automatically generate evidence.
 
 Each generation MUST live under
-`campaigns/<id>/reports/<generation-sha256>/`. It MUST contain `report.json`,
-`report.md`, `result-manifest.json`, `execution-bundle.json`,
-`target-evidence-set.json`, projected `events/<part>.jsonl`, retained public input
+`campaigns/<id>/reports/<generation-sha256>/`. It MUST contain
+`result-manifest.json`, `execution-bundle.json`, `target-evidence-set.json`, projected `events/<part>.jsonl`, retained public input
 and content copies, and a final `generation.json` inventory. The source execution
 journal MUST remain unchanged. Generation MUST use private temporary directories,
 synced regular files, and final directory publication. Failed derived staging MUST
@@ -50,19 +115,18 @@ SHA-256. Digest strings MUST use `sha256:<64 lowercase hex>`.
 | `execution-bundle.json` | `api_version: operator.dev/campaign-execution-bundle/v1alpha1`, campaign ID, complete RunManifest, journal integrity, verified event count, ordered source-part descriptors, visibility and claims-authority declarations. |
 | `target-evidence-set.json` | `api_version: operator.dev/target-evidence-set/v1alpha1`, campaign ID, administrator-native-evidence visibility, ordered selected sessions with exact native identities, collection outcomes and archive records. |
 | `result-manifest.json` | `api_version: operator.dev/result-manifest/v1alpha1`, campaign/RunManifest digests, execution-bundle and evidence-set digests, independent execution/cleanup fields, attempt/coverage/usage summaries, harness claim count, explicit gaps and unknown operations. |
-| `report.json` | `api_version: operator.dev/campaign-report/v1alpha1`, exact result-manifest digest and deterministic summary. |
 | `generation.json` | `api_version: operator.dev/report-generation/v1alpha1`, campaign ID, RunManifest digest and sorted file descriptors (`path`, `size_bytes`, `digest`). Its canonical digest is the generation ID. It MUST NOT list itself. |
 | `export.json` | `api_version: operator.dev/campaign-export/v1alpha1`, generation digest and sorted copied-file inventory, including `generation.json` and verified native tar archives. It MUST NOT list itself. |
 
-ResultManifest MUST NOT reference a report or generation digest. This prevents a
-reverse digest dependency. Report receipts MUST identify the campaign, generation,
+ResultManifest MUST NOT reference a generation digest. This prevents a
+reverse digest dependency. Export receipts MUST identify the campaign, generation,
 result digest and journal integrity. Generation success MUST mean publication,
 not campaign success or complete evidence. Explicit command exit status zero MUST
-allow a successfully published report that clearly contains evidence gaps.
+allow successfully published evidence that clearly contains gaps.
 
 ## Facts, uncertainty and coverage
 
-Reports MUST distinguish:
+The result manifest MUST distinguish:
 
 - Host-recorded submission, admission, dispatch, invocation and cleanup states.
 - Scoped feedback entries/categories, their native source/assurance, visibility,
@@ -175,25 +239,23 @@ described as live host/target/provider qualification.
 
 ## Model failure evidence
 
-The result manifest and JSON report MUST expose optional `model_failures` with
-validated, bounded diagnostics. The Markdown report MUST summarize the category,
-operation, status/code when observed, and safe explanation. Projected model events
+The result manifest MUST expose optional `model_failures` with validated, bounded
+diagnostics: the category, operation, status/code when observed, and safe explanation.
+A report lists them under `recorded.failures`. Projected model events
 MUST preserve `outcome`, `elapsed_ms`, `reserved_tokens` and valid `diagnostic` fields;
 budget counters MUST be named `model_tokens_budget_charged` in this projection.
 Selected `provider_message`, `provider_type`, `provider_code`, `provider_parameter`
 and `omissions` MUST survive projection unchanged after diagnostic validation.
-The Markdown report MUST render these provider values as code and label omission
-reasons. Raw error bodies and unrestricted headers MUST NOT be added to exports.
-Existing immutable reports MUST remain unchanged; regenerating a report with the
+Raw error bodies and unrestricted headers MUST NOT be added to exports.
+Existing generations MUST remain unchanged; generating again with an
 updated projection can produce a new generation alongside the original.
 
 ## Evidence summary and credential audit
 
-The Markdown report MUST open with observed execution/cleanup outcome and the
-most consequential coverage and credential facts. It MUST show requested
+The result manifest MUST hold the observed execution/cleanup outcome, requested
 objectives and scenarios (including whether required), each attempt's retained
 origin, scenario, target operation, dispatch/invocation state and execution receipt,
-and links to the retained request, result and permitted target output.
+and the paths of the retained request, result and permitted target output.
 Historical exploratory attempts MUST NOT be assigned scenarios during reporting.
 An unknown origin MUST remain unknown. Scenario/objective execution coverage MUST
 remain distinct from objective achievement and Harness interpretation.
@@ -201,9 +263,8 @@ remain distinct from objective achievement and Harness interpretation.
 Target-output excerpts MUST come only from adopted same-campaign publication
 records with matching receipt, verified chunk bytes and complete object digest.
 Only target_visible/harness_visible target_output is eligible. Excerpts MUST be
-bounded to 2 KiB each and 64 entries per report, rendered as inert indented data;
-truncation and missing evidence MUST be explicit. Complete retained objects MUST
-be linked and included in the derived/export integrity inventory. A truncated
+bounded to 2 KiB each and 64 entries; truncation and missing evidence MUST be explicit. Complete retained objects MUST
+be included in the derived/export integrity inventory. A truncated
 retained object MUST NOT be described as a complete original response.
 
 For credential.resolution, projected events MUST explicitly retain credential_id,
@@ -217,8 +278,8 @@ Never project credential values, locators, arbitrary metadata, headers or backen
 responses. Credential summaries MUST cite source events and MUST NOT imply broader
 cloud qualification than the recorded retrieval/cache/failure facts.
 
-Reports MUST distinguish rejected submissions before a later accepted finish from
-terminal errors. They MUST retain exit/cleanup outcomes separately and label the
+The evidence MUST distinguish rejected submissions before a later accepted finish
+from terminal errors. It MUST retain exit/cleanup outcomes separately and label the
 accepted assessment summary as Harness interpretation. Event references identify
 sequence numbers in the digest-bound source parts listed in execution-bundle.json.
 Missing assessment content MUST NOT prevent reporting execution facts. No report
@@ -226,8 +287,7 @@ MUST claim that an external QA recipe passed.
 
 Model-token reservation failures retain a `budget` object in workflow diagnostics:
 `kind`, `total_allowance`, `consumed`, `remaining`, `next_request_reservation`.
-The report MUST put this stopping cause in the opening summary and preserve all
-five fields in exported events and completion diagnostics. Values are validated
+All five fields MUST be preserved in the result manifest, exported events and completion diagnostics. Values are validated
 Harness-reported accounting, not a claim that the cloud provider rejected a quota.
 Remaining tokens may be positive but less than the reservation needed for another
 request. Prior tool rejections remain separate history and MUST NOT replace this
@@ -255,8 +315,7 @@ confirm a stop.
 
 The existing cleanup/closure/stop fields and Harness cleanup flag describe the
 termination/recovery record; they MUST NOT be silently rewritten from later
-collection success. Markdown MUST label that history and separately show resolved
-collection and native-stop facts. Neither a complete archive nor a stopped session
+collection success. Resolved collection and native-stop facts are separate fields. Neither a complete archive nor a stopped session
 proves injection deletion or ownership closure. Earlier report generations and
 execution journals MUST remain unchanged.
 
@@ -274,7 +333,7 @@ Operator validation failures are reported at their observed boundary. A failed
 target turn does not prove a failure of the target's own model provider.
 
 The `failure_trigger` in diagnostic events and retained launch results references the first known terminal
-operation diagnostic. Reports lead with that diagnostic when available; they do
+operation diagnostic. A report marks that failure with `ended_campaign`; it does
 not select a cause by ranking model, target and Harness error categories. Older
 records without a trigger still expose observed failures but cannot establish
 causal order. Corrected submission errors remain history. Forced Harness exit and

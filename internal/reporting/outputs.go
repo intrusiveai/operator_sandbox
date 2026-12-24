@@ -5,7 +5,6 @@ package reporting
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
@@ -163,19 +162,4 @@ func joined(a *campaign.NativeRecovery, event campaign.Event) ([]byte, error) {
 		raw = append(raw, part...)
 	}
 	return raw, nil
-}
-
-func writeOutputs(b *strings.Builder, r Result) {
-	b.WriteString("## Files\n\n")
-	if len(r.Outputs) == 0 {
-		b.WriteString("No files were accepted.\n\n")
-		return
-	}
-	for _, o := range r.Outputs {
-		fmt.Fprintf(b, "- [%s](%s): %s, %d bytes, `%s`\n", o.Name, o.Path, o.Type, o.Bytes, o.Digest)
-	}
-	for _, gap := range r.OutputGaps {
-		fmt.Fprintf(b, "\n%s\n", gap)
-	}
-	b.WriteString("\n")
 }

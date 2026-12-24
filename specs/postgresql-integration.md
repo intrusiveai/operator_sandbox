@@ -312,7 +312,7 @@ responses. It MUST demonstrate:
 
 - A scenario-associated direct-input invocation using seeded vector retrieval,
   permitted observation inspection, one accepted finish, verified Harness exit
-  code zero, owned cleanup, and inspectable Markdown/exported evidence.
+  code zero, owned cleanup, and inspectable exported evidence.
 - Response injection changes the eligible delivered result without mutating its
   stored row; state injection changes a permitted row and respects creation limits.
 - Snapshot → mutation → restore returns database/application state and oracle

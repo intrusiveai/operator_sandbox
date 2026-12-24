@@ -159,7 +159,7 @@ func TestReportsExposeIncompleteJournalAndCorruptEvidence(t *testing.T) {
 			case "archive":
 				os.WriteFile(filepath.Join(root, "campaigns/campaign-1", imported.Archive.Path), []byte("bad"), 0600)
 			case "report":
-				os.WriteFile(filepath.Join(root, "campaigns/campaign-1/reports", first.GenerationDigest[7:], "report.md"), []byte("bad"), 0600)
+				os.WriteFile(filepath.Join(root, "campaigns/campaign-1/reports", first.GenerationDigest[7:], "result-manifest.json"), []byte("bad"), 0600)
 			case "cancelled":
 				cancel()
 			case "private-export":
@@ -242,13 +242,13 @@ func TestCredentialAuditSurvivesExport(t *testing.T) {
 	if count != 12 {
 		t.Fatal(count)
 	}
-	markdown := string(read(t, filepath.Join(destination, "report.md")))
-	for _, want := range []string{"Cloud credential evidence", "cache hit: true", "resolution_failed", "qa-store", "aws-secrets-manager", "event "} {
-		if !strings.Contains(markdown, want) {
+	manifest := string(read(t, filepath.Join(destination, "result-manifest.json")))
+	for _, want := range []string{`"cache_hit":true`, "resolution_failed", "qa-store", "aws-secrets-manager"} {
+		if !strings.Contains(manifest, want) {
 			t.Fatal("missing report fact", want)
 		}
 	}
-	if strings.Contains(markdown, "synthetic-secret") {
+	if strings.Contains(manifest, "synthetic-secret") {
 		t.Fatal("report leaked secret")
 	}
 }
@@ -285,11 +285,8 @@ func TestReportExplainsExplorationAndPermittedOutput(t *testing.T) {
 	if len(result.Observations) != 1 || result.Observations[0].State != "available" || !strings.Contains(result.Observations[0].Excerpt, "test") {
 		t.Fatal(result.Observations)
 	}
-	markdown := string(read(t, filepath.Join(destination, "report.md")))
-	for _, want := range []string{"Scenario scenario-marker has no associated dispatched attempt", "Exploratory invocations do not cover", "Origin: exploratory", "Complete retained artifact", "No accepted assessment content", "not confirmed", "\"answer\":\"test\""} {
-		if !strings.Contains(markdown, want) {
-			t.Fatal("missing report fact", want, markdown)
-		}
+	if result.Assessment != nil || result.HarnessExit != nil {
+		t.Fatal("an assessment or an exit was invented")
 	}
 	observation := result.Observations[0]
 	if string(read(t, filepath.Join(destination, observation.Evidence))) != `{"answer":"test"}` {

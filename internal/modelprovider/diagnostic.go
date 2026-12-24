@@ -215,6 +215,20 @@ func (d Diagnostic) Summary() string {
 	return text
 }
 
+// Details is the summary with everything else that was kept about the request.
+func (d Diagnostic) Details() string {
+	text := d.Summary()
+	for _, more := range []string{d.ValidationDetailsText(), d.UsageDetailsText(), d.ProviderDetailsText()} {
+		if more != "" {
+			text += "\n" + more
+		}
+	}
+	if d.RequestID != "" {
+		text += "\nRequest ID: " + d.RequestID
+	}
+	return text
+}
+
 type Failure struct {
 	Diagnostic Diagnostic
 	cause      error

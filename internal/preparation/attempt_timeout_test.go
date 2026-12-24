@@ -81,7 +81,7 @@ func TestAttemptTimeoutAfterSuccessfulTarget(t *testing.T) {
 	w.Close()
 	// Independent CLI processes exercise persisted inspection and actual exports.
 	binary := processCLI(t)
-	for _, verb := range []string{"inspect", "report", "export"} {
+	for _, verb := range []string{"inspect", "export"} {
 		args := []string{verb, "--state-root", root, "--campaign", "campaign-1"}
 		out := filepath.Join(t.TempDir(), "export")
 		if verb == "export" {
@@ -96,7 +96,7 @@ func TestAttemptTimeoutAfterSuccessfulTarget(t *testing.T) {
 			t.Fatalf("lost diagnostic %s: %s", verb, data)
 		}
 		if verb == "export" {
-			for _, file := range []string{"result-manifest.json", "events/000001.jsonl", "report.md"} {
+			for _, file := range []string{"result-manifest.json", "events/000001.jsonl"} {
 				content, e := os.ReadFile(filepath.Join(out, file))
 				if e != nil {
 					t.Fatal(e)

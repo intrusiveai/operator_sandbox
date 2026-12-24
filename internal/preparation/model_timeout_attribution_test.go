@@ -103,19 +103,15 @@ func TestHarnessModelTimeoutInspectionAndExport(t *testing.T) {
 			t.Fatalf("inspection lost deadline or attribution: %s", raw)
 		}
 	}
-	for _, file := range []string{"events/000001.jsonl", "result-manifest.json", "report.md"} {
+	for _, file := range []string{"events/000001.jsonl", "result-manifest.json"} {
 		raw, err := os.ReadFile(filepath.Join(output, file))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(raw), "failure_trigger") && file != "report.md" {
+		if !strings.Contains(string(raw), "failure_trigger") {
 			t.Fatalf("%s lost terminal trigger", file)
 		}
-		want := "attack-harness-model"
-		if file == "report.md" {
-			want = "Attack Harness model request"
-		}
-		for _, fact := range []string{want, d.Deadline, "configured-operation", "model-timeout"} {
+		for _, fact := range []string{"attack-harness-model", d.Deadline, "configured-operation", "model-timeout"} {
 			if !strings.Contains(string(raw), fact) {
 				t.Fatalf("%s omits %s", file, fact)
 			}

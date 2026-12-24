@@ -107,16 +107,18 @@ This validates the submission and runs the campaign in the foreground. Add
 Use a new output directory for a new submission. Optional `--service` execution
 is described in [administrator workflows](docs/ADMIN_WORKFLOWS.md).
 
-Inspect the campaign, generate a report, or export its retained evidence:
+Inspect the campaign, have it analyzed, or export its complete evidence:
 
 ```sh
 operatorctl inspect --run ./runs/example
-operatorctl report --run ./runs/example
-mkdir -p exports
+mkdir -p out exports
+operatorctl report --run ./runs/example --output ./out/report
 operatorctl export --run ./runs/example --output ./exports/example
 ```
 
-Inspection is read-only. Generate reports and exports after execution closes.
+Inspection is read-only. Reports and exports need a campaign that has ended. A
+[report](docs/REPORTING.md) is one JSON file with the recorded evidence and your model's
+analysis of it; the other commands do not contact a model.
 To stop a campaign from another terminal, use its ID from the run receipt or
 inspection output:
 
@@ -135,7 +137,7 @@ available for reporting and administrative cleanup.
 - [Generating test material](docs/ARTIFACT_GENERATION.md)
 - [Campaign start and lifecycle](docs/CAMPAIGN_START.md)
 - [Custom skills](docs/SKILLS.md)
-- [Reports and evidence exports](docs/REPORTING.md)
+- [Campaign reports and evidence exports](docs/REPORTING.md)
 - [Retained-data cleanup](docs/PURGE.md)
 - [Host runtime requirements](HOST_RUNTIME_PROFILES.md)
 - [Product specification](OPERATOR_SANDBOX_SPEC.md) and

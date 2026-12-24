@@ -176,7 +176,7 @@ func TestPythonProcessConclusionAndSeparateInspection(t *testing.T) {
 						t.Logf("operatorctl %s: %s", verb, encode(result.Diagnostic))
 					}
 				}
-				for _, verb := range []string{"report", "export"} {
+				for _, verb := range []string{"export"} {
 					args := []string{verb, "--state-root", r.root, "--campaign", "campaign-1"}
 					output := filepath.Join(t.TempDir(), "export")
 					if verb == "export" {

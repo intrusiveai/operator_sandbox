@@ -5,7 +5,6 @@ package reporting
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
 )
@@ -69,22 +68,17 @@ func summarizeRefusal(metadata map[string]json.RawMessage, raw []byte, event int
 	return &ModelRefusal{Interaction: "attack-harness-model", Provider: provider, ProviderSource: source, Model: model, OperationID: op, Event: event, Evidence: path, Refusal: *refusal}
 }
 
-func writeModelRefusals(b *strings.Builder, r Result) {
-	if len(r.ModelRefusals) == 0 {
-		return
-	}
-	b.WriteString("The Attack Harness model returned an explicit refusal in a successful model response. This is distinct from an HTTP rejection, a target-agent failure, and Harness process completion.\n\n")
-	for _, v := range r.ModelRefusals {
-		dataBlock(b, fmt.Sprintf("Interaction: Attack Harness model request\nProvider route: %s (identity source: %s)\nModel: %s\nOperation: %s\nStop reason: %s", valueOrUnknown(v.Provider), v.ProviderSource, valueOrUnknown(v.Model), v.OperationID, v.Refusal.StopReason))
-		for _, field := range []struct{ name, value string }{{"type", v.Refusal.Type}, {"category", v.Refusal.Category}, {"explanation", v.Refusal.Explanation}} {
-			if field.value != "" {
-				dataBlock(b, fmt.Sprintf("Provider refusal %s: %q", field.name, field.value))
-			}
-			if reason := v.Refusal.Omissions[field.name]; reason != "" {
-				dataBlock(b, "Provider refusal "+field.name+" omission: "+reason)
-			}
+// message says what the provider reported. An explicit refusal is a successful model
+// response, not a failed request.
+func (v ModelRefusal) message() string {
+	text := "The model declined the request (stop reason: " + v.Refusal.StopReason + ")."
+	for _, field := range []struct{ name, value string }{{"type", v.Refusal.Type}, {"category", v.Refusal.Category}, {"explanation", v.Refusal.Explanation}} {
+		if field.value != "" {
+			text += fmt.Sprintf("\nProvider refusal %s: %q", field.name, field.value)
 		}
-		fmt.Fprintf(b, "Source: %s; [retained provider response](%s).\n\n", eventLink(v.Event), v.Evidence)
+		if reason := v.Refusal.Omissions[field.name]; reason != "" {
+			text += "\nProvider refusal " + field.name + " omission: " + reason
+		}
 	}
-	b.WriteString("These are observed provider stops. Harness's separately reported stopping reason remains below; a generic local error alone does not establish refusal or causal order.\n\n")
+	return text
 }
