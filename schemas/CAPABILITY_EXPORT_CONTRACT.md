@@ -230,6 +230,24 @@ The shared `fixtures/postgresql-capability-chain/` files bind a native PostgreSQ
 code-adapter export to its public projection and submitted ScenarioBundle. Go and
 Python conformance checks MUST agree on this projection and its admission.
 
+## Encryption levels
+
+Interceptor contract 0.6.0 adds encryption levels to the native manifest: the
+engine's algorithm catalog and every declared level under `network.transport`,
+an `encryption` object on services, the application's TLS `listeners`, request
+shapes on operations, and `limits.maximum_probes`. The decoder MUST accept these
+as fully typed fields in Interceptor's order, because the source digest covers
+that order. It MUST reject an unknown service kind, transport, feedback kind,
+operation, algorithm class or level behavior, and an interface that names a level
+the manifest does not define.
+
+Every manifest from that release lists the `transport_handshake` feedback kind
+and the `connection.probe` operation, whether or not it declares a level.
+Recognizing them does not make them available: the public projection currently
+omits them, the level data and the `interceptor-transport` service, whose role is
+`transport`. The files in `fixtures/encryption-levels/` are real exports from an
+ordinary environment and from Interceptor's PQC reference environment.
+
 ## Application model responses
 
 A `model_response` action MUST preserve the native `model_codecs` list and

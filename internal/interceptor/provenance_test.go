@@ -95,6 +95,29 @@ func TestNativeEvidenceGolden(t *testing.T) {
 		})
 	}
 }
+
+// A session that probed a listener records how many probes it used.
+func TestNativeEvidenceWithProbes(t *testing.T) {
+	members := nativeEvidenceMembers(t, "native-evidence.tar")
+	id := nativeEvidenceID(t, members)
+	changed := false
+	for i := range members {
+		if members[i].header.Name == "session.json" {
+			var meta evidenceMetadata
+			if err := json.Unmarshal(members[i].data, &meta); err != nil {
+				t.Fatal(err)
+			}
+			meta.Consumed.Probes = 2
+			members[i].data, changed = encoded(t, meta), true
+		}
+	}
+	if !changed {
+		t.Fatal("fixture has no session metadata")
+	}
+	if _, err := verifyMembers(t, members, id); err != nil {
+		t.Fatal(err)
+	}
+}
 func TestNativeEvidenceRejectsTampering(t *testing.T) {
 	for _, name := range []string{"session.json", "manifest.json", "events.jsonl", "state.jsonl", "execution.json", "file-manifest.json", "evidence-bundle.json", "artifacts.json", "attempts.json", "final-evaluation.json"} {
 		t.Run(name, func(t *testing.T) {

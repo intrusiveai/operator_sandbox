@@ -195,6 +195,26 @@ func TestProjectionNormalizesAndBounds(t *testing.T) {
 	}
 }
 
+// Interceptor reports every category it knows in every view, including the
+// handshake category that this Operator never requests.
+func TestNativeViewAcceptsUnrequestedHandshakeCategory(t *testing.T) {
+	p, _ := New("black-box", "black-box", []string{"target_output"}, nil)
+	s, v := view(p)
+	entry(&v, "output", "target_output", []byte("hello"), interceptor.TargetVisible)
+	v.Categories = append(v.Categories, interceptor.FeedbackCategory{Kind: "transport_handshake", State: "not_requested", Reason: "selection"})
+	r, err := Project(catalog(t), p, s, "receipt", seal(v), map[string][]byte{"output": []byte("hello")}, nil, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(r.ManifestJSON(), []byte("transport_handshake")) || !bytes.Contains(r.ManifestJSON(), []byte(`"collection_state":"complete"`)) {
+		t.Fatal(string(r.ManifestJSON()))
+	}
+	v.Categories[len(v.Categories)-1].State = "available"
+	if _, err = VerifyView(seal(v), s, p); err == nil {
+		t.Fatal("feedback that was never requested was accepted")
+	}
+}
+
 func TestNativeViewRejectsCorruptionAndForeignBindings(t *testing.T) {
 	p, _ := New("diagnostic", "diagnostic", kinds[:3], nil)
 	s, v := view(p)

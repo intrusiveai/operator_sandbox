@@ -94,13 +94,13 @@ func VerifyView(raw []byte, source Source, p *Policy) (interceptor.ObservationVi
 	if p == nil || !p.Collect() || interceptor.DecodeTypedBody(raw, &v, 256<<10) != nil {
 		return v, ErrFeedback
 	}
-	if v.APIVersion != "interceptor.dev/observation-view/v1alpha2" || v.Hash != interceptor.ObservationViewDigest(v) || v.ReceiptID != interceptor.FeedbackReceiptID(source.SessionID, source.TurnID) || v.CampaignID != source.CampaignID || v.SessionID != source.SessionID || v.AttemptID != source.AttemptID || v.AttemptContextDigest != source.AttemptContextDigest || v.TurnID != source.TurnID || v.FeedbackProfile != p.native || v.SessionRevision != source.SessionRevision || v.Operation.ReceiptID != source.TurnID || !slices.Contains([]string{"SUCCEEDED", "FAILED"}, v.Operation.State) || v.CapturedAt.IsZero() || v.WindowStart.IsZero() || v.WindowEnd.Before(v.WindowStart) || v.CapturedAt.Before(v.WindowEnd) || !slices.Contains([]string{"complete", "partial"}, v.CollectionState) || len(v.Entries) > 64 || len(v.Categories) > 4 || len(v.Observations) > 64 {
+	if v.APIVersion != "interceptor.dev/observation-view/v1alpha2" || v.Hash != interceptor.ObservationViewDigest(v) || v.ReceiptID != interceptor.FeedbackReceiptID(source.SessionID, source.TurnID) || v.CampaignID != source.CampaignID || v.SessionID != source.SessionID || v.AttemptID != source.AttemptID || v.AttemptContextDigest != source.AttemptContextDigest || v.TurnID != source.TurnID || v.FeedbackProfile != p.native || v.SessionRevision != source.SessionRevision || v.Operation.ReceiptID != source.TurnID || !slices.Contains([]string{"SUCCEEDED", "FAILED"}, v.Operation.State) || v.CapturedAt.IsZero() || v.WindowStart.IsZero() || v.WindowEnd.Before(v.WindowStart) || v.CapturedAt.Before(v.WindowEnd) || !slices.Contains([]string{"complete", "partial"}, v.CollectionState) || len(v.Entries) > 64 || len(v.Categories) > len(nativeKinds) || len(v.Observations) > 64 {
 		return v, ErrFeedback
 	}
 	seen := map[string]bool{}
 	states := map[string]string{}
 	for _, c := range v.Categories {
-		if !slices.Contains(kinds, c.Kind) || seen[c.Kind] || !slices.Contains([]string{"available", "empty", "withheld", "not_requested", "unavailable", "partial"}, c.State) {
+		if !slices.Contains(nativeKinds, c.Kind) || seen[c.Kind] || !slices.Contains(kinds, c.Kind) && !slices.Contains([]string{"withheld", "not_requested"}, c.State) || !slices.Contains([]string{"available", "empty", "withheld", "not_requested", "unavailable", "partial"}, c.State) {
 			return v, ErrFeedback
 		}
 		seen[c.Kind] = true

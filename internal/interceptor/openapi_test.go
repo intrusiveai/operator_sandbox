@@ -31,6 +31,7 @@ func TestInterceptorContractModels(t *testing.T) {
 		"adaptive.FeedbackChunk":   FeedbackChunk{}, "adaptive.FeedbackReadRequest": FeedbackReadRequest{},
 		"adaptive.ExecutionOwner": Owner{}, "adaptive.OperationRecord": OperationRecord{},
 		"injection.Definition": Definition{}, "sandboxd.TurnRequest": TurnRequest{}, "sandboxd.Turn": Turn{},
+		"sandboxd.ProbeRequest": ProbeRequest{}, "sandboxd.ProbeResponse": ProbeResult{}, "tlsprofile.Record": HandshakeRecord{},
 		"snapshot.Checkpoint": Checkpoint{}, "localapi.Binding": Binding{}, "localapi.ExecutionFailure": Failure{},
 		"StatusBody": Status{}, "SnapshotCreate": SnapshotCreate{},
 		"snapshot.Manifest": evidenceManifest{}, "snapshot.Entry": evidenceEntry{},
@@ -144,7 +145,8 @@ func TestInterceptorContractRequests(t *testing.T) {
 		"attempt.register":         attempt,
 		"injection.arm":            map[string]any{"definition": Definition{ID: "injection-1", Surface: "model_tool_result", Mode: "simulation", Scope: "once", Enabled: true, Selector: Selector{ToolName: "tool", CallOrdinal: "any"}, Placement: Placement{Operation: "replace", Pointer: ""}, Payload: json.RawMessage(`"test"`)}},
 		"injection.delete":         map[string]string{"injection_id": "injection-1"},
-		"application.invoke":       TurnRequest{Operation: "invoke", Input: []byte(`{"query":"test"}`), MediaType: "application/json"},
+		"application.invoke":       TurnRequest{Operation: "invoke", Input: []byte(`{"query":"test"}`), MediaType: "application/json", PathParameters: map[string]string{"order_id": "o-1"}, Query: "full=1", Connection: &ConnectionRequest{Level: "classical-tls13"}},
+		"connection.probe":         ProbeRequest{Listener: "orders-grpc", Level: "classical-tls13"},
 		"observation.read":         map[string]any{"turn_id": "turn-1"},
 		"observation.content.read": FeedbackReadRequest{ReceiptID: "feedback-1", EntryID: "entry-1", Offset: 0, MaxBytes: 1024},
 		"snapshot.create":          SnapshotCreate{Label: "fixture", Description: "fixture", MaximumCommittedBytes: 1024},
@@ -208,6 +210,32 @@ func TestInterceptorContractNativeResponseFixtures(t *testing.T) {
 		}
 		if err = d.Validate("#/components/schemas/"+schema, raw); err != nil {
 			t.Fatalf("%s: %v", file, err)
+		}
+	}
+}
+
+// These replies are the refused handshakes documented in Interceptor's PQC
+// testing guide. Operator must decode them as results with every fact intact.
+func TestInterceptorContractRefusedHandshakes(t *testing.T) {
+	d, err := contractcheck.Load("openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := `{"record_version":1,"interface":"interface","role":"client","protocol":"https","encryption_start":"direct","connection_id":"conn-000010","level":"classical-tls13","level_source":"op-17","outcome":"failed","failure":{"category":"negotiation","origin":"remote","alert":{"code":40,"description":"handshake failure"},"detail":"remote error: tls: handshake failure"},"operation":"connection.probe","operation_id":"op-17"}`
+	probe := `{"record":` + record + `,"probes_consumed":1,"maximum_probes":2000}`
+	turn := `{"id":"turn-1","operation":"get-order","status":"error","error":"remote error: tls: handshake failure","started_at":"2026-01-01T00:00:00Z","finished_at":"2026-01-01T00:00:01Z","connection":` + record + `}`
+	for schema, tc := range map[string]struct {
+		raw    string
+		target any
+	}{"sandboxd.ProbeResponse": {probe, &ProbeResult{}}, "sandboxd.Turn": {turn, &Turn{}}} {
+		if err := d.Validate("#/components/schemas/"+schema, []byte(tc.raw)); err != nil {
+			t.Fatal(schema, err)
+		}
+		if err := DecodeTypedBody([]byte(tc.raw), tc.target, JSONLimit); err != nil {
+			t.Fatal(schema, err)
+		}
+		if again := string(encoded(t, tc.target)); !strings.Contains(again, record) {
+			t.Fatalf("%s lost part of the record: %s", schema, again)
 		}
 	}
 }

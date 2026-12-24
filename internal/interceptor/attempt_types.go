@@ -169,6 +169,16 @@ type TurnRequest struct {
 	AttemptID       string            `json:"attempt_id,omitempty"`
 	PayloadDigest   string            `json:"payload_digest,omitempty"`
 	ArtifactDigest  string            `json:"artifact_digest,omitempty"`
+	// PathParameters and Query fill the request shape the operation declares.
+	// Connection selects the encryption level of an https interface.
+	PathParameters map[string]string  `json:"path_parameters,omitempty"`
+	Query          string             `json:"query,omitempty"`
+	Connection     *ConnectionRequest `json:"connection,omitempty"`
+}
+
+// ConnectionRequest names one of the interface listener's declared levels.
+type ConnectionRequest struct {
+	Level string `json:"level"`
 }
 
 type Turn struct {
@@ -188,6 +198,9 @@ type Turn struct {
 	OutputDigest         string            `json:"output_digest,omitempty"`
 	Started              time.Time         `json:"started_at"`
 	Finished             time.Time         `json:"finished_at,omitempty"`
+	// Connection is the handshake of the connection an https interface was
+	// called over. It is present whether or not that handshake completed.
+	Connection *HandshakeRecord `json:"connection,omitempty"`
 }
 
 type FeedbackChunk struct {
