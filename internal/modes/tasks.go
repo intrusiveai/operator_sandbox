@@ -43,6 +43,8 @@ type Task struct {
 	ID, Mode, Title string
 	// Source reports whether the model reads a frozen copy of the source.
 	Source bool
+	// Architecture reports whether the task starts from an architecture summary.
+	Architecture bool
 	// Schema describes the task's one document, named after the task. A task without
 	// one has its own check.
 	Schema string
@@ -52,7 +54,10 @@ type Task struct {
 
 var tasks = []Task{
 	{ID: "architecture", Mode: contracts.ModeCodeReview, Title: "Architecture summary", Source: true, Schema: architectureSchema},
-	{ID: "environment-blueprint", Mode: contracts.ModeArtifactGeneration, Title: "Environment blueprint", Source: true, check: (*Work).blueprint, guides: []guide{
+	{ID: "threat-model", Mode: contracts.ModeCodeReview, Title: "Threat model", Source: true, Architecture: true, Schema: "urn:operator:schema:review-threat-model:v1alpha1"},
+	{ID: "cryptography", Mode: contracts.ModeCodeReview, Title: "Cryptography review", Source: true, Architecture: true, Schema: cryptographySchema},
+	{ID: "vulnerability", Mode: contracts.ModeCodeReview, Title: "Vulnerability review", Source: true, Architecture: true, Schema: "urn:operator:schema:review-vulnerability:v1alpha1"},
+	{ID: "environment-blueprint", Mode: contracts.ModeArtifactGeneration, Title: "Environment blueprint", Source: true, Architecture: true, check: (*Work).blueprint, guides: []guide{
 		{"guide:blueprint", "How to write a blueprint. Read this first.", "blueprint.md"},
 		{"guide:blueprint-example", "A complete blueprint with its assets", "blueprint"},
 		{"guide:blueprint-services", "Every kind of simulated service and the format of its assets", "blueprint-services.md"},

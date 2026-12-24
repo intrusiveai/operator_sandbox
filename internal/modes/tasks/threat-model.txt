@@ -1,0 +1,14 @@
+Work out what could go wrong with this application, for the people who will test and protect it. Start
+from the architecture summary: it lists the interfaces, dependencies, data, tools, identities and
+boundaries. Then read the code that enforces, or should enforce, each limit.
+
+- Follow each kind of input to what it can reach. For an application with a language model, treat
+  retrieved documents, tool results and stored text as input from whoever can write them.
+- For every threat, name an actor, what the actor controls, and each step to the harm. Leave out threats
+  that would hold for any application and that nothing in this code bears on.
+- Look for the protection before you write that there is none: it may be in a caller, a framework, a
+  database rule or a setting. State what it does and what it does not cover.
+- Suggest a test that someone with only the running application could carry out, and say what result
+  would show the threat is real and what would show it is not.
+- component is the ID of an entry in the architecture summary. If the summary has no fitting entry, use
+  the nearest one and say so in the description.

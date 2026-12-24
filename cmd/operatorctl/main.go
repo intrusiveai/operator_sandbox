@@ -132,7 +132,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "       operatorctl run --bundle FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--collection ID] [--service] [--wait]")
 		fmt.Fprintln(stderr, "       operatorctl capabilities export (--native FILE | --environment DIR | --capabilities FILE) --output FILE [--target-profile FILE]")
 		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR")
-		fmt.Fprintf(stderr, "       operatorctl review %s --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
+		fmt.Fprintf(stderr, "       operatorctl review %s [--architecture FILE] --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
 		fmt.Fprintln(stderr, "       operatorctl generate environment-blueprint --architecture FILE --source DIR --image NAME@sha256:HASH --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]")
 		fmt.Fprintln(stderr, "       operatorctl inspect --run DIR | --campaign ID [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl doctor [--config PATH] [--offline]")

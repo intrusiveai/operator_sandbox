@@ -133,9 +133,9 @@ func freezeStart(ctx context.Context, file string, paths hostconfig.Paths, selec
 
 // taskFlags are the options that every review and generation command shares.
 type taskFlags struct {
-	config, output, collection, source string
-	include, exclude                   stringsFlag
-	print                              bool
+	config, output, collection, source, architecture string
+	include, exclude                                 stringsFlag
+	print                                            bool
 }
 
 func (t *taskFlags) bind(f *flag.FlagSet, defaults hostconfig.Paths) {
@@ -149,6 +149,10 @@ func (t *taskFlags) bindSource(f *flag.FlagSet) {
 	f.StringVar(&t.source, "source", "", "directory of the application's source")
 	f.Var(&t.include, "include", "only take files that match this pattern (repeatable)")
 	f.Var(&t.exclude, "exclude", "leave out files that match this pattern (repeatable)")
+}
+
+func (t *taskFlags) bindArchitecture(f *flag.FlagSet) {
+	f.StringVar(&t.architecture, "architecture", "", "architecture.json written by operatorctl review architecture")
 }
 
 func taskNames(mode string) string {
@@ -167,7 +171,7 @@ func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 
 func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies) int {
 	usage := func() int {
-		fmt.Fprintf(stderr, "usage: operatorctl review %s --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]\n", taskNames(contracts.ModeCodeReview))
+		fmt.Fprintf(stderr, "usage: operatorctl review %s --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]\n       Every task except architecture also needs --architecture FILE.\n", taskNames(contracts.ModeCodeReview))
 		return 2
 	}
 	if len(args) == 0 {
@@ -182,16 +186,44 @@ func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Wri
 	var options taskFlags
 	options.bind(f, defaults)
 	options.bindSource(f)
+	if task.Architecture {
+		options.bindArchitecture(f)
+	}
 	if f.Parse(args[1:]) != nil {
 		return 2
 	}
-	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" {
+	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" || task.Architecture && options.architecture == "" {
 		return usage()
 	}
 	return runTask(ctx, options, stdout, stderr, defaults, deps, func(hostconfig.Config) (preparedTask, error) {
-		copied, err := options.copySource(ctx, stderr)
-		return preparedTask{work: &modes.Work{Task: task, Source: copied}}, err
+		return options.readSource(ctx, task, stderr)
 	})
+}
+
+// readSource prepares a task that works from source and, where it needs one, from the
+// architecture summary of that same source.
+func (t *taskFlags) readSource(ctx context.Context, task modes.Task, stderr io.Writer) (preparedTask, error) {
+	var summary []byte
+	if task.Architecture {
+		var err error
+		if summary, err = readInput(t.architecture); err != nil {
+			return preparedTask{}, fmt.Errorf("--architecture: %w", err)
+		}
+	}
+	copied, err := t.copySource(ctx, stderr)
+	if err != nil {
+		return preparedTask{}, err
+	}
+	out := preparedTask{work: &modes.Work{Task: task, Source: copied}}
+	if task.Architecture {
+		described, err := modes.ArchitectureMaterial(summary, copied)
+		if err != nil {
+			return preparedTask{}, err
+		}
+		out.work.Materials = []modes.Material{described}
+		out.inputs = []inputReceipt{{Role: "architecture", Digest: contracts.RawDigest(summary)}}
+	}
+	return out, nil
 }
 
 // copySource takes the one copy of the source that the campaign works from.

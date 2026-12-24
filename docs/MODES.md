@@ -8,7 +8,7 @@ same in every mode.
 | Mode | What it does | Finishes with |
 | --- | --- | --- |
 | `attack-simulation` | Tries to reach the bundle's objectives by attacking the application. | An assessment |
-| `code-review` | Reads an application's source and describes it. See [Reviewing an application's source](CODE_REVIEW.md). | One review document |
+| `code-review` | Reads an application's source and reports on its architecture, threats, cryptography or vulnerabilities. See [Reviewing an application's source](CODE_REVIEW.md). | One review document |
 | `artifact-generation` | Writes the files that a test campaign needs. See [Generating test material](ARTIFACT_GENERATION.md). | The files, checked by Operator |
 | `pqc-testing` | Tests how the application's encrypted connections behave when post-quantum cryptography is required, offered or missing. See [PQC testing](PQC_TESTING.md). | An assessment with one PQC result per scenario |
 

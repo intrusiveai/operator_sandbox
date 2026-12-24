@@ -93,8 +93,12 @@ func TestEveryTaskIsComplete(t *testing.T) {
 		if err != nil || contracts.TestingMode(mode.ID) {
 			t.Fatal(task.ID, err)
 		}
-		brief, err := (&Work{Task: task, Source: c}).Brief(context.Background())
-		if err != nil || task.Schema != "" && !strings.Contains(string(brief), task.ID+".json") || (task.Schema == "") != (task.check != nil) || strings.Contains(string(brief), "f1 a.py") != task.Source {
+		w := &Work{Task: task, Source: c}
+		if task.Architecture {
+			w.Materials = []Material{{ID: "architecture", About: "The summary", Content: []byte("{}")}}
+		}
+		brief, err := w.Brief(context.Background())
+		if err != nil || strings.Contains(string(brief), "- architecture: The summary") != task.Architecture || task.Schema != "" && !strings.Contains(string(brief), task.ID+".json") || (task.Schema == "") != (task.check != nil) || strings.Contains(string(brief), "f1 a.py") != task.Source {
 			t.Fatal(task.ID, err)
 		}
 		if !task.Allows("engine.finish") || task.Allows("engine.attempt_execute") || task.Allows("engine.source_read") != task.Source {

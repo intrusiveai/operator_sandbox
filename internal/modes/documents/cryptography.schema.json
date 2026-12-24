@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:review-cryptography:v1alpha1",
+  "title": "Cryptography review",
+  "description": "Where and how an application uses cryptography, from its source code. Operator adds the fields marked readOnly.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "connections",
+    "uses",
+    "open_questions",
+    "coverage"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/review-cryptography/v1alpha1",
+      "readOnly": true
+    },
+    "source": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/source",
+      "readOnly": true
+    },
+    "connections": {
+      "title": "Connections",
+      "description": "Exactly one entry for every interface and every dependency in the architecture summary.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component",
+          "encryption",
+          "description",
+          "uses",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "component": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "title": "Component",
+            "description": "ID of the interface or dependency in the architecture summary."
+          },
+          "encryption": {
+            "title": "Encryption",
+            "enum": [
+              "always",
+              "depends-on-settings",
+              "never",
+              "unknown"
+            ]
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What decides it, whether certificates are checked, and what happens when encryption is refused."
+          },
+          "uses": {
+            "title": "Uses",
+            "description": "IDs from uses that belong to this connection.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+            }
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "uses": {
+      "title": "Uses of cryptography",
+      "description": "Every use of cryptography, one entry for each algorithm or protocol setup.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "purpose",
+          "description",
+          "library",
+          "algorithm",
+          "configured_in",
+          "classification",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "enum": [
+              "connection",
+              "stored-data",
+              "signature",
+              "token",
+              "hashing",
+              "other"
+            ]
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What it protects and how."
+          },
+          "library": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Library",
+            "description": "With the version the source pins, if any."
+          },
+          "algorithm": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Algorithm",
+            "description": "Algorithms, key sizes and protocol versions the code names. Say \"library default\" if it names none."
+          },
+          "configured_in": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Where it is configured",
+            "description": "The setting, constant or call that decides it."
+          },
+          "classification": {
+            "title": "Classification",
+            "enum": [
+              "classical",
+              "hybrid",
+              "post-quantum",
+              "unknown"
+            ]
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "open_questions": {
+      "title": "Open questions",
+      "description": "What the source did not settle.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Question"
+          },
+          "effect": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Why it matters"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/coverage",
+      "readOnly": true
+    }
+  }
+}

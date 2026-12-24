@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
-	"github.com/intrusiveai/operator_sandbox/internal/source"
 )
 
 const applicationImage = "payments-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -30,8 +29,7 @@ func standInInterceptor(t *testing.T) string {
 
 type blueprintFixture struct {
 	*reviewFixture
-	architecture string
-	dockerCalls  string
+	dockerCalls string
 }
 
 // newBlueprint adds the programs the task uses and a summary of the same source.
@@ -40,7 +38,7 @@ func newBlueprint(t *testing.T) *blueprintFixture {
 	b := &blueprintFixture{reviewFixture: newReview(t)}
 	b.task = "environment-blueprint"
 	dir := t.TempDir()
-	b.architecture, b.dockerCalls = filepath.Join(dir, "architecture.json"), filepath.Join(dir, "calls")
+	b.dockerCalls = filepath.Join(dir, "calls")
 	docker := filepath.Join(dir, "docker")
 	script := fmt.Sprintf(`#!/bin/sh
 echo "$@" >> %q
@@ -52,35 +50,8 @@ echo '{"id": "sha256:%s", "os": "linux", "architecture": "arm64", "config": {"En
 	}
 	config := string(readFile(t, b.paths.ConfigFile))
 	writeConfig(t, b.paths.ConfigFile, config+fmt.Sprintf("docker: {executable: %q}\ninterceptor: {executable: %q}\n", docker, standInInterceptor(t)))
-	b.summarize(t, b.source)
+	b.summarize(t)
 	return b
-}
-
-func (b *blueprintFixture) summarize(t *testing.T, directory string) {
-	t.Helper()
-	copied, err := source.Freeze(context.Background(), directory, source.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	task, _ := modes.TaskOf("architecture")
-	w := &modes.Work{Task: task, Source: copied}
-	lines, err := copied.Read("f1", 1, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Reads.Add(lines)
-	doc := map[string]any{"purpose": map[string]any{"description": "Pays.", "basis": "confirmed", "sources": []any{map[string]any{"file": "f1", "first_line": 1, "last_line": 1}}}}
-	for _, name := range []string{"startup", "settings", "interfaces", "dependencies", "data", "models_and_tools", "identities", "trust_boundaries", "open_questions"} {
-		doc[name] = []any{}
-	}
-	raw, _ := json.Marshal(doc)
-	result, err := w.Finish(context.Background(), []modes.Output{{Name: "architecture.json", Content: raw}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(b.architecture, result.Files[0].Content, 0600); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func (b *blueprintFixture) run(change ...string) (code int, receipt taskReceipt, stdout, stderr string) {
