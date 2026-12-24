@@ -45,20 +45,8 @@ func typedShape(raw json.RawMessage, t reflect.Type) bool {
 		if err != nil {
 			return false
 		}
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			tag := strings.Split(f.Tag.Get("json"), ",")
-			v, exists := m[tag[0]]
-			if !exists {
-				if len(tag) < 2 || tag[1] != "omitempty" {
-					return false
-				}
-				continue
-			}
-			if !typedShape(v, f.Type) {
-				return false
-			}
-			delete(m, tag[0])
+		if !typedFields(m, t) {
+			return false
 		}
 		return len(m) == 0
 	case reflect.Map:
@@ -92,6 +80,33 @@ func typedShape(raw json.RawMessage, t reflect.Type) bool {
 	default:
 		return !bytes.Equal(raw, []byte("null"))
 	}
+}
+
+// typedFields takes the fields of t out of m. As in encoding/json, the fields of an
+// embedded struct belong to the object that embeds it.
+func typedFields(m map[string]json.RawMessage, t reflect.Type) bool {
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		tag := strings.Split(f.Tag.Get("json"), ",")
+		if f.Anonymous && tag[0] == "" && f.Type.Kind() == reflect.Struct {
+			if !typedFields(m, f.Type) {
+				return false
+			}
+			continue
+		}
+		v, exists := m[tag[0]]
+		if !exists {
+			if len(tag) < 2 || tag[1] != "omitempty" {
+				return false
+			}
+			continue
+		}
+		if !typedShape(v, f.Type) {
+			return false
+		}
+		delete(m, tag[0])
+	}
+	return true
 }
 
 func AttemptContextDigest(a AttemptContext) string {
