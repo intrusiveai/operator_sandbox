@@ -1,0 +1,30 @@
+Write an environment blueprint: the description of a closed test environment in which this application
+starts and does its normal work, while Interceptor's simulated services stand in for everything it
+depends on. It will be used for attack simulations and for tests of post-quantum cryptography.
+
+Work from the architecture summary and the image. Read the source for what the summary leaves out, such as
+the exact requests a client sends, the replies it can parse, table definitions and settings with defaults. The
+image decides what is installed; the running code decides what is needed. Where they disagree with the summary,
+follow them.
+
+Before you write, read the first guide. Read the others when you reach their part. They describe the
+Interceptor version that will check your draft.
+
+## What to hand over
+
+- environment.yaml: the blueprint, using interceptor.dev/v1alpha2.
+- assets/NAME: each file the blueprint refers to, at most 64, without folders. NAME has up to 64 lower-case
+  letters, digits, dots, hyphens and underscores.
+- dependencies.json: what became of every dependency in the summary, by its ID:
+  {"dependencies": [{"id": "orders-db", "result": "modelled", "service": "database",
+  "effect": "Answers the queries for orders and customers."}]}
+  result is modelled, left-out, unsupported or unresolved. service names what answers for a modelled one: the ID of
+  a service or identity issuer in the blueprint, or model-proxy for a model. effect says what a tester should
+  know: what works, or what does not and why.
+
+Publish each file with artifact_publish, purpose supporting-data: text for YAML and SQL, json for JSON. Then name
+all of them in one finish_outputs call. Operator has Interceptor check the draft, adds its own checks and returns
+every problem. To correct a file, publish it again, and hand over all files together again.
+
+Nothing is started. A blueprint that passes can still fail to start the application, so check each setting,
+path and address against the image and the code yourself.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 )
 
 // Output is one accepted file of a campaign without a live target.
@@ -75,6 +76,8 @@ type TaskOutcome struct {
 	HarnessImage    string
 	Files           []Output // Only accepted files.
 	Gaps            []string
+	Verification    string
+	Dependencies    []modes.Dependency
 	Stopped         string // Why there are no files, as far as the records say.
 }
 
@@ -140,6 +143,7 @@ func ReadTask(ctx context.Context, root, id string) (TaskOutcome, error) {
 	out.Manifest = inspected.Manifest
 	if facts.accepted {
 		out.Files, out.Gaps = facts.files, facts.result.Gaps
+		out.Verification, out.Dependencies = facts.result.Verification, facts.result.Dependencies
 	} else if out.Stopped == "" && unavailable != "" {
 		out.Stopped = "Harness ended the campaign without files: " + unavailable + "."
 	}

@@ -17,7 +17,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/source"
 )
 
-//go:embed tasks/*.txt documents/*.json
+//go:embed tasks/*.txt documents/*.json guides
 var material embed.FS
 
 type folder struct {
@@ -43,12 +43,21 @@ type Task struct {
 	ID, Mode, Title string
 	// Source reports whether the model reads a frozen copy of the source.
 	Source bool
-	// Schema describes the task's one document, named after the task.
+	// Schema describes the task's one document, named after the task. A task without
+	// one has its own check.
 	Schema string
+	guides []guide
+	check  func(*Work, context.Context, []Output) (Result, error)
 }
 
 var tasks = []Task{
-	{ID: "architecture", Mode: contracts.ModeCodeReview, Title: "Architecture summary", Source: true, Schema: "urn:operator:schema:review-architecture:v1alpha1"},
+	{ID: "architecture", Mode: contracts.ModeCodeReview, Title: "Architecture summary", Source: true, Schema: architectureSchema},
+	{ID: "environment-blueprint", Mode: contracts.ModeArtifactGeneration, Title: "Environment blueprint", Source: true, check: (*Work).blueprint, guides: []guide{
+		{"guide:blueprint", "How to write a blueprint. Read this first.", "blueprint.md"},
+		{"guide:blueprint-example", "A complete blueprint with its assets", "blueprint"},
+		{"guide:blueprint-services", "Every kind of simulated service and the format of its assets", "blueprint-services.md"},
+		{"guide:blueprint-encryption", "Encryption levels, trust and the application's own listeners", "blueprint-encryption.md"},
+	}},
 }
 
 func Tasks() []Task { return slices.Clone(tasks) }
@@ -71,9 +80,11 @@ func (t Task) output() string { return t.ID + ".json" }
 
 // Work is one campaign's task with its material and what was read of it.
 type Work struct {
-	Task   Task
-	Source *source.Copy
-	Reads  source.Reads
+	Task      Task
+	Source    *source.Copy
+	Materials []Material
+	Validator *Validator
+	Reads     source.Reads
 }
 
 // File is one finished output. Operator chose its name and checked its content.
@@ -95,24 +106,37 @@ func (w *Work) Brief(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, ErrTask
 	}
-	fields, err := outline(w.Task.Schema)
-	if err != nil {
-		return nil, err
-	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Task: %s\n\n%s\n## What to hand over\n\n", w.Task.Title, instructions)
-	fmt.Fprintf(&b, "One JSON document. Publish it with artifact_publish, purpose supporting-data, as json, then call\nfinish_outputs with the name %s. A long document can be handed over in parts: publish several\nJSON objects that each hold some of the fields, and name every part %s in one finish_outputs\ncall. A list may continue in another part. Operator adds file paths, source details and coverage.\n\n", w.Task.output(), w.Task.output())
-	b.WriteString(format(fields))
-	w.describeSource(&b)
-	fits := func(text string) bool {
-		n, err := modelestimate.Reserve(ctx, []byte(b.String()+text), contracts.OrdinaryLimit, 0, 0)
-		return err == nil && n.Method != "" && n.EstimatedInputTokens > 0 && n.EstimatedInputTokens <= BriefTokens
+	fmt.Fprintf(&b, "# Task: %s\n\n%s", w.Task.Title, instructions)
+	if w.Task.Schema != "" {
+		if err = w.describeDocument(&b); err != nil {
+			return nil, err
+		}
 	}
-	b.WriteString(w.Source.Overview(fits))
+	w.describeReferences(&b)
+	if w.Source != nil {
+		w.describeSource(&b)
+		fits := func(text string) bool {
+			n, err := modelestimate.Reserve(ctx, []byte(b.String()+text), contracts.OrdinaryLimit, 0, 0)
+			return err == nil && n.Method != "" && n.EstimatedInputTokens > 0 && n.EstimatedInputTokens <= BriefTokens
+		}
+		b.WriteString(w.Source.Overview(fits))
+	}
 	if err = ctx.Err(); err != nil {
 		return nil, err
 	}
 	return []byte(b.String()), nil
+}
+
+func (w *Work) describeDocument(b *strings.Builder) error {
+	fields, err := outline(w.Task.Schema)
+	if err != nil {
+		return err
+	}
+	b.WriteString("\n## What to hand over\n\n")
+	fmt.Fprintf(b, "One JSON document. Publish it with artifact_publish, purpose supporting-data, as json, then call\nfinish_outputs with the name %s. A long document can be handed over in parts: publish several\nJSON objects that each hold some of the fields, and name every part %s in one finish_outputs\ncall. A list may continue in another part. Operator adds file paths, source details and coverage.\n\n", w.Task.output(), w.Task.output())
+	b.WriteString(format(fields))
+	return nil
 }
 
 func (w *Work) describeSource(b *strings.Builder) {
@@ -150,13 +174,18 @@ func (w *Work) describeSource(b *strings.Builder) {
 
 // Result is accepted work: the files to write, and what it leaves open.
 type Result struct {
-	Files []File
-	Gaps  []string
+	Files        []File
+	Gaps         []string
+	Verification string
+	Dependencies []Dependency
 }
 
 // Finish checks what the model handed over and returns the files to write. The
 // error says what to correct.
-func (w *Work) Finish(outputs []Output) (Result, error) {
+func (w *Work) Finish(ctx context.Context, outputs []Output) (Result, error) {
+	if w.Task.check != nil {
+		return w.Task.check(w, ctx, outputs)
+	}
 	name, parts := w.Task.output(), [][]byte{}
 	for i, o := range outputs {
 		if o.Name != name {

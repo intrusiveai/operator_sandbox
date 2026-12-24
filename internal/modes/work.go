@@ -27,12 +27,21 @@ type record struct {
 	APIVersion   string `json:"api_version"`
 	Task         string `json:"task"`
 	SourceDigest string `json:"source_digest,omitempty"`
+	// Interceptor is the version whose program checks the task's files.
+	Interceptor string           `json:"interceptor_version,omitempty"`
+	Materials   []materialRecord `json:"materials,omitempty"`
 }
 
 func (w *Work) record() record {
 	r := record{APIVersion: workVersion, Task: w.Task.ID}
 	if w.Source != nil {
 		r.SourceDigest = w.Source.Index().Digest
+	}
+	if w.Validator != nil {
+		r.Interceptor = w.Validator.Version.Product
+	}
+	for _, m := range w.Materials {
+		r.Materials = append(r.Materials, m.record())
 	}
 	return r
 }
@@ -49,7 +58,14 @@ func (w *Work) Save(ctx context.Context, directory string) error {
 	if err != nil {
 		return err
 	}
-	if err = staging.SaveDirectory(ctx, directory, nil, map[string][]byte{workName: raw}, workName); err != nil {
+	files := map[string][]byte{workName: raw}
+	for _, m := range w.Materials {
+		if !validMaterial(m) || files[materialFile(m.ID)] != nil {
+			return ErrWork
+		}
+		files[materialFile(m.ID)] = m.Content
+	}
+	if err = staging.SaveDirectory(ctx, directory, nil, files, workName); err != nil {
 		return err
 	}
 	if w.Source == nil {
@@ -59,7 +75,8 @@ func (w *Work) Save(ctx context.Context, directory string) error {
 }
 
 // LoadWork reads saved material and checks that it is still what was saved.
-func LoadWork(ctx context.Context, directory string) (*Work, error) {
+// interceptor is the program to use if the task's files are checked with it.
+func LoadWork(ctx context.Context, directory, interceptor string) (*Work, error) {
 	raw, err := staging.Capture(ctx, filepath.Join(directory, workName), contracts.ControlLimit)
 	if err != nil {
 		return nil, err
@@ -78,6 +95,27 @@ func LoadWork(ctx context.Context, directory string) (*Work, error) {
 	if w.Task.Source {
 		if w.Source, err = source.Open(filepath.Join(directory, sourceName), r.SourceDigest); err != nil {
 			return nil, err
+		}
+	}
+	for _, m := range r.Materials {
+		loaded := Material{ID: m.ID, About: m.About, Type: m.Type}
+		if !materialID.MatchString(m.ID) {
+			return nil, ErrWork
+		}
+		if loaded.Content, err = staging.Capture(ctx, filepath.Join(directory, materialFile(m.ID)), materialLimit); err != nil {
+			return nil, err
+		}
+		if loaded.record() != m {
+			return nil, ErrWork
+		}
+		w.Materials = append(w.Materials, loaded)
+	}
+	if r.Interceptor != "" {
+		if w.Validator, err = NewValidator(ctx, interceptor); err != nil {
+			return nil, err
+		}
+		if used := w.Validator.Version.Product; used != r.Interceptor {
+			return nil, diagnostictext.New("the campaign was prepared with Interceptor " + r.Interceptor + ", but the installed program is now " + used)
 		}
 	}
 	return w, nil

@@ -267,18 +267,23 @@ func (w *Work) document(name, schema string, parts [][]byte) (map[string]any, er
 	}
 	doc = value.(map[string]any)
 	if problems := w.problems(doc); len(problems) > 0 {
-		text := name + " has these problems:"
-		for i, p := range problems {
-			line := "\n- " + p
-			if i == reportProblems || len(text)+len(line) > contracts.CorrectionLimit-100 {
-				text += fmt.Sprintf("\n- and %d more like these", len(problems)-i)
-				break
-			}
-			text += line
-		}
-		return nil, refused("", text)
+		return nil, refusedWith(name, problems)
 	}
 	return doc, nil
+}
+
+// refusedWith reports everything wrong at once, within what a reply may hold.
+func refusedWith(name string, problems []string) error {
+	text := name + " has these problems:"
+	for i, p := range problems {
+		line := "\n- " + p
+		if i == reportProblems || len(text)+len(line) > contracts.CorrectionLimit-100 {
+			text += fmt.Sprintf("\n- and %d more like these", len(problems)-i)
+			break
+		}
+		text += line
+	}
+	return refused("", text)
 }
 
 func version(schema string) string {

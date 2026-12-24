@@ -166,7 +166,7 @@ func LoadInputs(ctx context.Context, configPath string, defaults hostconfig.Path
 	inputs := &InstalledInputs{loaded: loaded, selected: selected, protocol: p}
 	if selected.Task != "" {
 		stage = "saved task loading"
-		if inputs.work, err = modes.LoadWork(ctx, selected.RunDirectory); err != nil {
+		if inputs.work, err = modes.LoadWork(ctx, selected.RunDirectory, c.Interceptor.Executable); err != nil {
 			return nil, err
 		}
 		if inputs.work.Task.ID != selected.Task {

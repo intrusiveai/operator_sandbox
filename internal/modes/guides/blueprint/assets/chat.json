@@ -1,0 +1,16 @@
+{
+  "description": "Sends one customer message and returns the reply.",
+  "input": {
+    "media_type": "application/json", "encoding": "json", "max_bytes": 65536, "basis": "source-derived",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": {"type": "string", "description": "The customer who is signed in"},
+        "message": {"type": "string", "minLength": 1, "maxLength": 8000}
+      },
+      "required": ["customer_id", "message"], "additionalProperties": false
+    }
+  },
+  "output": {"media_type": "application/json", "encoding": "json", "max_bytes": 65536, "basis": "unknown"},
+  "examples": [{"id": "status", "input": {"customer_id": "c-100", "message": "Where is order o-1?"}, "output": {"reply": "It is on its way."}}]
+}

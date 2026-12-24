@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stands in for the Interceptor program in tests. A blueprint that holds the word
+# BROKEN is refused; any other is valid and uses the assets it names.
+case "$1 $2" in
+"version --json") echo '{"version": "0.1.6", "interceptor_contract_version": "0.6.0"}' ;;
+"environment validate")
+  if grep -q BROKEN "$3/environment.yaml"; then
+    printf 'error: metadata.name is broken\nread %s/assets/x.json: not JSON\n' "$3" >&2
+    exit 1
+  fi
+  printf '{"valid": true, "warnings": [], "assets": [{"path": "assets"}'
+  for name in $(ls "$3/assets"); do
+    if grep -q "assets/$name" "$3/environment.yaml"; then printf ', {"path": "assets/%s"}' "$name"; fi
+  done
+  echo ']}' ;;
+*) echo "error: unknown command" >&2; exit 1 ;;
+esac

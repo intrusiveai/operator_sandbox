@@ -5,6 +5,8 @@ package preparation
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
@@ -36,6 +38,9 @@ func BuildTask(ctx context.Context, p *contracts.Protocol, campaignID string, wo
 	if err = t.addContextReferences(); err != nil {
 		return nil, err
 	}
+	if err = t.addTaskReferences(); err != nil {
+		return nil, err
+	}
 	if t.brief, err = work.Brief(ctx); err != nil {
 		return nil, err
 	}
@@ -46,6 +51,27 @@ func BuildTask(ctx context.Context, p *contracts.Protocol, campaignID string, wo
 	}
 	t.hostPolicy, err = json.Marshal(policy)
 	return t, err
+}
+
+// addTaskReferences delivers the documents that the brief names, by the same IDs.
+func (t *Target) addTaskReferences() error {
+	list, err := t.work.References()
+	if err != nil {
+		return err
+	}
+	for _, m := range list {
+		digest := contracts.RawDigest(m.Content)
+		path := "artifacts/sha256-" + strings.TrimPrefix(digest, "sha256:")
+		if t.references.contents["input/"+path] != nil {
+			return ErrPreparation
+		}
+		t.references.entries = append(t.references.entries, map[string]any{"entry_id": m.ID, "root_kind": "input", "role": "reference", "path": path, "media_type": m.Type, "size_bytes": len(m.Content), "digest": digest})
+		t.references.contents["input/"+path] = m.Content
+	}
+	slices.SortFunc(t.references.entries, func(a, b map[string]any) int {
+		return strings.Compare(a["path"].(string), b["path"].(string))
+	})
+	return nil
 }
 
 // Tests reports whether this campaign has a live target.

@@ -9,14 +9,15 @@ same in every mode.
 | --- | --- | --- |
 | `attack-simulation` | Tries to reach the bundle's objectives by attacking the application. | An assessment |
 | `code-review` | Reads an application's source and describes it. See [Reviewing an application's source](CODE_REVIEW.md). | One review document |
+| `artifact-generation` | Writes the files that a test campaign needs. See [Generating test material](ARTIFACT_GENERATION.md). | The files, checked by Operator |
 | `pqc-testing` | Tests how the application's encrypted connections behave when post-quantum cryptography is required, offered or missing. See [PQC testing](PQC_TESTING.md). | An assessment with one PQC result per scenario |
 
-The command decides the mode. `operatorctl review` runs in `code-review` and needs no
-live target. For `operatorctl run`, the scenario bundle decides: a bundle with a
+The command decides the mode. `operatorctl review` runs in `code-review` and
+`operatorctl generate` in `artifact-generation`; neither needs a live target. For `operatorctl run`, the scenario bundle decides: a bundle with a
 top-level `pqc` block runs in `pqc-testing`; every other bundle runs in
 `attack-simulation`. There is no mode option.
 
-| Tools | `attack-simulation` | `pqc-testing` | `code-review` |
+| Tools | `attack-simulation` | `pqc-testing` | `code-review`, `artifact-generation` |
 | --- | --- | --- | --- |
 | Read supplied references, save progress notes, finish | Yes | Yes | Yes |
 | Read observations | Yes | Yes | No |
@@ -50,7 +51,7 @@ operatorctl run --bundle ./bundle.json --environment ./environment \
   --collection payments-api --output ./runs/payments --wait
 ```
 
-`operatorctl run`, `review`, `campaign prepare` and `campaign start` accept `--collection`.
+`operatorctl run`, `review`, `generate`, `campaign prepare` and `campaign start` accept `--collection`.
 
 - Choose a name that stays the same wherever the work runs, such as the application's
   name or the release being tested. Use the same name in every CI job that belongs to it.
