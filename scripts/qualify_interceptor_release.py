@@ -24,8 +24,8 @@ from integration_qualification import digest
 from qualification_model import ModelFixture
 
 
-def run(*args, env=None, timeout=300):
-    result = subprocess.run(list(map(str, args)), env=env, text=True, capture_output=True, timeout=timeout)
+def run(*args, env=None, timeout=300, cwd=None):
+    result = subprocess.run(list(map(str, args)), env=env, cwd=cwd, text=True, capture_output=True, timeout=timeout)
     if result.returncode:
         raise RuntimeError(f'{args[:3]} failed:\n{result.stdout}\n{result.stderr}')
     return result.stdout.strip()
