@@ -33,7 +33,9 @@ const (
 	distinctive = 8
 )
 
-var assetName = regexp.MustCompile(`^assets/[a-z0-9][a-z0-9._-]{0,63}$`)
+const assetFolder = "assets/"
+
+var assetName = regexp.MustCompile(`^` + assetFolder + `[a-z0-9][a-z0-9._-]{0,63}$`)
 
 // Validator checks blueprints with the installed Interceptor.
 type Validator struct {
@@ -380,7 +382,7 @@ const (
 
 // dependencies checks that the model accounted for everything the summary lists.
 func (w *Work) dependencies(raw []byte, d drafted) ([]Dependency, []string, error) {
-	catalog, err := documents()
+	catalog, err := handovers()
 	if err != nil {
 		return nil, nil, err
 	}

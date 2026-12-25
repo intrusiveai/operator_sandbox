@@ -302,7 +302,7 @@ func TestReviewCampaignFromSourceToFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(outcome.Files) != 2 || outcome.Files[0].Name != "architecture.json" || outcome.Files[1].Name != "architecture.md" || outcome.Model != "test-model" || outcome.HarnessImage != "harness:0.1.0" || outcome.OperatorVersion != "0.1.0" || outcome.Stopped != "" {
+	if len(outcome.Files) != 1 || outcome.Files[0].Name != "architecture.json" || outcome.Model != "test-model" || outcome.HarnessImage != "harness:0.1.0" || outcome.OperatorVersion != "0.1.0" || outcome.Stopped != "" {
 		t.Fatal(outcome)
 	}
 	if contracts.RawDigest(outcome.Files[0].Content) != outcome.Files[0].Digest || !slices.Equal(outcome.Gaps, []string{"1 of 2 source files were not read; the coverage section lists them."}) {
@@ -313,7 +313,7 @@ func TestReviewCampaignFromSourceToFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := reportResult(t, c.root, generated)
-	if result.Mode != contracts.ModeCodeReview || result.Task != "architecture" || result.Collection != "release-7" || result.SourceDigest != m.SourceDigest || len(result.Outputs) != 2 || result.Coverage != "not-applicable" || result.TargetClosure != "not-applicable" || len(result.ConclusionRejections) != 3 {
+	if result.Mode != contracts.ModeCodeReview || result.Task != "architecture" || result.Collection != "release-7" || result.SourceDigest != m.SourceDigest || len(result.Outputs) != 1 || result.Outputs[0].Name != "architecture.json" || result.Coverage != "not-applicable" || result.TargetClosure != "not-applicable" || len(result.ConclusionRejections) != 3 {
 		t.Fatal(string(encode(result)))
 	}
 	for _, gap := range result.Gaps {

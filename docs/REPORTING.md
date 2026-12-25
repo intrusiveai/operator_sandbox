@@ -9,8 +9,8 @@ operatorctl report --run ./runs/example --output ./out/report
 operatorctl export --run ./runs/example --output ./exports/example
 ```
 
-Operator renders no report as a page or as Markdown. The JSON follows a published
-schema, so any service or program can display it.
+Operator renders no report as a page or as Markdown. The JSON follows a
+[published schema](OUTPUT_SCHEMAS.md), so any service or program can display it.
 
 ## The report
 

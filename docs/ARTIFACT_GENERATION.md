@@ -57,7 +57,7 @@ the program.
 | --- | --- |
 | `environment.yaml` | The blueprint |
 | `assets/` | The files it refers to: tables, seed data, replies, tool descriptions |
-| `receipt.json` | What was run, on what, and what is missing. Also printed to standard output. |
+| `receipt.json` | What was run, on what, and what is missing, in a [published format](OUTPUT_SCHEMAS.md). Also printed to standard output. |
 
 **`"verification": "validated"` in the receipt means that Interceptor accepts the
 files. It does not mean that the application was started or tested.** Try the blueprint
@@ -100,7 +100,8 @@ operatorctl generate scenario-template --intent ./intent.md --output ./out/templ
 ```
 
 `intent.md` holds your own words, such as "Find out whether a customer can make the
-agent reveal another customer's data." The result is `scenario-template.json`:
+agent reveal another customer's data." The result is `scenario-template.json`, in a
+[published format](OUTPUT_SCHEMAS.md):
 
 | Field | Meaning |
 | --- | --- |

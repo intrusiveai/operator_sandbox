@@ -45,27 +45,19 @@ const (
 	vulnerability = `{"findings":[{"id":"sql","name":"SQL injection","description":"The message reaches a query.","cwe":"CWE-89","component":"db","severity":"high","confidence":"medium","impact":"All orders.","recommendation":"Bind values.","suggested_test":"Send a quote.",` + evidence + `}],"open_questions":[]}`
 )
 
-func TestReviewsAreCheckedAndReadable(t *testing.T) {
-	for _, c := range []struct {
-		task, document string
-		page           []string
-	}{
-		{"threat-model", threatModel, []string{"# Threat model", "### Reads another order", "- **Component:** web", "- **Remaining gap:** No owner check.", "  - customer", "Nothing was run, tested or demonstrated"}},
-		{"cryptography", cryptography, []string{"# Cryptography review", "### web", "- **Encryption:** never", "- **Classification:** unknown", "- **Where it is configured:** DATABASE_URL"}},
-		{"vulnerability", vulnerability, []string{"# Vulnerability review", "### SQL injection", "- **CWE:** CWE-89", "- **Severity:** high", "- **Confidence:** medium"}},
+func TestReviewsAreCheckedAndDescribed(t *testing.T) {
+	for _, c := range []struct{ task, document string }{
+		{"threat-model", threatModel},
+		{"cryptography", cryptography},
+		{"vulnerability", vulnerability},
 	} {
 		w := reviewWork(t, c.task)
 		result, err := w.Finish(context.Background(), []Output{{Name: c.task + ".json", Content: []byte(c.document)}})
 		if err != nil {
 			t.Fatal(c.task, err)
 		}
-		if result.Files[0].Name != c.task+".json" || result.Files[1].Name != c.task+".md" || !strings.Contains(string(result.Files[0].Content), `"operator.dev/review-`+c.task+`/v1alpha1"`) || !strings.Contains(string(result.Files[0].Content), `"files_not_read"`) {
+		if len(result.Files) != 1 || result.Files[0].Name != c.task+".json" || !strings.Contains(string(result.Files[0].Content), `"operator.dev/review-`+c.task+`/v1alpha1"`) || !strings.Contains(string(result.Files[0].Content), `"files_not_read"`) {
 			t.Fatal(c.task, string(result.Files[0].Content))
-		}
-		for _, needed := range c.page {
-			if !strings.Contains(string(result.Files[1].Content), needed) {
-				t.Errorf("%s: missing %q\n%s", c.task, needed, result.Files[1].Content)
-			}
 		}
 		brief, err := w.Brief(context.Background())
 		if err != nil || !strings.Contains(string(brief), "- architecture: ") {
@@ -118,7 +110,7 @@ func TestReviewProblemsAreExplained(t *testing.T) {
 // An empty review is valid: nothing found is a result.
 func TestReviewMayFindNothing(t *testing.T) {
 	result, err := reviewWork(t, "vulnerability").Finish(context.Background(), []Output{{Name: "vulnerability.json", Content: []byte(`{"findings":[],"open_questions":[]}`)}})
-	if err != nil || !strings.Contains(string(result.Files[1].Content), "## Findings\n\nNone reported.") || !slices.ContainsFunc(result.Gaps, func(g string) bool { return strings.Contains(g, "source files were not read") }) {
+	if err != nil || !strings.Contains(string(result.Files[0].Content), `"findings": []`) || !slices.ContainsFunc(result.Gaps, func(g string) bool { return strings.Contains(g, "source files were not read") }) {
 		t.Fatal(result.Gaps, err)
 	}
 }

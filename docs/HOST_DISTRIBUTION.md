@@ -18,7 +18,7 @@ and SHA-256 digest. The four platforms are `linux/amd64`, `linux/arm64`,
 components. Candidate builds MUST NOT imply native qualification.
 
 The directory MUST include `bin/operatorctl`, the complete `contract/` package,
-configuration/profile templates, `sbom.spdx.json` and `provenance.json`.
+the [output schemas](OUTPUT_SCHEMAS.md) under `schemas/`, configuration/profile templates, `sbom.spdx.json` and `provenance.json`.
 `release.json` MUST be the only file outside the manifest inventory. Content MUST match the installed contract loader as well as
 the manifest. Release checks MUST inspect files without executing their contents.
 

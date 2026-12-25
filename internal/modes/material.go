@@ -16,6 +16,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/source"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 // Material is one document given to a task. The model reads it by its ID.
@@ -113,7 +114,7 @@ func ArchitectureMaterial(raw []byte, copied *source.Copy) (Material, error) {
 // reviewed reads a document that a review wrote. What is shown to a later task leaves
 // out the coverage section, which lists files.
 func reviewed(raw []byte, schema, what, task string) (shown []byte, doc map[string]any, err error) {
-	catalog, err := documents()
+	catalog, err := outputs.Catalog()
 	if err != nil {
 		return nil, nil, err
 	}

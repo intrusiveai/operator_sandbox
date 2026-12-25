@@ -16,13 +16,11 @@ operatorctl review threat-model --architecture ./reviews/architecture/architectu
   --source ./my-app --output ./reviews/threat-model
 ```
 
-Each command runs to the end without questions and writes three files, named after the
-task:
+Each command runs to the end without questions and writes two files:
 
 | File | Contents |
 | --- | --- |
-| `<task>.json` | The document, checked against its schema |
-| `<task>.md` | The same document for reading |
+| `<task>.json` | The document, in a [published format](OUTPUT_SCHEMAS.md) |
 | `receipt.json` | What was run, on what, and what is missing. Also printed to standard output. |
 
 ## Tasks
@@ -112,8 +110,9 @@ folder could not be written, copy the files with
 
 `receipt.json` holds the campaign and collection IDs, mode, task, status and creation
 time; the name, type, size and SHA-256 of each file; the SHA-256 of the source, its
-commit and whether it was changed; the SHA-256 of the architecture summary; the Operator version, the Harness image and its
-digest, and the model; the masked places, the files left out, and gaps in the work.
+commit and whether it was changed; the SHA-256 of the architecture summary; the Operator
+version, the Harness image and its digest, and the model; the masked places, the files
+left out, and gaps in the work. Its [format](OUTPUT_SCHEMAS.md) is published too.
 The source's SHA-256 covers the masked text of the files taken, so the same code gives
 the same value on any machine.
 

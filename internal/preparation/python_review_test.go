@@ -102,7 +102,7 @@ func TestPythonReviewCorrectsARefusedFile(t *testing.T) {
 			}
 			_ = r.writer.Close()
 			outcome, err := reporting.ReadTask(context.Background(), r.root, "campaign-1")
-			if err != nil || len(outcome.Files) != 2 || outcome.Stopped != "" {
+			if err != nil || len(outcome.Files) != 1 || outcome.Stopped != "" {
 				t.Fatal(outcome, err)
 			}
 		})

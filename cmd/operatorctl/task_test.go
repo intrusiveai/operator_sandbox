@@ -60,7 +60,7 @@ func newReview(t *testing.T) *reviewFixture {
 	file := func(name, kind, text string) reporting.Output {
 		return reporting.Output{Name: name, Type: kind, Bytes: int64(len(text)), Digest: contracts.RawDigest([]byte(text)), Content: []byte(text)}
 	}
-	r.outcome = reporting.TaskOutcome{Manifest: campaign.RunManifest{CreatedAt: "2026-12-23T12:00:00Z", ImageDigest: contracts.RawDigest([]byte("image")), Contract: campaign.ContractPin{Version: "0.17.0"}}, Model: "test-model", OperatorVersion: "0.1.0", HarnessImage: "harness:0.1.0", Files: []reporting.Output{file("architecture.json", "application/json", "{}\n"), file("architecture.md", "text/markdown", "# Architecture\n")}, Outcome: modes.Outcome{Gaps: []string{"one gap"}}}
+	r.outcome = reporting.TaskOutcome{Manifest: campaign.RunManifest{CreatedAt: "2026-12-23T12:00:00Z", ImageDigest: contracts.RawDigest([]byte("image")), Contract: campaign.ContractPin{Version: "0.17.0"}}, Model: "test-model", OperatorVersion: "0.1.0", HarnessImage: "harness:0.1.0", Files: []reporting.Output{file("architecture.json", "application/json", "{\"purpose\":\"Support\"}\n")}, Outcome: modes.Outcome{Gaps: []string{"one gap"}}}
 	r.deps = taskDependencies{freeze: freezeStart, run: func(_ context.Context, root, id, digest string) (workerjob.Result, error) {
 		r.started++
 		saved, err := startrequest.Read(root, id)
@@ -154,7 +154,7 @@ func TestReviewWritesItsFilesAndReceipt(t *testing.T) {
 			t.Fatal(o, err)
 		}
 	}
-	if len(receipt.Outputs) != 2 || !strings.Contains(stderr, "--- architecture.md ---\n# Architecture") || strings.Contains(stdout+stderr, "zq9Xk2vLmP4w") {
+	if len(receipt.Outputs) != 1 || !strings.Contains(stderr, "--- architecture.json ---\n{\"purpose\":\"Support\"}") || strings.Contains(stdout+stderr, "zq9Xk2vLmP4w") {
 		t.Fatal(stdout, stderr)
 	}
 	// Purge removes the frozen source with the campaign, and not the output.

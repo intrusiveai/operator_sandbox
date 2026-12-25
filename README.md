@@ -138,6 +138,7 @@ available for reporting and administrative cleanup.
 - [Campaign start and lifecycle](docs/CAMPAIGN_START.md)
 - [Custom skills](docs/SKILLS.md)
 - [Campaign reports and evidence exports](docs/REPORTING.md)
+- [Output formats and their schemas](docs/OUTPUT_SCHEMAS.md)
 - [Retained-data cleanup](docs/PURGE.md)
 - [Host runtime requirements](HOST_RUNTIME_PROFILES.md)
 - [Product specification](OPERATOR_SANDBOX_SPEC.md) and

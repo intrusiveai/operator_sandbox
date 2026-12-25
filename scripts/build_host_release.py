@@ -29,6 +29,16 @@ def progress(message):
     print("[host-release] " + message, file=sys.stderr, flush=True)
 
 
+def copy_output_schemas(root, dest):
+    """Copy the published formats of Operator's output files. One belongs to the contract."""
+    source = root / "schemas/outputs"
+    dest.mkdir()
+    shutil.copyfile(source / "catalog.json", dest / "catalog.json")
+    for name in json.loads((source / "catalog.json").read_text()).values():
+        own = source / name
+        shutil.copyfile(own if own.exists() else root / "schemas" / name, dest / name)
+
+
 def run(args, root, env=None, *, timeout=COMMAND_TIMEOUT, capture=True):
     command = shlex.join(str(arg) for arg in args)
     progress(f"START (limit {timeout}s): {command}")
@@ -161,6 +171,7 @@ def build(root, output, version, platforms, python, *, validate_contract=True):
             for source in (root / "examples").glob("*"):
                 shutil.copyfile(source, dest / "templates" / source.name)
             shutil.copytree(root / "docs", dest / "docs")
+            copy_output_schemas(root, dest / "schemas")
             flags = " ".join(["-s", "-w", "-buildid=", "-X", "main.operatorVersion=" + version,
                               "-X", "main.releaseSourceCommit=" + commit,
                               "-X", "github.com/intrusiveai/operator_sandbox/internal/contractstore.SupportedVersion=" + expected["package_version"],
