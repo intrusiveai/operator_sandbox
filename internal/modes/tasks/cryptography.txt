@@ -1,0 +1,21 @@
+List every use of cryptography in this application, for the people who plan its move to post-quantum
+cryptography. Begin with connections: give one entry to every interface and every dependency in the
+architecture summary, also to those without encryption. Then list each use: connections, stored data,
+signatures, tokens, password and other hashing.
+
+- Say what the code decides and what it leaves to a library, the platform or the other side. Name the
+  library with the version the source pins.
+- For each connection, establish what turns encryption on, whether certificates and host names are
+  checked, and whether the application continues without encryption when it is refused. Look for the
+  setting, its default and any place that overrides it.
+- classification describes the key exchange, signature or algorithm that the code selects:
+  - classical: only algorithms such as RSA, Diffie-Hellman and elliptic curves. Ciphers with a shared key
+    and hashes, such as AES and SHA-256, are classical too, but quantum computers are no reason to replace
+    them: say so in the description, and name any other weakness, such as MD5 or a short key.
+  - hybrid: a classical and a post-quantum algorithm together, such as X25519MLKEM768.
+  - post-quantum: only post-quantum algorithms, such as ML-KEM or ML-DSA.
+  - unknown: the code does not settle it. That is the usual answer for a TLS connection with library
+    defaults, because the versions on both sides decide.
+- Report what weakens a use: old protocol versions, short keys, fixed keys or nonces, checks turned off.
+
+Reading code cannot show what a connection negotiates. Do not say that it does.

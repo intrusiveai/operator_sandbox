@@ -17,9 +17,10 @@ import (
 // A review document is described once, by its schema. The outline that the model
 // follows, the check and the Markdown version all come from it.
 const (
-	commonSchema   = "urn:operator:schema:review-common:v1alpha1"
-	documentLimit  = 2 * OutputLimit // Room for the paths and coverage that Operator adds.
-	reportProblems = 20
+	commonSchema       = "urn:operator:schema:review-common:v1alpha1"
+	cryptographySchema = "urn:operator:schema:review-cryptography:v1alpha1"
+	documentLimit      = 2 * OutputLimit // Room for the paths and coverage that Operator adds.
+	reportProblems     = 20
 )
 
 var documents = sync.OnceValues(func() (*contracts.Catalog, error) {
@@ -322,9 +323,18 @@ func (w *Work) problems(doc map[string]any) []string {
 			ids[id] = path
 		}
 	})
+	components := w.components()
 	walk(doc, "", func(path string, object map[string]any) {
-		if id, ok := object["dependency"].(string); ok && !strings.HasPrefix(ids[id], "/dependencies/") {
-			out = append(out, fmt.Sprintf("%s: %q is not the ID of an entry in dependencies.", path, id))
+		for _, name := range []string{"dependency", "boundary", "actors", "assets", "uses"} {
+			section := first(map[string]string{"dependency": "dependencies", "boundary": "trust_boundaries"}[name], name)
+			for _, id := range named(object[name]) {
+				if !strings.HasPrefix(ids[id], "/"+section+"/") {
+					out = append(out, fmt.Sprintf("%s/%s: %q is not the ID of an entry in %s.", path, name, id, section))
+				}
+			}
+		}
+		if id, ok := object["component"].(string); ok && components[id] == "" {
+			out = append(out, fmt.Sprintf("%s/component: %q is not an ID in the architecture summary.", path, id))
 		}
 		sources, _ := object["sources"].([]any)
 		for i, s := range sources {
@@ -342,6 +352,69 @@ func (w *Work) problems(doc map[string]any) []string {
 			}
 		}
 	})
+	if w.Task.Schema == cryptographySchema {
+		out = append(out, connected(components, doc["connections"].([]any))...)
+	}
+	return out
+}
+
+// named returns the IDs that a field holds. A section of the document under the same
+// name holds objects instead.
+func named(value any) []string {
+	list, ok := value.([]any)
+	if !ok {
+		list = []any{value}
+	}
+	out := []string{}
+	for _, v := range list {
+		if id, ok := v.(string); ok {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// components are the IDs in the architecture summary with the section each is in.
+func (w *Work) components() map[string]string {
+	out := map[string]string{}
+	if raw := w.material("architecture"); raw != nil {
+		var doc map[string]any
+		if json.Unmarshal(raw, &doc) == nil { // Checked when the campaign was prepared.
+			for section := range doc {
+				walk(doc[section], "", func(_ string, object map[string]any) {
+					if id, ok := object["id"].(string); ok {
+						out[id] = section
+					}
+				})
+			}
+		}
+	}
+	return out
+}
+
+// connected checks that every interface and dependency is accounted for once.
+func connected(components map[string]string, entries []any) []string {
+	out, seen := []string{}, map[string]bool{}
+	external := func(id string) bool { return components[id] == "interfaces" || components[id] == "dependencies" }
+	for i, e := range entries {
+		id := e.(map[string]any)["component"].(string)
+		switch {
+		case seen[id]:
+			out = append(out, fmt.Sprintf("/connections/%d: %q already has an entry.", i, id))
+		case components[id] != "" && !external(id):
+			out = append(out, fmt.Sprintf("/connections/%d: %q is not an interface or dependency in the architecture summary.", i, id))
+		}
+		seen[id] = true
+	}
+	missing := []string{}
+	for id := range components {
+		if external(id) && !seen[id] {
+			missing = append(missing, id)
+		}
+	}
+	if slices.Sort(missing); len(missing) > 0 {
+		out = append(out, "/connections: these interfaces and dependencies of the architecture summary have no entry: "+strings.Join(missing, ", ")+". Give each one, even if it has no encryption.")
+	}
 	return out
 }
 
@@ -456,7 +529,7 @@ func markdown(title string, fields []field, doc map[string]any) []byte {
 				b.WriteByte('\n')
 			}
 			object := item.(map[string]any)
-			if name, ok := object["name"].(string); ok {
+			if name := first(append(named(object["name"]), named(object["component"])...)...); name != "" {
 				fmt.Fprintf(&b, "### %s\n\n", plain(name))
 			}
 			entry(&b, f.fields, object, "")

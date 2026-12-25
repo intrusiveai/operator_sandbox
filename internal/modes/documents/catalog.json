@@ -1,5 +1,8 @@
 {
   "urn:operator:schema:review-common:v1alpha1": "review-common.schema.json",
   "urn:operator:schema:review-architecture:v1alpha1": "architecture.schema.json",
-  "urn:operator:schema:blueprint-dependencies:v1alpha1": "blueprint-dependencies.schema.json"
+  "urn:operator:schema:blueprint-dependencies:v1alpha1": "blueprint-dependencies.schema.json",
+  "urn:operator:schema:review-threat-model:v1alpha1": "threat-model.schema.json",
+  "urn:operator:schema:review-cryptography:v1alpha1": "cryptography.schema.json",
+  "urn:operator:schema:review-vulnerability:v1alpha1": "vulnerability.schema.json"
 }

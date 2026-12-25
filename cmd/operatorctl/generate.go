@@ -36,21 +36,17 @@ func generateBlueprint(ctx context.Context, task modes.Task, args []string, stdo
 	var options taskFlags
 	options.bind(f, defaults)
 	options.bindSource(f)
-	summary := f.String("architecture", "", "architecture.json written by operatorctl review architecture")
+	options.bindArchitecture(f)
 	image := f.String("image", "", "the application's image in local Docker, as NAME@sha256:HASH")
 	if f.Parse(args) != nil {
 		return 2
 	}
-	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" || *summary == "" || *image == "" {
+	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" || options.architecture == "" || *image == "" {
 		fmt.Fprintln(stderr, "usage: operatorctl generate environment-blueprint --architecture FILE --source DIR --image NAME@sha256:HASH --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]")
 		return 2
 	}
 	return runTask(ctx, options, stdout, stderr, defaults, deps, func(config hostconfig.Config) (preparedTask, error) {
 		none := preparedTask{}
-		written, err := readInput(*summary)
-		if err != nil {
-			return none, fmt.Errorf("--architecture: %w", err)
-		}
 		validator, err := modes.NewValidator(ctx, config.Interceptor.Executable)
 		if err != nil {
 			return none, err
@@ -67,20 +63,14 @@ func generateBlueprint(ctx context.Context, task modes.Task, args []string, stdo
 		if err != nil {
 			return none, err
 		}
-		copied, err := options.copySource(ctx, stderr)
-		if err != nil {
-			return none, err
-		}
-		architecture, err := modes.ArchitectureMaterial(written, copied)
+		prepared, err := options.readSource(ctx, task, stderr)
 		if err != nil {
 			return none, err
 		}
 		name, digest, _ := strings.Cut(*image, "@")
-		return preparedTask{
-			work:   &modes.Work{Task: task, Source: copied, Validator: validator, Materials: []modes.Material{architecture, described}},
-			inputs: []inputReceipt{{Role: "architecture", Digest: contracts.RawDigest(written)}, {Role: "image", Name: name, Digest: digest}},
-			masked: masked,
-		}, nil
+		prepared.work.Validator, prepared.work.Materials = validator, append(prepared.work.Materials, described)
+		prepared.inputs, prepared.masked = append(prepared.inputs, inputReceipt{Role: "image", Name: name, Digest: digest}), masked
+		return prepared, nil
 	})
 }
 

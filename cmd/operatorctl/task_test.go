@@ -20,6 +20,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/purge"
 	"github.com/intrusiveai/operator_sandbox/internal/reporting"
+	"github.com/intrusiveai/operator_sandbox/internal/source"
 	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
 	"github.com/intrusiveai/operator_sandbox/internal/supervisor"
 	"github.com/intrusiveai/operator_sandbox/internal/workerjob"
@@ -28,11 +29,12 @@ import (
 const bedrockProfile = `{"api_version":"operator.dev/model-provider-profile/v1alpha1","id":"test","provider":"bedrock-converse","codec_id":"bedrock-converse-text-tools-v1","model":"test-model","authentication":"workload-identity","region":"us-west-2","maximum_prompt_tokens":100000,"maximum_completion_tokens":1024,"maximum_response_bytes":1048576,"codec_options":{}}`
 
 type reviewFixture struct {
-	paths  hostconfig.Paths
-	task   string
-	source string
-	output string
-	deps   taskDependencies
+	paths        hostconfig.Paths
+	task         string
+	source       string
+	output       string
+	architecture string
+	deps         taskDependencies
 	// What the campaign leaves behind.
 	outcome reporting.TaskOutcome
 	runErr  error
@@ -85,9 +87,38 @@ func newReview(t *testing.T) *reviewFixture {
 	return r
 }
 
+// summarize writes an architecture summary of the source.
+func (r *reviewFixture) summarize(t *testing.T) {
+	t.Helper()
+	copied, err := source.Freeze(context.Background(), r.source, source.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, _ := modes.TaskOf("architecture")
+	w := &modes.Work{Task: task, Source: copied}
+	lines, err := copied.Read("f1", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Reads.Add(lines)
+	doc := map[string]any{"purpose": map[string]any{"description": "Pays.", "basis": "confirmed", "sources": []any{map[string]any{"file": "f1", "first_line": 1, "last_line": 1}}}}
+	for _, name := range []string{"startup", "settings", "interfaces", "dependencies", "data", "models_and_tools", "identities", "trust_boundaries", "open_questions"} {
+		doc[name] = []any{}
+	}
+	raw, _ := json.Marshal(doc)
+	result, err := w.Finish(context.Background(), []modes.Output{{Name: "architecture.json", Content: raw}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.architecture = filepath.Join(t.TempDir(), "architecture.json")
+	if err = os.WriteFile(r.architecture, result.Files[0].Content, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (r *reviewFixture) run(args ...string) (code int, receipt taskReceipt, stdout, stderr string) {
 	var out, diagnostic bytes.Buffer
-	code = reviewCommandWith(context.Background(), append([]string{"architecture", "--source", r.source, "--output", r.output}, args...), &out, &diagnostic, r.paths, r.deps)
+	code = reviewCommandWith(context.Background(), append([]string{r.task, "--source", r.source, "--output", r.output}, args...), &out, &diagnostic, r.paths, r.deps)
 	_ = json.Unmarshal(out.Bytes(), &receipt)
 	return code, receipt, out.String(), diagnostic.String()
 }
@@ -197,6 +228,38 @@ func TestReviewKeepsFilesItCannotWrite(t *testing.T) {
 	}
 	if found, _ := os.ReadDir(r.output); len(found) != 1 {
 		t.Fatal(found)
+	}
+}
+
+// The other reviews start from an architecture summary of the same source.
+func TestReviewsStartFromTheSummary(t *testing.T) {
+	for _, task := range []string{"threat-model", "cryptography", "vulnerability"} {
+		r := newReview(t)
+		r.task = task
+		if code, _, stdout, stderr := r.run(); code != 2 || stdout != "" || !strings.Contains(stderr, "also needs --architecture FILE") {
+			t.Fatal(task, code, stderr)
+		}
+		r.summarize(t)
+		code, receipt, _, stderr := r.run("--architecture", r.architecture)
+		if code != 0 || receipt.Task != task || len(receipt.Inputs) != 2 || receipt.Inputs[1].Role != "architecture" || receipt.Inputs[1].Digest != contracts.RawDigest(readFile(t, r.architecture)) {
+			t.Fatal(task, code, receipt.Inputs, stderr)
+		}
+		if !bytes.Contains(readFile(t, filepath.Join(saved(t, r.paths.StateRoot)[0], "material-architecture")), []byte("Pays.")) {
+			t.Fatal(task, "the campaign was not given the summary")
+		}
+	}
+	r := newReview(t)
+	r.task = "threat-model"
+	r.summarize(t)
+	if err := os.WriteFile(filepath.Join(r.source, "app.py"), []byte("changed = 1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _, stderr := r.run("--architecture", r.architecture); code != 2 || strings.Count(stderr, "sha256:") != 2 || r.started != 0 {
+		t.Fatal(code, stderr)
+	}
+	r.task = "architecture"
+	if code, _, _, stderr := r.run("--architecture", r.architecture); code != 2 || !strings.Contains(stderr, "not defined: -architecture") {
+		t.Fatal(code, stderr)
 	}
 }
 

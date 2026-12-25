@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:review-threat-model:v1alpha1",
+  "title": "Threat model",
+  "description": "What could go wrong with an application, from its source code. Operator adds the fields marked readOnly.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "assets",
+    "actors",
+    "trust_boundaries",
+    "threats",
+    "open_questions",
+    "coverage"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/review-threat-model/v1alpha1",
+      "readOnly": true
+    },
+    "source": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/source",
+      "readOnly": true
+    },
+    "assets": {
+      "title": "Assets",
+      "description": "What is worth protecting: data, abilities, money, availability.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What it is and what its loss would mean."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "actors": {
+      "title": "Actors",
+      "description": "Who or what could cause harm, including ordinary users, content the application reads, and other services.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What the actor controls and can reach."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "trust_boundaries": {
+      "title": "Trust boundaries",
+      "description": "Where data or authority passes between parties that trust each other differently.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "What crosses it and what is checked there."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "threats": {
+      "title": "Threats",
+      "description": "Most serious first.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "component",
+          "actors",
+          "assets",
+          "protection",
+          "gap",
+          "suggested_test",
+          "basis",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+          },
+          "name": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/name",
+            "title": "Name"
+          },
+          "description": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Description",
+            "description": "How it would happen, step by step, and what the actor gains."
+          },
+          "component": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "title": "Component",
+            "description": "ID of the affected entry in the architecture summary."
+          },
+          "actors": {
+            "title": "Actors",
+            "description": "IDs from actors.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+            }
+          },
+          "assets": {
+            "title": "Assets",
+            "description": "IDs from assets.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"
+            }
+          },
+          "boundary": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id",
+            "title": "Trust boundary",
+            "description": "ID from trust_boundaries."
+          },
+          "protection": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Existing protection",
+            "description": "What the code does against it now, or that it does nothing."
+          },
+          "gap": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Remaining gap",
+            "description": "What that protection does not cover."
+          },
+          "suggested_test": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Suggested test",
+            "description": "What to try on a running copy, and what result would show the threat is real."
+          },
+          "basis": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "open_questions": {
+      "title": "Open questions",
+      "description": "What the source did not settle.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Question"
+          },
+          "effect": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Why it matters"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/coverage",
+      "readOnly": true
+    }
+  }
+}

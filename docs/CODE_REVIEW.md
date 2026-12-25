@@ -8,12 +8,21 @@ Interceptor, no target profile and no running application.
 operatorctl review architecture --source ./my-app --output ./reviews/architecture
 ```
 
-The command runs to the end without questions and writes three files:
+Start with `architecture`. The other reviews read its summary, so each can spend its
+effort on its own subject:
+
+```sh
+operatorctl review threat-model --architecture ./reviews/architecture/architecture.json \
+  --source ./my-app --output ./reviews/threat-model
+```
+
+Each command runs to the end without questions and writes three files, named after the
+task:
 
 | File | Contents |
 | --- | --- |
-| `architecture.json` | The document, checked against its schema |
-| `architecture.md` | The same document for reading |
+| `<task>.json` | The document, checked against its schema |
+| `<task>.md` | The same document for reading |
 | `receipt.json` | What was run, on what, and what is missing. Also printed to standard output. |
 
 ## Tasks
@@ -21,6 +30,9 @@ The command runs to the end without questions and writes three files:
 | Task | What the document describes |
 | --- | --- |
 | `architecture` | How the application starts, the interfaces it offers, what it depends on, what it stores, its models and tools, its identities and trust boundaries, and open questions |
+| `threat-model` | What is worth protecting, who could cause harm, and threats: the affected component, the existing protection, what it does not cover, and a suggested test |
+| `cryptography` | One entry for every interface and dependency in the summary, with or without encryption, and every use of cryptography: library, algorithm, where it is configured, and whether it is `classical`, `hybrid`, `post-quantum` or `unknown` |
+| `vulnerability` | Findings with CWE, severity, confidence, impact, recommendation and a suggested test |
 
 Every statement cites the file and lines it comes from and says whether it is
 `confirmed` or `inferred`. Operator refuses a document that cites lines the model did
@@ -28,13 +40,16 @@ not read. A `coverage` section, written by Operator, lists the files that were r
 not read and left out.
 
 A review reads code. It does not run the application, so it never shows that a problem
-can be exploited. Only a [test campaign](MODES.md) can show that.
+can be exploited. Only a [test campaign](MODES.md) can show that. In the same way, the
+cryptography review shows what the code selects, not what a connection negotiates; a
+[PQC test](PQC_TESTING.md) shows that.
 
 ## Options
 
 | Option | Meaning |
 | --- | --- |
 | `--source DIR` | The application's folder. Required. |
+| `--architecture FILE` | The `architecture.json` of an earlier review. Required for every task except `architecture`. It must come from the same source, with the same `--include` and `--exclude` options; otherwise the command stops and names both hashes. |
 | `--output DIR` | A new or empty folder for the files. Its parent must exist. Required. |
 | `--include PATTERN`, `--exclude PATTERN` | Take only, or leave out, matching files. Repeatable. `*.py` and `tests` match a name anywhere; `services/api/*` matches from the top of the source. |
 | `--collection ID` | Your own name for [grouping campaigns](MODES.md#collections). |
@@ -97,7 +112,7 @@ folder could not be written, copy the files with
 
 `receipt.json` holds the campaign and collection IDs, mode, task, status and creation
 time; the name, type, size and SHA-256 of each file; the SHA-256 of the source, its
-commit and whether it was changed; the Operator version, the Harness image and its
+commit and whether it was changed; the SHA-256 of the architecture summary; the Operator version, the Harness image and its
 digest, and the model; the masked places, the files left out, and gaps in the work.
 The source's SHA-256 covers the masked text of the files taken, so the same code gives
 the same value on any machine.
