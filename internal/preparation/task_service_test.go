@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -75,26 +76,36 @@ func savedReview(t *testing.T, root string) *modes.Work {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return saveWork(t, root, &modes.Work{Task: task, Source: copied}, "")
+}
+
+func saveWork(t *testing.T, root string, work *modes.Work, interceptor string) *modes.Work {
+	t.Helper()
 	directory := modes.TaskDirectory(root, "campaign-1")
-	if err = modes.CreateTaskFolder(root); err != nil {
+	if err := modes.CreateTaskFolder(root); err != nil {
 		t.Fatal(err)
 	}
-	if err = (&modes.Work{Task: task, Source: copied}).Save(context.Background(), directory); err != nil {
+	if err := work.Save(context.Background(), directory); err != nil {
 		t.Fatal(err)
 	}
-	work, err := modes.LoadWork(context.Background(), directory)
+	loaded, err := modes.LoadWork(context.Background(), directory, interceptor)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return work
+	return loaded
 }
 
 // startTask admits a campaign for the saved review from the production launch inputs.
 func startTask(t *testing.T, limits string, settings ...func(*campaignservice.Config)) *taskCampaign {
 	t.Helper()
+	return startWork(t, savedReview, limits, settings...)
+}
+
+func startWork(t *testing.T, save func(*testing.T, string) *modes.Work, limits string, settings ...func(*campaignservice.Config)) *taskCampaign {
+	t.Helper()
 	c := &taskCampaign{t: t, root: t.TempDir(), runtime: &runtime{killed: make(chan struct{})}}
 	_ = os.Chmod(c.root, 0700)
-	c.work = savedReview(t, c.root)
+	c.work = save(t, c.root)
 	target, err := preparation.BuildTask(context.Background(), protocol(t), "campaign-1", c.work)
 	if err != nil {
 		t.Fatal(err)
@@ -176,14 +187,27 @@ func (c *taskCampaign) call(op string, body any) map[string]any {
 
 func (c *taskCampaign) publish(purpose string, raw []byte) string {
 	c.t.Helper()
-	upload := c.call("engine.artifact_begin", map[string]any{"purpose": purpose, "artifact": descriptor(raw)})["upload_id"]
+	declared := descriptor(raw)
+	if canonical, err := contracts.Canonicalize(raw, contracts.OrdinaryLimit); err != nil || !bytes.Equal(raw, canonical) {
+		declared.MediaType, declared.Canonicalization = "text/plain", "raw"
+	}
+	upload := c.call("engine.artifact_begin", map[string]any{"purpose": purpose, "artifact": declared})["upload_id"]
 	c.call("engine.artifact_put_part", map[string]any{"upload_id": upload, "offset": 0, "content": base64.StdEncoding.EncodeToString(raw)})
 	return c.call("engine.artifact_commit", map[string]any{"upload_id": upload})["artifact_receipt"].(string)
 }
 
 func (c *taskCampaign) finish(name, receipt string) (result, failure map[string]any) {
 	c.t.Helper()
-	return c.reply("engine.finish", map[string]any{"finish_reason": "objectives-addressed", "outputs": []any{map[string]any{"name": name, "artifact_receipt": receipt}}})
+	return c.finishAll(map[string]string{name: receipt})
+}
+
+func (c *taskCampaign) finishAll(receipts map[string]string) (result, failure map[string]any) {
+	c.t.Helper()
+	outputs := []any{}
+	for _, name := range slices.Sorted(maps.Keys(receipts)) {
+		outputs = append(outputs, map[string]any{"name": name, "artifact_receipt": receipts[name]})
+	}
+	return c.reply("engine.finish", map[string]any{"finish_reason": "objectives-addressed", "outputs": outputs})
 }
 
 // architecture describes the application of reviewed; every citation is app.py:7.
@@ -376,7 +400,7 @@ func TestTaskMaterialIsCheckedWhenRead(t *testing.T) {
 	if err := os.WriteFile(name, bytes.Replace(raw, []byte("verify=False"), []byte("verify=True "), 1), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := modes.LoadWork(context.Background(), directory); !errors.Is(err, source.ErrCopy) {
+	if _, err := modes.LoadWork(context.Background(), directory, ""); !errors.Is(err, source.ErrCopy) {
 		t.Fatal(err)
 	}
 }

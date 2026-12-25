@@ -22,6 +22,9 @@ journal:
 # docker:
 #   endpoint: unix:///var/run/docker.sock
 #   executable: /usr/bin/docker
+# The program that checks generated blueprints; omitted means resolve from PATH.
+# interceptor:
+#   executable: /usr/local/bin/interceptor
 # state:
 #   root: /var/lib/operator
 

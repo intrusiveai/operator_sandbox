@@ -87,7 +87,7 @@ func outputIssue(path, correction string) error {
 
 // checkOutputs reads the files the model handed over and has the task check them.
 // Only accepted files are recorded as the campaign's outputs.
-func (s *Service) checkOutputs(raw json.RawMessage) (modes.Result, error) {
+func (s *Service) checkOutputs(ctx context.Context, raw json.RawMessage) (modes.Result, error) {
 	var named []struct {
 		Name    string `json:"name"`
 		Receipt string `json:"artifact_receipt"`
@@ -120,7 +120,7 @@ func (s *Service) checkOutputs(raw json.RawMessage) (modes.Result, error) {
 		}
 		outputs = append(outputs, modes.Output{Name: n.Name, Content: content})
 	}
-	result, err := s.target().Work().Finish(outputs)
+	result, err := s.target().Work().Finish(ctx, outputs)
 	var issue *contracts.ArgumentError
 	if errors.As(err, &issue) {
 		return modes.Result{}, &contracts.ConclusionError{Reason: "output_invalid", FieldPath: issue.FieldPath, Cause: err}
@@ -140,6 +140,6 @@ func (s *Service) retainOutputs(revision int64, result modes.Result) error {
 			}
 		}
 	}
-	_, err := s.writer.Append(campaign.Entry{RunRevision: revision, Kind: campaign.TaskResultKind, Metadata: marshal(campaign.TaskResult{Files: len(result.Files), Gaps: result.Gaps})})
+	_, err := s.writer.Append(campaign.Entry{RunRevision: revision, Kind: campaign.TaskResultKind, Metadata: marshal(campaign.TaskResult{Files: len(result.Files), Gaps: result.Gaps, Verification: result.Verification, Dependencies: result.Dependencies})})
 	return err
 }

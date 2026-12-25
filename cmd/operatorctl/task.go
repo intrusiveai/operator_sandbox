@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,21 +32,24 @@ const receiptFile = "receipt.json"
 // taskReceipt describes one review or generation campaign and its files. It is
 // written beside them and is all that standard output holds.
 type taskReceipt struct {
-	APIVersion string           `json:"api_version"`
-	CampaignID string           `json:"campaign_id"`
-	Collection string           `json:"collection,omitempty"`
-	Mode       string           `json:"mode"`
-	Task       string           `json:"task"`
-	Status     string           `json:"status"` // finished or failed
-	Failure    string           `json:"failure,omitempty"`
-	CreatedAt  string           `json:"created_at"`
-	Outputs    []outputReceipt  `json:"outputs"`
-	Inputs     []inputReceipt   `json:"inputs"`
-	Versions   versionsReceipt  `json:"versions"`
-	Model      string           `json:"model,omitempty"`
-	Masked     []source.Masked  `json:"masked"`
-	Skipped    []source.Skipped `json:"skipped"`
-	Gaps       []string         `json:"gaps"`
+	APIVersion string `json:"api_version"`
+	CampaignID string `json:"campaign_id"`
+	Collection string `json:"collection,omitempty"`
+	Mode       string `json:"mode"`
+	Task       string `json:"task"`
+	Status     string `json:"status"` // finished or failed
+	Failure    string `json:"failure,omitempty"`
+	CreatedAt  string `json:"created_at"`
+	// Verification names the check that generated files passed. It is never "tested".
+	Verification string             `json:"verification,omitempty"`
+	Outputs      []outputReceipt    `json:"outputs"`
+	Inputs       []inputReceipt     `json:"inputs"`
+	Versions     versionsReceipt    `json:"versions"`
+	Model        string             `json:"model,omitempty"`
+	Masked       []source.Masked    `json:"masked"`
+	Skipped      []source.Skipped   `json:"skipped"`
+	Dependencies []modes.Dependency `json:"dependencies,omitempty"`
+	Gaps         []string           `json:"gaps"`
 }
 
 type outputReceipt struct {
@@ -57,6 +61,7 @@ type outputReceipt struct {
 
 type inputReceipt struct {
 	Role     string   `json:"role"`
+	Name     string   `json:"name,omitempty"`
 	Digest   string   `json:"sha256"`
 	Commit   string   `json:"commit,omitempty"`
 	Modified *bool    `json:"modified,omitempty"`
@@ -70,14 +75,27 @@ type versionsReceipt struct {
 	Contract      string `json:"contract,omitempty"`
 	HarnessImage  string `json:"harness_image,omitempty"`
 	HarnessDigest string `json:"harness_image_digest,omitempty"`
+	Interceptor   string `json:"interceptor,omitempty"`
 }
 
-func newTaskReceipt(work *modes.Work, selection hostrun.Selection) taskReceipt {
+// preparedTask is a campaign's work with what its receipt says about the inputs.
+type preparedTask struct {
+	work   *modes.Work
+	inputs []inputReceipt
+	masked []source.Masked
+}
+
+func newTaskReceipt(prepared preparedTask, selection hostrun.Selection) taskReceipt {
+	work := prepared.work
 	r := taskReceipt{APIVersion: "operator.dev/task-receipt/v1alpha1", CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Gaps: []string{}}
 	if work.Source != nil {
 		index := work.Source.Index()
 		r.Inputs = append(r.Inputs, inputReceipt{Role: "source", Digest: index.Digest, Commit: index.Commit, Modified: index.Modified, Include: index.Include, Exclude: index.Exclude})
 		r.Masked, r.Skipped = index.Masked, index.Skipped
+	}
+	r.Inputs, r.Masked = append(r.Inputs, prepared.inputs...), slices.Concat(r.Masked, prepared.masked)
+	if work.Validator != nil {
+		r.Versions.Interceptor = work.Validator.Version.Product
 	}
 	return r
 }
@@ -86,7 +104,8 @@ func newTaskReceipt(work *modes.Work, selection hostrun.Selection) taskReceipt {
 func (r *taskReceipt) record(outcome reporting.TaskOutcome) {
 	m := outcome.Manifest
 	r.CreatedAt, r.Model, r.Gaps = m.CreatedAt, outcome.Model, outcome.Gaps
-	r.Versions = versionsReceipt{Operator: outcome.OperatorVersion, Contract: m.Contract.Version, HarnessImage: outcome.HarnessImage, HarnessDigest: m.ImageDigest}
+	r.Verification, r.Dependencies = outcome.Verification, outcome.Dependencies
+	r.Versions.Operator, r.Versions.Contract, r.Versions.HarnessImage, r.Versions.HarnessDigest = outcome.OperatorVersion, m.Contract.Version, outcome.HarnessImage, m.ImageDigest
 	for _, f := range outcome.Files {
 		r.Outputs = append(r.Outputs, outputReceipt{Name: f.Name, Type: f.Type, Bytes: f.Bytes, Digest: f.Digest})
 	}
@@ -169,21 +188,27 @@ func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Wri
 	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" {
 		return usage()
 	}
-	return runTask(ctx, options, stdout, stderr, defaults, deps, func() (*modes.Work, error) {
-		fmt.Fprintln(stderr, "Copying the source and masking secrets...")
-		copied, err := source.Freeze(ctx, options.source, source.Options{Include: options.include, Exclude: options.exclude})
-		if err != nil {
-			return nil, err
-		}
-		index := copied.Index()
-		fmt.Fprintf(stderr, "Copied %d files; masked %d secrets; skipped %d files.\n", len(index.Files), len(index.Masked), len(index.Skipped))
-		return &modes.Work{Task: task, Source: copied}, nil
+	return runTask(ctx, options, stdout, stderr, defaults, deps, func(hostconfig.Config) (preparedTask, error) {
+		copied, err := options.copySource(ctx, stderr)
+		return preparedTask{work: &modes.Work{Task: task, Source: copied}}, err
 	})
+}
+
+// copySource takes the one copy of the source that the campaign works from.
+func (t *taskFlags) copySource(ctx context.Context, stderr io.Writer) (*source.Copy, error) {
+	fmt.Fprintln(stderr, "Copying the source and masking secrets...")
+	copied, err := source.Freeze(ctx, t.source, source.Options{Include: t.include, Exclude: t.exclude})
+	if err != nil {
+		return nil, err
+	}
+	index := copied.Index()
+	fmt.Fprintf(stderr, "Copied %d files; masked %d secrets; skipped %d files.\n", len(index.Files), len(index.Masked), len(index.Skipped))
+	return copied, nil
 }
 
 // runTask runs one campaign without a live target, from its inputs to the files in
 // the customer's directory. It never asks a question or waits for approval.
-func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies, prepare func() (*modes.Work, error)) int {
+func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies, prepare func(hostconfig.Config) (preparedTask, error)) int {
 	if options.collection != "" && !campaign.ValidID(options.collection) {
 		fmt.Fprintln(stderr, invalidCollection)
 		return 2
@@ -211,11 +236,12 @@ func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, d
 			}
 		}
 	}()
-	work, err := prepare()
+	prepared, err := prepare(loaded.Config)
 	if err != nil {
 		fmt.Fprintln(stderr, "cannot use the inputs:", err)
 		return 2
 	}
+	work := prepared.work
 	root := loaded.Config.State.Root
 	selection := hostrun.NewSelection("")
 	selection.RunDirectory = modes.TaskDirectory(root, selection.CampaignID)
@@ -231,7 +257,7 @@ func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, d
 	// lose its files.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	receipt := newTaskReceipt(work, selection)
+	receipt := newTaskReceipt(prepared, selection)
 	outcome, err := deps.read(ctx, root, selection.CampaignID)
 	if err == nil {
 		receipt.record(outcome)

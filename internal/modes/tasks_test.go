@@ -82,7 +82,7 @@ func hand(t *testing.T, w *Work, parts ...map[string]json.RawMessage) ([]File, e
 		}
 		outputs = append(outputs, Output{Name: "architecture.json", Content: raw})
 	}
-	result, err := w.Finish(outputs)
+	result, err := w.Finish(context.Background(), outputs)
 	return result.Files, err
 }
 
@@ -94,7 +94,7 @@ func TestEveryTaskIsComplete(t *testing.T) {
 			t.Fatal(task.ID, err)
 		}
 		brief, err := (&Work{Task: task, Source: c}).Brief(context.Background())
-		if err != nil || !strings.Contains(string(brief), task.ID+".json") || !strings.Contains(string(brief), "f1 a.py") {
+		if err != nil || task.Schema != "" && !strings.Contains(string(brief), task.ID+".json") || (task.Schema == "") != (task.check != nil) || strings.Contains(string(brief), "f1 a.py") != task.Source {
 			t.Fatal(task.ID, err)
 		}
 		if !task.Allows("engine.finish") || task.Allows("engine.attempt_execute") || task.Allows("engine.source_read") != task.Source {
@@ -133,6 +133,9 @@ func TestFormatNotesMatchTheSchema(t *testing.T) {
 		}
 	}
 	for _, task := range Tasks() {
+		if task.Schema == "" {
+			continue
+		}
 		schema, _ := schemaFile(task.Schema)
 		if !strings.Contains(string(schema), `"maxItems": 500`) {
 			t.Fatal(task.ID)
@@ -258,11 +261,11 @@ func TestBadDocumentsAreReturnedWithTheReason(t *testing.T) {
 	}
 	w := work(t)
 	for _, name := range []string{"../architecture.json", "architecture.md", ""} {
-		if _, err := w.Finish([]Output{{Name: name, Content: []byte(`{}`)}}); err == nil || !strings.Contains(err.Error(), "only output is architecture.json") {
+		if _, err := w.Finish(context.Background(), []Output{{Name: name, Content: []byte(`{}`)}}); err == nil || !strings.Contains(err.Error(), "only output is architecture.json") {
 			t.Fatal(name, err)
 		}
 	}
-	if _, err := w.Finish([]Output{{Name: "architecture.json", Content: []byte(`{"purpose":`)}}); err == nil || !strings.Contains(err.Error(), "not one valid JSON value") {
+	if _, err := w.Finish(context.Background(), []Output{{Name: "architecture.json", Content: []byte(`{"purpose":`)}}); err == nil || !strings.Contains(err.Error(), "not one valid JSON value") {
 		t.Fatal(err)
 	}
 }

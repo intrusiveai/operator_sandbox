@@ -1,0 +1,3 @@
+routes:
+  - {id: get-shipment, method: GET, path: "/shipments/{id}", action: get, collection: shipments}
+  - {id: reschedule, method: PATCH, path: "/shipments/{id}", action: patch, collection: shipments, patch_fields: [state]}

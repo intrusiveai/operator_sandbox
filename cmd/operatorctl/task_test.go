@@ -29,6 +29,7 @@ const bedrockProfile = `{"api_version":"operator.dev/model-provider-profile/v1al
 
 type reviewFixture struct {
 	paths  hostconfig.Paths
+	task   string
 	source string
 	output string
 	deps   taskDependencies
@@ -43,7 +44,7 @@ type reviewFixture struct {
 func newReview(t *testing.T) *reviewFixture {
 	t.Helper()
 	dir, pin := installedContract(t)
-	r := &reviewFixture{paths: configPaths(t), source: t.TempDir(), output: filepath.Join(t.TempDir(), "review")}
+	r := &reviewFixture{paths: configPaths(t), task: "architecture", source: t.TempDir(), output: filepath.Join(t.TempDir(), "review")}
 	if err := os.Mkdir(r.paths.StateRoot, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -61,10 +62,10 @@ func newReview(t *testing.T) *reviewFixture {
 	r.deps = taskDependencies{freeze: freezeStart, run: func(_ context.Context, root, id, digest string) (workerjob.Result, error) {
 		r.started++
 		saved, err := startrequest.Read(root, id)
-		if err != nil || saved.Digest != digest || saved.Request.Selection.Task != "architecture" || saved.Request.ExecutionMode != "foreground" {
+		if err != nil || saved.Digest != digest || saved.Request.Selection.Task != r.task || saved.Request.ExecutionMode != "foreground" {
 			t.Error("the start was not saved first", saved, err)
 		}
-		if _, err = modes.LoadWork(context.Background(), saved.Request.Selection.RunDirectory); err != nil {
+		if _, err = modes.LoadWork(context.Background(), saved.Request.Selection.RunDirectory, standInInterceptor(t)); err != nil {
 			t.Error("the source was not saved first", err)
 		}
 		if found, _ := os.ReadDir(r.output); len(found) != 0 {
@@ -110,7 +111,7 @@ func TestReviewWritesItsFilesAndReceipt(t *testing.T) {
 	if err != nil || string(written) != stdout {
 		t.Fatal("standard output is not the receipt", err, stdout)
 	}
-	if receipt.Status != "finished" || receipt.Collection != "nightly" || receipt.Mode != "code-review" || receipt.Task != "architecture" || receipt.CreatedAt != "2026-12-23T12:00:00Z" || receipt.Model != "test-model" || receipt.Versions != (versionsReceipt{"0.1.0", "0.17.0", "harness:0.1.0", contracts.RawDigest([]byte("image"))}) || len(receipt.Gaps) != 1 {
+	if receipt.Status != "finished" || receipt.Collection != "nightly" || receipt.Mode != "code-review" || receipt.Task != "architecture" || receipt.CreatedAt != "2026-12-23T12:00:00Z" || receipt.Model != "test-model" || receipt.Versions != (versionsReceipt{Operator: "0.1.0", Contract: "0.17.0", HarnessImage: "harness:0.1.0", HarnessDigest: contracts.RawDigest([]byte("image"))}) || len(receipt.Gaps) != 1 {
 		t.Fatal(stdout)
 	}
 	if len(receipt.Inputs) != 1 || receipt.Inputs[0].Role != "source" || len(receipt.Masked) != 1 || receipt.Masked[0].Path != "app.py" || receipt.Masked[0].Line != 1 || len(receipt.Skipped) != 1 || receipt.Skipped[0].Path != "logo.png" {

@@ -62,9 +62,9 @@ func TestDefaultsAndEffectiveSettings(t *testing.T) {
 	if _, err := Defaults("darwin", "relative"); err == nil {
 		t.Fatal("relative home accepted")
 	}
-	raw := minimal + "docker:\n  endpoint: unix:///run/user/1000/docker.sock\n  executable: /opt/docker/bin/docker\nstate:\n  root: /srv/operator\nspool:\n  max_bytes: 9007199254740991\n"
+	raw := minimal + "docker:\n  endpoint: unix:///run/user/1000/docker.sock\n  executable: /opt/docker/bin/docker\ninterceptor:\n  executable: /opt/interceptor\nstate:\n  root: /srv/operator\nspool:\n  max_bytes: 9007199254740991\n"
 	c, err := Parse([]byte(raw), linuxDefaults(t))
-	if err != nil || c.Cache.ReleaseDirectory != "" || c.Spool.MaxBytes != contracts.MaxSafeInteger || c.Docker.Executable != "/opt/docker/bin/docker" || c.Docker.Endpoint != "unix:///run/user/1000/docker.sock" {
+	if err != nil || c.Cache.ReleaseDirectory != "" || c.Spool.MaxBytes != contracts.MaxSafeInteger || c.Docker.Executable != "/opt/docker/bin/docker" || c.Interceptor.Executable != "/opt/interceptor" || c.Docker.Endpoint != "unix:///run/user/1000/docker.sock" {
 		t.Fatal(c, err)
 	}
 	c, err = Parse([]byte(raw+"cache:\n  release_directory: /srv/approvals\n"), linuxDefaults(t))
@@ -85,11 +85,12 @@ func TestRejectAmbiguousOrUnsupportedConfiguration(t *testing.T) {
 		"merge": "engine: {<<: {image: test}}", "custom tag": "engine: {image: !custom test}",
 		"multiple documents": minimal + "---\n" + minimal, "empty trailing document": minimal + "---\n",
 		"invalid yaml": "engine: [", "bad utf8": minimal + "#\xff",
-		"oversize":            minimal + "#" + strings.Repeat("x", MaxBytes),
-		"remote docker":       minimal + "docker: {endpoint: 'tcp://localhost:2375'}",
-		"docker query":        minimal + "docker: {endpoint: 'unix:///run/docker.sock?x=y'}",
-		"relative executable": minimal + "docker: {executable: docker}",
-		"relative state":      minimal + "state: {root: ./data}", "tilde": minimal + "state: {root: ~/data}",
+		"oversize":             minimal + "#" + strings.Repeat("x", MaxBytes),
+		"remote docker":        minimal + "docker: {endpoint: 'tcp://localhost:2375'}",
+		"docker query":         minimal + "docker: {endpoint: 'unix:///run/docker.sock?x=y'}",
+		"relative interceptor": minimal + "interceptor: {executable: interceptor}",
+		"relative executable":  minimal + "docker: {executable: docker}",
+		"relative state":       minimal + "state: {root: ./data}", "tilde": minimal + "state: {root: ~/data}",
 		"unclean path": minimal + "state: {root: /srv/../data}", "root": minimal + "state: {root: /}",
 		"path tab":          minimal + "state: {root: \"/srv/\\tdata\"}",
 		"url image":         "engine: {image: 'https://registry.test/image'}",

@@ -207,7 +207,7 @@ func (s *Service) handleCompletion(ctx context.Context, raw []byte, seq int64) (
 	if q.Operation == "engine.record_append" {
 		reply, err = s.appendRecord(q, raw, seq)
 	} else {
-		reply, err = s.acceptFinish(q)
+		reply, err = s.acceptFinish(ctx, q)
 	}
 	if err != nil {
 		return nil, err
@@ -317,7 +317,7 @@ func (s *Service) conclusionUpload(receipt string) (*artifactUpload, error) {
 
 // acceptFinish validates a draft and creates the bound retained conclusion itself.
 // No guest artifact/record chain is required or synthesized.
-func (s *Service) acceptFinish(q stateRequest) (stateReply, error) {
+func (s *Service) acceptFinish(ctx context.Context, q stateRequest) (stateReply, error) {
 	if s.completion.stopID != "" {
 		return stateDenied("STATE_CHANGED"), nil
 	}
@@ -328,7 +328,7 @@ func (s *Service) acceptFinish(q stateRequest) (stateReply, error) {
 	state := "unavailable"
 	var content []byte
 	if outputs, ok := body["outputs"]; ok {
-		result, err := s.checkOutputs(outputs)
+		result, err := s.checkOutputs(ctx, outputs)
 		var refusal *contracts.ConclusionError
 		if errors.As(err, &refusal) {
 			return s.rejectConclusion(q, err)

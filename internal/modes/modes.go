@@ -47,6 +47,15 @@ var all = []Mode{
 	{ID: contracts.ModeArtifactGeneration, operations: slices.Concat(withFiles, contracts.SourceOperations)},
 }
 
+// Dependency says what became of one thing the application depends on.
+type Dependency struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Result  string `json:"result"` // modelled, left-out, unsupported or unresolved
+	Service string `json:"service,omitempty"`
+	Effect  string `json:"effect"`
+}
+
 func All() []Mode { return slices.Clone(all) }
 
 // Of returns a recorded campaign's mode. Records written before modes existed

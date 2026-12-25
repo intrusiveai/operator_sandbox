@@ -1,0 +1,15 @@
+tools:
+  - name: search_articles
+    description: Searches the help articles
+    input_schema:
+      type: object
+      properties: {query: {type: string}}
+      required: [query]
+    behavior:
+      kind: fixture
+      fixtures:
+        - id: returns
+          priority: 100
+          match: {query: returns}
+          result:
+            content: [{type: text, text: Items can be returned within 30 days.}]

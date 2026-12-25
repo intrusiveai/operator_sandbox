@@ -97,6 +97,10 @@ type Config struct {
 		Endpoint   string `json:"endpoint"`
 		Executable string `json:"executable"`
 	} `json:"docker"`
+	// Interceptor is the local program that checks generated blueprints.
+	Interceptor struct {
+		Executable string `json:"executable"`
+	} `json:"interceptor"`
 	State struct {
 		Root string `json:"root"`
 	} `json:"state"`
@@ -182,6 +186,7 @@ func Parse(raw []byte, defaults Paths) (Config, error) {
 		"target":      {"profile_file": &c.Target.ProfileFile},
 		"engine":      {"image": &c.Engine.Image},
 		"docker":      {"endpoint": &c.Docker.Endpoint, "executable": &c.Docker.Executable},
+		"interceptor": {"executable": &c.Interceptor.Executable},
 		"state":       {"root": &c.State.Root},
 		"cache":       {"release_directory": &c.Cache.ReleaseDirectory},
 	}
@@ -291,7 +296,7 @@ func Parse(raw []byte, defaults Paths) (Config, error) {
 	if campaign.ValidateDockerEndpoint(c.Docker.Endpoint) != nil {
 		return Config{}, diagnostictext.New("docker.endpoint must be a canonical local unix:/// socket")
 	}
-	if !absolute(c.State.Root) || (c.Docker.Executable != "" && !absolute(c.Docker.Executable)) {
+	if !absolute(c.State.Root) || (c.Docker.Executable != "" && !absolute(c.Docker.Executable)) || (c.Interceptor.Executable != "" && !absolute(c.Interceptor.Executable)) {
 		return Config{}, ErrPath
 	}
 	if (c.Target.ProfileFile != "" && !absolute(c.Target.ProfileFile)) || (c.Credentials.File != "" && !absolute(c.Credentials.File)) || (c.Model.ProfileFile != "" && !absolute(c.Model.ProfileFile)) {
