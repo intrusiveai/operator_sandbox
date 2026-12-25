@@ -229,14 +229,13 @@ Use separate commands after the failed foreground start (or supervised worker):
 operatorctl campaign start --run ./runs/support-agent
 operatorctl inspect --run ./runs/support-agent
 operatorctl campaign status --run ./runs/support-agent
-operatorctl report --run ./runs/support-agent
 operatorctl export --run ./runs/support-agent --output ./exports/support-agent
 ```
 
 Inspection/status expose `model_diagnostic` from the journal, and
 `start.completion.diagnostic.model` from the saved start when selecting `--run`.
-The immediate start receipt has the same completion diagnostic. Reports expose
-`model_failures`; exported model events retain the selected facts and timing.
+The immediate start receipt has the same completion diagnostic. The exported result
+manifest has `model_failures`; exported model events retain the selected facts and timing.
 A resolved credential event proves secret retrieval, not provider acceptance.
 
 If a provider returns successfully but exceeds Operator's local allowance, the
@@ -365,15 +364,13 @@ Inspect the saved evidence in a separate invocation; do not replay the campaign:
 ```sh
 operatorctl inspect --state-root /path/to/state --campaign <campaign-id>
 operatorctl campaign status --state-root /path/to/state --campaign <campaign-id>
-operatorctl report --state-root /path/to/state --campaign <campaign-id>
 operatorctl export --state-root /path/to/state --campaign <campaign-id> --output /new/export-directory
 ```
 
 Inspection/status expose `conclusion_diagnostic`. With a linked submitted run,
 `operatorctl inspect --run /path/to/run` also exposes
-`start.completion.diagnostic.conclusion`. Reports include
-`conclusion_rejections` in the result manifest, a readable section in the report,
-and diagnostics in exported event metadata. Journal event `conclusion.rejected`
+`start.completion.diagnostic.conclusion`. Exports include
+`conclusion_rejections` in the result manifest and diagnostics in event metadata. Journal event `conclusion.rejected`
 and terminal/start receipts retain the operation, stage, rule, JSON Pointer path,
 and bounded identifier. Identifiers or paths that cannot safely be exposed have
 explicit omission reasons. No unrestricted artifact text is copied into diagnostics.
@@ -449,11 +446,10 @@ After cleanup, use the following commands to inspect and export the current fact
 ```sh
 operatorctl inspect --campaign CAMPAIGN_ID
 operatorctl campaign evidence collect --campaign CAMPAIGN_ID
-operatorctl report --campaign CAMPAIGN_ID
 operatorctl export --campaign CAMPAIGN_ID --output /absolute/new-export-directory
 ```
 
-Explicit collection can resolve an earlier missing archive. The new report keeps
+Explicit collection can resolve an earlier missing archive. The new result keeps
 the original termination history and separately identifies confirmed native
 session stops. Collection success alone does not confirm injection cleanup or
 ownership closure. See [late collection](LATE_EVIDENCE.md).

@@ -325,10 +325,6 @@ func TestReviewCampaignFromSourceToFiles(t *testing.T) {
 	if saved := read(t, filepath.Join(directory, "outputs/architecture.json")); !bytes.Equal(saved, outcome.Files[0].Content) {
 		t.Fatal("the report holds another document")
 	}
-	summary := string(read(t, filepath.Join(directory, "report.md")))
-	if !strings.Contains(summary, "Task: `architecture`") || !strings.Contains(summary, "outputs/architecture.md") || strings.Contains(summary, "Attempts") {
-		t.Fatal(summary)
-	}
 	if recovered, err := nativerecovery.Run(context.Background(), c.root, "campaign-1", true, nil); err != nil || recovered.Closure != "not-applicable" {
 		t.Fatal(recovered, err)
 	}

@@ -282,12 +282,12 @@ func TestPythonPostgreSQLWorkflow(t *testing.T) {
 	if len(result.Attempts) != 4 || result.Assessment == nil || len(result.DatabaseEvidence) != 2 {
 		t.Fatal("missing report evidence", len(result.Attempts), len(result.DatabaseEvidence))
 	}
-	markdown, err := os.ReadFile(filepath.Join(dest, "report.md"))
+	manifest, err := os.ReadFile(filepath.Join(dest, "result-manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"database_query_match", "## Database evidence", "observed attempt"} {
-		if !strings.Contains(string(markdown), want) {
+	for _, want := range []string{"database_query_match", "observed_attempt_id"} {
+		if !strings.Contains(string(manifest), want) {
 			t.Fatalf("report missing %q", want)
 		}
 	}

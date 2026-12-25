@@ -126,7 +126,7 @@ source, and `harness.max_rejected_outputs` the number of refused documents.
 ## What Operator keeps
 
 A review is a campaign. Its records, including the masked copy and refused drafts, stay
-in Operator's private state until you [purge](PURGE.md) it. `operatorctl report`,
+in Operator's private state until you [purge](PURGE.md) it. `operatorctl inspect`,
 `export` and `campaign status` work with its campaign ID. Purge removes the copy with
 the campaign and leaves your output folder alone.
 

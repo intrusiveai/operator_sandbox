@@ -110,21 +110,9 @@ func TestModelStopCausesReachInspectionAndReport(t *testing.T) {
 			if raw, err := exec.Command(processCLI(t), "export", "--state-root", root, "--campaign", "campaign-1", "--output", output).CombinedOutput(); err != nil {
 				t.Fatalf("%s %v", raw, err)
 			}
-			markdown, err := os.ReadFile(filepath.Join(output, "report.md"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, want := range []string{tc.want, "Harness declared assessment unavailable: " + tc.condition, "Requests the model declined: 1 (model-fresh)", "## Model requests refused as too long", `Provider message: "The prompt is too long for the model."`} {
-				if !strings.Contains(string(markdown), want) {
-					t.Errorf("report lacks %q", want)
-				}
-			}
-			if strings.Contains(string(markdown), "## Model request failure") {
-				t.Error("report presents a recovered request as a failure")
-			}
 			manifest, err := os.ReadFile(filepath.Join(output, "result-manifest.json"))
 			var saved reporting.Result
-			if err != nil || json.Unmarshal(manifest, &saved) != nil || len(saved.RecoveredModelErrors) != 1 || len(saved.ModelFailures) != 0 || saved.FailureTrigger == nil || saved.FailureTrigger.OperationID != "stopping" {
+			if err != nil || json.Unmarshal(manifest, &saved) != nil || len(saved.RecoveredModelErrors) != 1 || saved.RecoveredModelErrors[0].ProviderMessage != "The prompt is too long for the model." || len(saved.ModelFailures) != 0 || saved.AssessmentUnavailable == nil || saved.AssessmentUnavailable.Reason != tc.condition || saved.FailureTrigger == nil || saved.FailureTrigger.OperationID != "stopping" {
 				t.Fatalf("exported facts: %+v %v", saved.FailureTrigger, err)
 			}
 		})

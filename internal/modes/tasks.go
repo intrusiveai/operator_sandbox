@@ -43,6 +43,8 @@ type Task struct {
 	ID, Mode, Title string
 	// Source reports whether the model reads a frozen copy of the source.
 	Source bool
+	// Records reports whether that copy holds the records of a finished test campaign.
+	Records bool
 	// Architecture reports whether the task starts from an architecture summary.
 	Architecture bool
 	// Schema describes the task's one document, named after the task. A task without
@@ -68,6 +70,9 @@ var tasks = []Task{
 	{ID: "scenario-template", Mode: contracts.ModeArtifactGeneration, Title: "Scenario template", check: (*Work).template, example: "scenario-template.json"},
 	{ID: "scenario-bundle", Mode: contracts.ModeArtifactGeneration, Title: "Scenario bundle", check: (*Work).bundle, guides: []guide{
 		{"guide:capabilities", "How to read the capabilities document", "capabilities.md"},
+	}},
+	{ID: "report", Mode: contracts.ModeArtifactGeneration, Title: "Campaign report", Source: true, Records: true, Schema: analysisSchema, check: (*Work).report, guides: []guide{
+		{"guide:evidence", "What each kind of record shows. Read this first.", "evidence.md"},
 	}},
 }
 
@@ -136,7 +141,11 @@ func (w *Work) Brief(ctx context.Context) ([]byte, error) {
 	}
 	w.describeReferences(&b)
 	if w.Source != nil {
-		w.describeSource(&b)
+		if w.Task.Records {
+			b.WriteString("\n## Records\n\nThe source tools list, search and read them. Cite their lines as sources.\n\n")
+		} else {
+			w.describeSource(&b)
+		}
 		fits := func(text string) bool {
 			n, err := modelestimate.Reserve(ctx, []byte(b.String()+text), contracts.OrdinaryLimit, 0, 0)
 			return err == nil && n.Method != "" && n.EstimatedInputTokens > 0 && n.EstimatedInputTokens <= BriefTokens
@@ -205,17 +214,7 @@ func (w *Work) Finish(ctx context.Context, outputs []Output) (Result, error) {
 	if w.Task.check != nil {
 		return w.Task.check(w, ctx, outputs)
 	}
-	name, parts := w.Task.output(), [][]byte{}
-	for i, o := range outputs {
-		if o.Name != name {
-			return Result{}, refused(fmt.Sprintf("/outputs/%d/name", i), fmt.Sprintf("This task's only output is %s. Hand over the document, or each of its parts, under that name.", name))
-		}
-		parts = append(parts, o.Content)
-	}
-	if len(parts) == 0 {
-		return Result{}, refused("/outputs", "Hand over "+name+".")
-	}
-	doc, err := w.document(name, w.Task.Schema, parts)
+	doc, err := w.handedOver(outputs)
 	if err != nil {
 		return Result{}, err
 	}
@@ -227,7 +226,22 @@ func (w *Work) Finish(ctx context.Context, outputs []Output) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Files: []File{{Name: name, Type: "application/json", Content: raw}, {Name: w.Task.ID + ".md", Type: "text/markdown", Content: markdown(w.Task.Title, fields, doc)}}, Outcome: Outcome{Gaps: w.gaps()}}, nil
+	return Result{Files: []File{{Name: w.Task.output(), Type: "application/json", Content: raw}, {Name: w.Task.ID + ".md", Type: "text/markdown", Content: markdown(w.Task.Title, fields, doc)}}, Outcome: Outcome{Gaps: w.gaps()}}, nil
+}
+
+// handedOver joins and checks the parts of the task's one document.
+func (w *Work) handedOver(outputs []Output) (map[string]any, error) {
+	name, parts := w.Task.output(), [][]byte{}
+	for i, o := range outputs {
+		if o.Name != name {
+			return nil, refused(fmt.Sprintf("/outputs/%d/name", i), fmt.Sprintf("This task's only output is %s. Hand over the document, or each of its parts, under that name.", name))
+		}
+		parts = append(parts, o.Content)
+	}
+	if len(parts) == 0 {
+		return nil, refused("/outputs", "Hand over "+name+".")
+	}
+	return w.document(name, w.Task.Schema, parts)
 }
 
 // gaps says how much of the source the work rests on.

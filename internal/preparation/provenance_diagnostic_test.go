@@ -4,15 +4,12 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/intrusiveai/operator_sandbox/internal/reporting"
 )
 
 func TestLocalEvidenceRejectionSurvivesInspectionAndExport(t *testing.T) {
@@ -75,7 +72,7 @@ func TestLocalEvidenceRejectionSurvivesInspectionAndExport(t *testing.T) {
 		t.Fatal(result.Failure)
 	}
 	binary := processCLI(t)
-	for _, verb := range []string{"logs", "report", "export"} {
+	for _, verb := range []string{"logs", "export"} {
 		args := []string{verb, "--state-root", root, "--campaign", "campaign-1"}
 		if verb == "logs" {
 			args = append([]string{"campaign"}, args...)
@@ -88,16 +85,8 @@ func TestLocalEvidenceRejectionSurvivesInspectionAndExport(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %s %v", verb, data, err)
 		}
-		if verb == "report" {
-			var receipt reporting.Receipt
-			if err := json.Unmarshal(data, &receipt); err != nil {
-				t.Fatal(err)
-			}
-			result := reportResult(t, root, receipt)
-			data, _ = json.Marshal(result)
-		}
 		if verb == "export" {
-			data = append(read(t, filepath.Join(destination, "report.md")), read(t, filepath.Join(destination, "result-manifest.json"))...)
+			data = read(t, filepath.Join(destination, "result-manifest.json"))
 		}
 		for _, want := range []string{"Operator", "evidence.provenance-verification", "file-manifest.json", "schema_version", "unsupported version 99; supported versions: 1, 2"} {
 			if !bytes.Contains(data, []byte(want)) {

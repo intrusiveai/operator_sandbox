@@ -135,9 +135,8 @@ field when available. A remote export rejection instead identifies
 `Interceptor / evidence.export`, with the native status/code when supplied.
 Neither outcome authorizes replaying execution.
 
-After collection, use `operatorctl report --campaign <id>` or
-`operatorctl export --campaign <id> --output <directory>` to read the collection
-history and diagnostic. Online collection results also appear in
+After collection, use `operatorctl export --campaign <id> --output <directory>` to
+read the collection history and diagnostic. Online collection results also appear in
 `operatorctl campaign logs --campaign <id>`. Existing rejection records remain history;
 a later explicit collection or offline import uses the current verifier and
 records its own outcome. Valid ownership-aware evidence is accepted without

@@ -190,7 +190,7 @@ func TestTargetTurnFailureAndLaterCleanupEvidence(t *testing.T) {
 		t.Fatal("original native response lost", err)
 	}
 	binary := processCLI(t)
-	for _, verb := range []string{"inspect", "report", "export"} {
+	for _, verb := range []string{"inspect", "export"} {
 		args := []string{verb, "--state-root", root, "--campaign", "campaign-1"}
 		output := filepath.Join(t.TempDir(), "export")
 		if verb == "export" {
@@ -217,8 +217,11 @@ func TestTargetTurnFailureAndLaterCleanupEvidence(t *testing.T) {
 		if len(result.CleanupResolutions) != 1 || result.CleanupResolutions[0].Collection != "complete" || result.CleanupResolutions[0].Stop == nil || result.TargetClosure != "unconfirmed" || result.InjectionCleanup != "unconfirmed" {
 			t.Fatal(string(raw))
 		}
-		report := string(read(t, filepath.Join(output, "report.md")))
-		for _, want := range []string{"target application turn exceeded its deadline", "context deadline exceeded", "Currently verified evidence collection: complete", "Recorded collection outcome 1: missing", "native HTTP 409", "evidence_unavailable_or_target_not_stopped", "session has not finished evidence export", "native-export-1", "Target stop confirmed", "injection cleanup: unconfirmed"} {
+		report := string(raw)
+		if said := result.Attempts[0].TargetFailure.Message(); !strings.Contains(said, "target application turn exceeded its deadline") {
+			t.Fatal(said)
+		}
+		for _, want := range []string{"context deadline exceeded", `"collection_state":"complete"`, `"state":"missing"`, "409", "evidence_unavailable_or_target_not_stopped", "session has not finished evidence export", "native-export-1"} {
 			if !strings.Contains(report, want) {
 				t.Fatalf("missing %q in %s", want, report)
 			}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:campaign-report:v1alpha2",
+  "title": "Campaign report",
+  "description": "The evidence of a finished test campaign and a model's analysis of it. The two are kept apart: recorded comes from Operator's records, analysis from the model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "recorded",
+    "analysis",
+    "cited_records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/campaign-report/v1alpha2"
+    },
+    "recorded": {
+      "$ref": "urn:operator:schema:campaign-record:v1alpha1"
+    },
+    "analysis": {
+      "$ref": "urn:operator:schema:campaign-analysis:v1alpha1"
+    },
+    "cited_records": {
+      "description": "The lines that the analysis cites, as the model read them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "excerpts"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "As in the sources of the analysis."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "excerpts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "first_line",
+                "last_line",
+                "text"
+              ],
+              "properties": {
+                "first_line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "last_line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "text": {
+                  "type": "string"
+                },
+                "cut": {
+                  "type": "boolean",
+                  "description": "Whether some of the lines are missing here."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

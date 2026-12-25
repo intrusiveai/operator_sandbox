@@ -97,8 +97,7 @@ bearer/basic values, credential assignments and HTTP(S) URLs MUST also be remove
 A wholly redacted field MUST be omitted with `credential_redacted`; partial
 redaction MUST retain visible replacement markers. Selected provider text remains
 untrusted provider content and MUST NOT be forwarded to the Harness as instructions.
-Console values MUST be quoted; Markdown reports MUST render them as code, not HTML
-or links. No complete request/response headers MAY be copied into diagnostics.
+Console values MUST be quoted. No complete request/response headers MAY be copied into diagnostics.
 
 `omissions` MUST identify each missing/shortened selected field (`message`, `type`,
 `code`, `parameter`, and request ID) and its reason: `not_provided`,
@@ -217,8 +216,8 @@ it MUST NOT be silently removed merely because it is adversarial or untrusted.
 A failed exchange MUST include `rejected_response` with state `retained`, `omitted`
 or `unconfirmed`. Retained copies have digest and size and use content role
 `provider-response-rejected-untrusted`. Existing journal/export ownership, size,
-integrity and administrator-evidence permissions apply. Public Markdown summaries
-MUST reference these bytes without rendering them as trusted text or instructions.
+integrity and administrator-evidence permissions apply. A report
+MUST name these bytes by path, not include them.
 This content is not an artifact receipt and MUST NOT enter Harness observation reads.
 
 Omission reasons MUST distinguish `no_complete_response`, `response_too_large`,
@@ -242,8 +241,7 @@ operatorctl export --state-root /path/to/operator-state --campaign CAMPAIGN_ID \
   --output /private/path/to/new-export
 ```
 
-Read `model_diagnostic` from inspection and the model-failure section of
-`report.md`. Both carry the operation ID, observed provider request ID, validation
+Read `model_diagnostic` from inspection. It carries the operation ID, observed provider request ID, validation
 stage/rule/path and rejected-response retention status. `result-manifest.json`
 and exported `model.exchange` events retain the same facts. For retained bytes,
 use `content/<digest-without-sha256-prefix>` inside the private export, verify its
@@ -270,7 +268,6 @@ operatorctl export --campaign CAMPAIGN_ID --state-root /private/state \
   --output /private/new-export
 ```
 
-`report.md`,
 `result-manifest.json` (`model_refusals` and `assessment_unavailable`) and exported
 model-exchange metadata identify the Harness interaction, provider route, model,
 operation and source event/content. Text is bounded, credential-filtered and quoted.
@@ -279,7 +276,7 @@ response and saved Harness context codec. If that codec evidence is missing or
 unsupported, Operator does not guess the protocol or classify generic prose as a
 refusal. The private source response remains separately referenced.
 
-The report distinguishes assessment availability and target work from successful
+The result manifest distinguishes assessment availability and target work from successful
 Harness shutdown. An accepted unavailable finish with exit zero does not establish
 an assessment, target execution or completed objectives. A refusal followed by later
 work remains a historical response observation; it is not automatically the terminal

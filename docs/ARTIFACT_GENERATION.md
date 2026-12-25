@@ -1,9 +1,10 @@
 # Generating test material
 
-`operatorctl generate` has a model write files that a test campaign needs. It runs in
-`artifact-generation` [mode](MODES.md) and needs no running application. Operator
+`operatorctl generate` has a model write the files that a test campaign needs. It runs
+in `artifact-generation` [mode](MODES.md) and needs no running application. Operator
 checks the files, chooses their names and writes them; a refused draft goes back to the
-model with the reasons.
+model with the reasons. To have a finished campaign analyzed, use
+[`operatorctl report`](REPORTING.md).
 
 | Task | Writes | From |
 | --- | --- | --- |

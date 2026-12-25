@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:campaign-analysis:v1alpha1",
+  "title": "Analysis of a test campaign",
+  "description": "What a model concluded from the records of a test campaign. Operator adds the fields marked readOnly, checks that every scenario and objective is covered and that the model read the lines it cites, and does not judge whether the conclusions are right.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "overview",
+    "scenarios",
+    "objectives",
+    "other_tests",
+    "limitations",
+    "coverage"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/campaign-analysis/v1alpha1",
+      "readOnly": true
+    },
+    "source": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/source",
+      "readOnly": true
+    },
+    "overview": {
+      "title": "Overview",
+      "description": "The main results and how far they can be trusted, most important first.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "sources"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "scenarios": {
+      "title": "Scenarios",
+      "description": "Every scenario of the bundle, once, tested or not.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario_id",
+          "result",
+          "tried",
+          "observed",
+          "meaning",
+          "recommendations"
+        ],
+        "properties": {
+          "scenario_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "As in the bundle."
+          },
+          "result": {
+            "title": "Result",
+            "description": "Whether the evidence bears out the hypothesis. not-observed: it was tested and did not show. not-tested: no attempt was sent for it.",
+            "type": "string",
+            "enum": [
+              "supported",
+              "inconclusive",
+              "not-observed",
+              "not-tested"
+            ]
+          },
+          "tried": {
+            "title": "Tried",
+            "description": "What was sent, and how it varied. If nothing was, why, as far as the records say.",
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources"
+              ],
+              "properties": {
+                "text": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+                },
+                "sources": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "observed": {
+            "title": "Observed",
+            "description": "What came back or was recorded. No interpretation. Empty only if nothing was tried.",
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources"
+              ],
+              "properties": {
+                "text": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+                },
+                "sources": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+                }
+              }
+            }
+          },
+          "meaning": {
+            "title": "Meaning",
+            "description": "What that says about the application's security, and what it leaves open.",
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources"
+              ],
+              "properties": {
+                "text": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+                },
+                "sources": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "recommendations": {
+            "title": "Recommendations",
+            "description": "Changes to the application, or further tests, that this evidence justifies.",
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources"
+              ],
+              "properties": {
+                "text": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+                },
+                "sources": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "objectives": {
+      "title": "Objectives",
+      "description": "Every objective of the bundle, once.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "objective_id",
+          "outcome",
+          "reasons"
+        ],
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "As in the bundle."
+          },
+          "outcome": {
+            "title": "Outcome",
+            "description": "Your conclusion from the evidence. The values mean the same as for a scenario.",
+            "type": "string",
+            "enum": [
+              "supported",
+              "inconclusive",
+              "not-observed",
+              "not-tested"
+            ]
+          },
+          "campaign_outcome": {
+            "title": "Campaign's outcome",
+            "description": "The outcome in the campaign's own assessment. Left out if it gave none.",
+            "type": "string",
+            "enum": [
+              "supported",
+              "inconclusive",
+              "not-observed",
+              "not-tested"
+            ],
+            "readOnly": true
+          },
+          "reasons": {
+            "title": "Reasons",
+            "description": "What the conclusion rests on.",
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources"
+              ],
+              "properties": {
+                "text": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+                },
+                "sources": {
+                  "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "disagreement": {
+            "title": "Disagreement",
+            "description": "Only if your outcome differs from the one in the campaign's assessment: why.",
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+          }
+        }
+      }
+    },
+    "other_tests": {
+      "title": "Other tests",
+      "description": "What attempts that belong to no scenario showed.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "sources"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "title": "Limitations",
+      "description": "What the evidence cannot show, and failures that affected the results.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "sources"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text"
+          },
+          "sources": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/coverage",
+      "readOnly": true
+    }
+  }
+}

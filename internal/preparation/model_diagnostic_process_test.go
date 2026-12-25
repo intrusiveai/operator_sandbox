@@ -204,7 +204,7 @@ func TestPythonProcessModelDiagnosticInspectionAndExport(t *testing.T) {
 					}
 					t.Logf("operatorctl %s --campaign campaign-1: %s", verb, encode(inspected.Diagnostic))
 				}
-				for _, verb := range []string{"report", "export"} {
+				for _, verb := range []string{"export"} {
 					args := []string{verb, "--state-root", r.root, "--campaign", "campaign-1"}
 					output := filepath.Join(t.TempDir(), "export")
 					if verb == "export" {
@@ -227,17 +227,6 @@ func TestPythonProcessModelDiagnosticInspectionAndExport(t *testing.T) {
 						t.Fatal("reservation presented as usage", result.Usage)
 					}
 					if verb == "export" {
-						if usageFailure {
-							markdown, err := os.ReadFile(filepath.Join(output, "report.md"))
-							if err != nil || !strings.Contains(string(markdown), d.Summary()) {
-								t.Fatal("missing human-readable usage", err, string(markdown))
-							}
-							for _, line := range strings.Split(d.UsageDetailsText(), "\n") {
-								if !strings.Contains(string(markdown), line) {
-									t.Fatal("missing usage comparison", line)
-								}
-							}
-						}
 						diagnosticFound := false
 						e = filepath.WalkDir(output, func(path string, entry os.DirEntry, err error) error {
 							if err != nil {

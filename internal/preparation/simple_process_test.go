@@ -162,7 +162,7 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 			if e != nil || publicArtifacts != 0 || records != 0 {
 				t.Fatal("ordinary path required artifacts or records", publicArtifacts, records, e)
 			}
-			for _, verb := range []string{"inspect", "report", "export"} {
+			for _, verb := range []string{"inspect", "export"} {
 				args := []string{verb, "--state-root", root, "--campaign", "campaign-1"}
 				destination := filepath.Join(t.TempDir(), "export")
 				if verb == "export" {
@@ -186,7 +186,7 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 						t.Fatal("CLI lost admission cause", string(raw))
 					}
 				}
-				if verb == "report" || verb == "export" {
+				if verb == "export" {
 					var receipt reporting.Receipt
 					if json.Unmarshal(raw, &receipt) != nil {
 						t.Fatal(string(raw))
@@ -202,12 +202,6 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 						if !found {
 							t.Fatal("lost target input rejection in report")
 						}
-						if verb == "export" {
-							markdown, e := os.ReadFile(filepath.Join(destination, "report.md"))
-							if e != nil || !bytes.Contains(markdown, []byte("Received string")) {
-								t.Fatal("lost correction in Markdown", e)
-							}
-						}
 					}
 					if estimatedMode {
 						if len(result.ModelContexts) != 1 {
@@ -221,19 +215,6 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 							t.Fatal(u)
 						}
 						if verb == "export" {
-							markdown, e := os.ReadFile(filepath.Join(destination, "report.md"))
-							if e != nil {
-								t.Fatal(e)
-							}
-							if !strings.Contains(string(markdown), "Actual usage exceeded the estimate-based reservation") {
-								t.Fatal("missing estimation summary", string(markdown))
-							}
-							if mode == "estimated-overrun" && !strings.Contains(string(markdown), "Campaign model-token budget overrun: 2020") {
-								t.Fatal("missing overrun", string(markdown))
-							}
-							if mode == "estimated-denial" && !strings.Contains(string(markdown), "remaining: 1980; required reservation:") {
-								t.Fatal("missing denial facts", string(markdown))
-							}
 							files, _ := filepath.Glob(filepath.Join(destination, "events", "*.jsonl"))
 							found := false
 							for _, file := range files {
@@ -329,15 +310,6 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 							if !bytes.Contains(data, []byte("invalid-call-limit")) {
 								t.Fatal("export lost stopping cause")
 							}
-							markdown, err := os.ReadFile(filepath.Join(destination, "report.md"))
-							if err != nil {
-								t.Fatal(err)
-							}
-							for _, fact := range []string{"Harness stopped after 5 invalid tool calls (configured limit 5)", "No final assessment was committed", "Preceding tool rejection (separate from the stopping cause)"} {
-								if !bytes.Contains(markdown, []byte(fact)) {
-									t.Fatalf("exported report lost %q: %s", fact, markdown)
-								}
-							}
 							files, err := filepath.Glob(filepath.Join(destination, "events", "*.jsonl"))
 							if err != nil {
 								t.Fatal(err)
@@ -383,7 +355,7 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 						}
 					}
 					if verb == "export" {
-						markdown, err := os.ReadFile(filepath.Join(destination, "report.md"))
+						manifest, err := os.ReadFile(filepath.Join(destination, "result-manifest.json"))
 						if err != nil {
 							t.Fatal(err)
 						}
@@ -392,14 +364,14 @@ func TestSimplePythonSpoolAndSeparateCLI(t *testing.T) {
 							t.Fatal(err)
 						}
 						for _, fact := range []string{consumed, remaining, "36864", "524288"} {
-							if !bytes.Contains(markdown, []byte(fact)) || !bytes.Contains(events, []byte(fact)) {
+							if !bytes.Contains(manifest, []byte(fact)) || !bytes.Contains(events, []byte(fact)) {
 								t.Fatalf("export lost %s", fact)
 							}
 						}
-						if !bytes.Contains(markdown, []byte("Harness could not request another model response")) || !bytes.Contains(events, []byte("invalid_structure")) {
-							t.Fatal("lost separate causes")
+						if !bytes.Contains(events, []byte("invalid_structure")) {
+							t.Fatal("lost the rejection before the stop")
 						}
-						t.Log("budget summary retained in report and event export")
+						t.Log("budget facts retained in the result and the event export")
 					}
 				}
 				if mode == "invalid-limit" && verb == "inspect" {

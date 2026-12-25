@@ -139,12 +139,11 @@ Inspect a retained campaign with:
 
 ```sh
 operatorctl inspect --campaign <campaign-id>
-operatorctl report --campaign <campaign-id>
 operatorctl export --campaign <campaign-id> --output <new-directory>
 ```
 
-The workflow diagnostic in the journal, exported events, result manifest and
-Markdown report contains the selected facts. Raw native responses can remain
+The workflow diagnostic in the journal, exported events and result manifest
+contains the selected facts. Raw native responses can remain
 host-only. Diagnostic export does not make them available to Harness or change
 feedback policy. Omission fields explain redaction, size bounds or unavailable
 safe descriptions. A response digest identifies observed bytes; a retention

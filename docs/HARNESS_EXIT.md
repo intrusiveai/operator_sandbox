@@ -68,7 +68,6 @@ Execution will not resume.
 
 ```sh
 operatorctl inspect --state-root /path/to/state --campaign CAMPAIGN_ID
-operatorctl report --state-root /path/to/state --campaign CAMPAIGN_ID
 operatorctl export --state-root /path/to/state --campaign CAMPAIGN_ID --output /new/export-directory
 ```
 

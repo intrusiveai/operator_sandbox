@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -126,9 +125,8 @@ func TestPythonExplicitOriginWorkflow(t *testing.T) {
 						t.Fatal("scenario coverage lost")
 					}
 				}
-				raw, err := os.ReadFile(filepath.Join(destination, "report.md"))
-				if err != nil || !strings.Contains(string(raw), "Observed the controlled target output.") {
-					t.Fatal("missing assessment", err)
+				if !strings.Contains(result.Assessment.Summary, "Observed the controlled target output.") {
+					t.Fatal("missing assessment", result.Assessment)
 				}
 				// This is an actual Harness OS process with path relocation, not Docker exit
 				// qualification. Native Docker lifecycle is verified by TestNativeDockerFinishExit.

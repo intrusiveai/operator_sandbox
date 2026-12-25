@@ -64,7 +64,7 @@ requests or changing arguments to bypass policy.
 the configured limit. The report identifies both counts, assessment availability,
 and the preceding rejection separately. Accepted finish with an unavailable
 assessment remains unsuccessful even when Harness exits zero. Worker completion,
-inspection, exported evidence and Markdown reports retain these stopping facts.
+inspection, exported evidence and [reports](REPORTING.md) retain these stopping facts.
 
 The contract includes schema-rule references and no-progress reporting. Deploy a
 matching Harness pinned to the version and exact document hash in

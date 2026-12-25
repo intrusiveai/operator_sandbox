@@ -101,7 +101,7 @@ func TestEveryTaskIsComplete(t *testing.T) {
 			w.Materials = []Material{{ID: "architecture", About: "The summary", Content: []byte("{}")}}
 		}
 		brief, err := w.Brief(context.Background())
-		if err != nil || strings.Contains(string(brief), "- architecture: The summary") != task.Architecture || task.Schema != "" && !strings.Contains(string(brief), task.ID+".json") || (task.Schema == "") != (task.check != nil) || strings.Contains(string(brief), "f1 a.py") != task.Source {
+		if err != nil || strings.Contains(string(brief), "- architecture: The summary") != task.Architecture || task.Schema != "" && !strings.Contains(string(brief), task.ID+".json") || task.Schema == "" && task.check == nil || strings.Contains(string(brief), "f1 a.py") != task.Source {
 			t.Fatal(task.ID, err)
 		}
 		if !task.Allows("engine.finish") || task.Allows("engine.attempt_execute") || task.Allows("engine.source_read") != task.Source {

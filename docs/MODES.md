@@ -9,11 +9,12 @@ same in every mode.
 | --- | --- | --- |
 | `attack-simulation` | Tries to reach the bundle's objectives by attacking the application. | An assessment |
 | `code-review` | Reads an application's source and reports on its architecture, threats, cryptography or vulnerabilities. See [Reviewing an application's source](CODE_REVIEW.md). | One review document |
-| `artifact-generation` | Writes the files that a test campaign needs. See [Generating test material](ARTIFACT_GENERATION.md). | The files, checked by Operator |
+| `artifact-generation` | Writes the files that a test campaign needs ([Generating test material](ARTIFACT_GENERATION.md)), or the report about a finished one ([Campaign reports](REPORTING.md)). | The files, checked by Operator |
 | `pqc-testing` | Tests how the application's encrypted connections behave when post-quantum cryptography is required, offered or missing. See [PQC testing](PQC_TESTING.md). | An assessment with one PQC result per scenario |
 
-The command decides the mode. `operatorctl review` runs in `code-review` and
-`operatorctl generate` in `artifact-generation`; neither needs a live target. For `operatorctl run`, the scenario bundle decides: a bundle with a
+The command decides the mode. `operatorctl review` runs in `code-review`, and
+`operatorctl generate` and `operatorctl report` in `artifact-generation`; none of them
+needs a live target. For `operatorctl run`, the scenario bundle decides: a bundle with a
 top-level `pqc` block runs in `pqc-testing`; every other bundle runs in
 `attack-simulation`. There is no mode option.
 
@@ -51,7 +52,8 @@ operatorctl run --bundle ./bundle.json --environment ./environment \
   --collection payments-api --output ./runs/payments --wait
 ```
 
-`operatorctl run`, `review`, `generate`, `campaign prepare` and `campaign start` accept `--collection`.
+`operatorctl run`, `review`, `generate`, `report`, `campaign prepare` and `campaign start`
+accept `--collection`.
 
 - Choose a name that stays the same wherever the work runs, such as the application's
   name or the release being tested. Use the same name in every CI job that belongs to it.

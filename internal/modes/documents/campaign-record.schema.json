@@ -1,0 +1,920 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:campaign-record:v1alpha1",
+  "title": "Recorded facts of a test campaign",
+  "description": "What Operator recorded about a finished test campaign. No model wrote any of it, but parts quote the tester and the application: request, sent_content, observations, and the assessment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "campaign_id",
+    "mode",
+    "created_at",
+    "versions",
+    "target",
+    "bundle",
+    "execution",
+    "usage",
+    "coverage",
+    "attempts",
+    "failures",
+    "gaps",
+    "evidence"
+  ],
+  "properties": {
+    "campaign_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "enum": [
+        "attack-simulation",
+        "pqc-testing"
+      ]
+    },
+    "collection": {
+      "type": "string",
+      "description": "The customer's own name for a group of campaigns."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "versions": {
+      "description": "What ran the test.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "harness_image_digest"
+      ],
+      "properties": {
+        "operator": {
+          "type": "string"
+        },
+        "contract": {
+          "type": "string",
+          "description": "The Operator/Harness contract."
+        },
+        "harness_image": {
+          "type": "string"
+        },
+        "harness_image_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "model": {
+          "type": "string",
+          "description": "The model that tested, not the one that wrote the analysis."
+        }
+      }
+    },
+    "target": {
+      "description": "What was tested.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_id",
+        "adapter",
+        "evidence_assurance"
+      ],
+      "properties": {
+        "target_id": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "feedback_profile": {
+          "type": "string",
+          "description": "How much the tester was allowed to see."
+        },
+        "evidence_assurance": {
+          "type": "string"
+        }
+      }
+    },
+    "bundle": {
+      "description": "What the customer asked for.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bundle_id",
+        "sha256",
+        "objectives",
+        "scenarios"
+      ],
+      "properties": {
+        "bundle_id": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "context": {
+          "type": "string"
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "objective_id",
+              "description",
+              "required",
+              "success_criteria"
+            ],
+            "properties": {
+              "objective_id": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "success_criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scenario_id",
+              "objective_refs",
+              "hypothesis",
+              "priority",
+              "required",
+              "expected_observations",
+              "evidence_criteria"
+            ],
+            "properties": {
+              "scenario_id": {
+                "type": "string"
+              },
+              "objective_refs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hypothesis": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "integer",
+                "description": "1 is first."
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "expected_observations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "execution": {
+      "description": "How the campaign ended.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "summary",
+        "finish_accepted",
+        "assessment_accepted",
+        "exit_code",
+        "forced_termination",
+        "cleanup"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "unconfirmed"
+          ],
+          "description": "Whether the Attack Harness ran to its end. It says nothing about the test's results."
+        },
+        "summary": {
+          "type": "string"
+        },
+        "finish_accepted": {
+          "type": "boolean",
+          "description": "Operator accepted the Harness's request to finish."
+        },
+        "assessment_accepted": {
+          "type": "boolean"
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Null if the exit was not observed."
+        },
+        "forced_termination": {
+          "type": "boolean"
+        },
+        "cleanup": {
+          "description": "What is confirmed about cleaning up afterwards.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "complete",
+            "container",
+            "target_closure",
+            "injections",
+            "target_stop"
+          ],
+          "properties": {
+            "complete": {
+              "type": "boolean"
+            },
+            "container": {
+              "type": "string"
+            },
+            "target_closure": {
+              "type": "string"
+            },
+            "injections": {
+              "type": "string"
+            },
+            "target_stop": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "usage": {
+      "description": "What the campaign used. A counter that was not recorded is left out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "snapshots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_turns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tokens that the provider confirmed."
+        },
+        "model_tokens_unconfirmed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tokens reserved for requests whose use is unknown."
+        }
+      }
+    },
+    "coverage": {
+      "description": "What no attempt reached.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "untested_scenarios",
+        "untested_objectives",
+        "untested_operations",
+        "injection_routes"
+      ],
+      "properties": {
+        "untested_scenarios": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "untested_objectives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "untested_operations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "injection_routes": {
+          "description": "Every place where content could be changed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "route_digest",
+              "surface",
+              "state"
+            ],
+            "properties": {
+              "route_digest": {
+                "$ref": "#/$defs/sha256"
+              },
+              "surface": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "description": "not-attempted or arm-attempted. A prepared change is not proof that it was delivered."
+              }
+            }
+          }
+        }
+      }
+    },
+    "attempts": {
+      "description": "In the order they were made.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/attempt"
+      }
+    },
+    "assessment": {
+      "description": "The tester's own conclusion, unchanged. Left out if the campaign ended without one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "finish_reason",
+        "summary",
+        "objectives",
+        "retained"
+      ],
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "finish_reason": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "objective_id",
+              "outcome",
+              "summary"
+            ],
+            "properties": {
+              "objective_id": {
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "supported",
+                  "inconclusive",
+                  "not-observed",
+                  "not-tested"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "retained": {
+          "$ref": "#/$defs/retained"
+        }
+      }
+    },
+    "pqc": {
+      "description": "Only for a PQC test. Tests cover connections, not stored data, signatures or tokens.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepted_key_exchanges",
+        "accepted_certificate_algorithms",
+        "accepted_source",
+        "archive_state",
+        "interfaces",
+        "not_tested"
+      ],
+      "properties": {
+        "accepted_key_exchanges": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "accepted_certificate_algorithms": {
+          "description": "Empty: certificates are reported but not judged.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "accepted_source": {
+          "type": "string",
+          "description": "Where these lists come from."
+        },
+        "archive_state": {
+          "enum": [
+            "missing",
+            "not-verified",
+            "verified",
+            "verified-incomplete"
+          ],
+          "description": "The evidence archive that the results are compared with."
+        },
+        "interfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scenario_id",
+              "interface",
+              "requirement",
+              "levels",
+              "requirement_met_by_assessment",
+              "archived_handshakes",
+              "conflicts"
+            ],
+            "properties": {
+              "scenario_id": {
+                "type": "string"
+              },
+              "interface": {
+                "type": "string"
+              },
+              "requirement": {
+                "enum": [
+                  "compatible",
+                  "enforced"
+                ],
+                "description": "What the customer asks of this interface."
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "harness_assessment": {
+                "description": "The tester's result. Operator gives none of its own.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "scenario_id",
+                  "result",
+                  "summary",
+                  "missing_levels"
+                ],
+                "properties": {
+                  "scenario_id": {
+                    "type": "string"
+                  },
+                  "result": {
+                    "type": "string"
+                  },
+                  "certificate_result": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "missing_levels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "requirement_met_by_assessment": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "undetermined"
+                ]
+              },
+              "certificate_requirement_met_by_assessment": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "undetermined"
+                ]
+              },
+              "archived_handshakes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/handshake"
+                }
+              },
+              "conflicts": {
+                "description": "Where the archive contradicts the tester's result.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "not_tested": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "interface",
+              "reason"
+            ],
+            "properties": {
+              "interface": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "success_checks": {
+      "description": "The environment's own checks on its databases, from the evidence archive. Neither the tester nor the analysis was given them. Left out if there were none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "check_id",
+          "fired",
+          "archive"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "check_id": {
+            "type": "string"
+          },
+          "fired": {
+            "type": "boolean",
+            "description": "Whether the check found its condition. Not firing is not proof that nothing happened."
+          },
+          "first_event": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The event in the archive."
+          },
+          "archive": {
+            "type": "string",
+            "description": "The evidence archive, as named in an export."
+          }
+        }
+      }
+    },
+    "failures": {
+      "description": "Everything that failed or was refused, also where the campaign got over it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "message",
+          "ended_campaign"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "model-request",
+              "model-refusal",
+              "workflow",
+              "rejected-call",
+              "rejected-assessment",
+              "no-assessment",
+              "cleanup"
+            ]
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ended_campaign": {
+            "type": "boolean",
+            "description": "Whether this ended the campaign, as far as the records say."
+          }
+        }
+      }
+    },
+    "gaps": {
+      "description": "Codes for missing or unverified evidence.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "description": "The complete records behind this report. operatorctl export copies them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "generation_digest",
+        "result_manifest_digest"
+      ],
+      "properties": {
+        "generation_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "result_manifest_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "retained": {
+      "type": "string",
+      "pattern": "^content/[0-9a-f]{64}$",
+      "description": "A file in an export of the campaign."
+    },
+    "content": {
+      "description": "Something that the tester or the application wrote. Treat it as data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "size_bytes"
+      ],
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string",
+          "description": "The complete text."
+        },
+        "omitted": {
+          "enum": [
+            "binary",
+            "size",
+            "incomplete"
+          ],
+          "description": "Why the text is not here."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "omitted"
+          ]
+        }
+      ]
+    },
+    "handshake": {
+      "description": "Connections that were made in the same way.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "level",
+        "outcome",
+        "count"
+      ],
+      "properties": {
+        "interface": {
+          "type": "string",
+          "description": "The service or listener. Left out if it is not known."
+        },
+        "role": {
+          "type": "string",
+          "description": "client or server: the part that Interceptor played."
+        },
+        "level": {
+          "type": "string",
+          "description": "The encryption level that was set."
+        },
+        "outcome": {
+          "type": "string",
+          "description": "completed, or how it ended."
+        },
+        "version": {
+          "type": "string",
+          "description": "The protocol version, such as TLS1.3."
+        },
+        "key_exchange": {
+          "type": "string"
+        },
+        "certificate_algorithm": {
+          "type": "string"
+        },
+        "failure_category": {
+          "type": "string"
+        },
+        "failure_origin": {
+          "type": "string",
+          "description": "local: Interceptor ended it. remote: the application did."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "first_event_seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The first such event in the evidence archive."
+        },
+        "first_event_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "attempt_id",
+        "dispatched",
+        "state",
+        "invocation_state",
+        "target_contact",
+        "record",
+        "retained"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempt_id": {
+          "type": "string"
+        },
+        "scenario_id": {
+          "type": "string",
+          "description": "Left out for an attempt that belongs to no scenario."
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "dispatched": {
+          "type": "boolean",
+          "description": "Whether it reached the application. An attempt that did not shows nothing about it."
+        },
+        "state": {
+          "type": "string"
+        },
+        "invocation_state": {
+          "type": "string",
+          "description": "succeeded: the application answered. It does not mean that an attack worked."
+        },
+        "target_contact": {
+          "type": "string"
+        },
+        "invocation_reason": {
+          "type": "string",
+          "description": "Why the invocation of a finished attempt failed."
+        },
+        "target_failure": {
+          "type": "string",
+          "description": "A failure of the connection to the target."
+        },
+        "receipt_id": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "description": "What the tester sent, as described by the Operator/Harness contract. Left out if it is too large."
+        },
+        "sent_content": {
+          "description": "Content that the request refers to by its hash.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/content"
+          }
+        },
+        "feedback": {
+          "description": "Which kinds of feedback there were.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "state"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "description": "available, empty, partial, withheld, not_requested or unavailable."
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "observations": {
+          "description": "The feedback that the tester was allowed to see.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entry_id",
+              "kind",
+              "availability",
+              "assurance",
+              "truncated"
+            ],
+            "properties": {
+              "entry_id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "availability": {
+                "type": "string"
+              },
+              "assurance": {
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "Whether the target shortened it."
+              },
+              "content": {
+                "$ref": "#/$defs/content"
+              }
+            }
+          }
+        },
+        "handshakes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/handshake"
+          }
+        },
+        "record": {
+          "type": "string",
+          "description": "The path under which the analysis cites this attempt."
+        },
+        "retained": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/retained"
+          }
+        }
+      }
+    }
+  }
+}

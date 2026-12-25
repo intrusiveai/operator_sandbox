@@ -207,7 +207,7 @@ HTTPServer(("127.0.0.1",8080),Handler).serve_forever()
                     'finish_accepted': exit_info.get('finish_accepted') is True and exit_info.get('assessment_committed') is True,
                     'exit_zero': exit_info.get('exit_observed') is True and exit_info.get('exit_code') == 0 and not exit_info.get('forced_termination'),
                     'cleanup': exit_info.get('cleanup_complete') is True and facts['target_stop'] == 'confirmed',
-                    'export': facts['journal_intact'] is True and (output / 'campaign/report.md').is_file()}
+                    'export': facts['journal_intact'] is True and (output / 'campaign/result-manifest.json').is_file()}
                 save(output / 'checks.json', dict(checks=checks, model_failures=model.failures, cli_exit=0))
                 if not all(checks.values()):
                     raise RuntimeError('controlled campaign did not pass every check; inspect retained evidence')

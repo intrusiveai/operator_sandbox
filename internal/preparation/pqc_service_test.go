@@ -347,12 +347,6 @@ func (c *pqcCampaign) report(policy, result string) {
 	if want := map[string]int{"enforced": 10, "compatible": 1, "classical": 7}[policy]; reasons != want {
 		c.t.Fatalf("%d failed invocations explained, want %d", reasons, want)
 	}
-	text := string(read(c.t, filepath.Join(output, "report.md")))
-	for _, want := range []string{"Mode: `pqc-testing`", "Collection: `release-7`", "### Interface `grpc-listener`", "operation: probe of listener grpc-listener"} {
-		if !strings.Contains(text, want) {
-			c.t.Fatalf("the report does not say %q", want)
-		}
-	}
 }
 
 func TestEnforcedIsRefusedWithoutEveryDowngradeTest(t *testing.T) {

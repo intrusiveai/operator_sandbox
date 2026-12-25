@@ -91,7 +91,7 @@ func TestModelRefusalFinishAndIndependentExport(t *testing.T) {
 	if raw, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("export %s %v", raw, err)
 	}
-	for _, file := range []string{"events/000001.jsonl", "result-manifest.json", "report.md"} {
+	for _, file := range []string{"events/000001.jsonl", "result-manifest.json"} {
 		raw, err := os.ReadFile(filepath.Join(output, file))
 		if err != nil {
 			t.Fatal(err)
@@ -105,18 +105,12 @@ func TestModelRefusalFinishAndIndependentExport(t *testing.T) {
 			t.Fatalf("credential in %s", file)
 		}
 	}
-	markdown := string(read(t, filepath.Join(output, "report.md")))
-	for _, fact := range []string{"without a committed assessment", "No target attempts were dispatched", "local-error", "Attack Harness model request"} {
-		if !strings.Contains(markdown, fact) {
-			t.Fatal("missing " + fact)
-		}
-	}
 	receipt, err := reporting.Generate(context.Background(), root, "campaign-1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	facts := reportResult(t, root, receipt)
-	if len(facts.ModelRefusals) != 1 || facts.HarnessClaims != 0 || facts.AssessmentUnavailable == nil || len(facts.Attempts) != 0 {
+	if len(facts.ModelRefusals) != 1 || facts.HarnessClaims != 0 || facts.AssessmentUnavailable == nil || facts.AssessmentUnavailable.Reason != "local-error" || len(facts.Attempts) != 0 {
 		t.Fatalf("incorrect facts: %+v", facts)
 	}
 }

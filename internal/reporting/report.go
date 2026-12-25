@@ -157,6 +157,11 @@ type sourceEvent struct {
 // Generate takes the campaign lock until reporting/export ends. The manifest is
 // the publication marker. Export to an existing directory is always refused.
 func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
+	return generate(ctx, root, id, output, nil)
+}
+
+// generate lets a caller read more of the same campaign before its lock is released.
+func generate(ctx context.Context, root, id, output string, more *recordReader) (Receipt, error) {
 	var receipt Receipt
 	if output != "" {
 		var e error
@@ -513,6 +518,9 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 			result.HarnessClaims++
 		}
 		if e := task.event(a, event); e != nil {
+			return e
+		}
+		if e := more.event(a, event); e != nil {
 			return e
 		}
 		for _, desc := range event.Content {
@@ -925,14 +933,10 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		return receipt, e
 	}
 	resultDigest := contracts.RawDigest(raw)
-	reportRaw, e := canonical(map[string]any{"api_version": "operator.dev/campaign-report/v1alpha1", "result_manifest_digest": resultDigest, "summary": result})
-	if e != nil {
-		return receipt, e
-	}
 	for _, file := range []struct {
 		name string
 		raw  []byte
-	}{{"result-manifest.json", raw}, {"execution-bundle.json", bundleRaw}, {"target-evidence-set.json", evidenceRaw}, {"report.json", reportRaw}, {"report.md", markdown(result, resultDigest)}} {
+	}{{"result-manifest.json", raw}, {"execution-bundle.json", bundleRaw}, {"target-evidence-set.json", evidenceRaw}} {
 		if e = files.Put(ctx, file.name, file.raw); e != nil {
 			return receipt, e
 		}
@@ -942,6 +946,9 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		return receipt, e
 	}
 	receipt = Receipt{"operator.dev/report-receipt/v1alpha1", id, digest, resultDigest, result.JournalIntact}
+	if more != nil {
+		return receipt, more.read(a, inspect.Manifest, result, receipt, publications)
+	}
 	if output != "" {
 		e = a.ExportDerived(ctx, generation, digest, output, archives)
 	}
@@ -986,113 +993,6 @@ func readObjectives(raw []byte, objectives map[string]bool, scenarios map[string
 		scenarios[s.ID] = s.Refs
 	}
 	return nil
-}
-
-func markdown(r Result, digest string) []byte {
-	var b strings.Builder
-	fmt.Fprintf(&b, "# Campaign report\n\nCampaign: `%s`\n\nMode: `%s`\n\n", r.CampaignID, r.Mode)
-	if r.Collection != "" {
-		fmt.Fprintf(&b, "Collection: `%s`\n\n", r.Collection)
-	}
-	if r.Task != "" {
-		fmt.Fprintf(&b, "Task: `%s`\n\n", r.Task)
-	}
-	fmt.Fprintf(&b, "Result: `%s`\n\n", digest)
-	writeEvidenceSummary(&b, r)
-	fmt.Fprintf(&b, "| Recorded fact | Value |\n| --- | --- |\n| Journal intact | %t |\n| Verified events | %d |\n| Execution | %s |\n| Container cleanup | %s |\n| Target closure (termination/recovery record) | %s |\n| Injection cleanup (termination/recovery record) | %s |\n| Target stop (termination/recovery record) | %s |\n", r.JournalIntact, r.VerifiedEvents, r.Execution, r.ContainerCleanup, r.TargetClosure, r.InjectionCleanup, r.TargetStop)
-	if r.Task != "" {
-		b.WriteString("\nThe files are the model's work. Operator checked their form and that each citation points at lines the model read, not that the analysis is right.\n")
-	} else {
-		fmt.Fprintf(&b, "| Attempts | %d |\n| Harness claim records | %d |\n", len(r.Attempts), r.HarnessClaims)
-		b.WriteString("\nAttempt completion is not proof of exploitation. Delivery, target responses and scoped oracle observations remain source evidence. Harness conclusions are claims; missing oracle evidence is unknown. No model interpretation is performed.\n")
-	}
-	if len(r.ModelRequests) > 0 {
-		b.WriteString("\n## Model request size\n\nNative JSON bytes before transport adaptation; these are not token counts. Other includes framing and remaining settings.\n\n| Event | Operation | Instructions | Tools | Conversation | Other | Total |\n| --- | --- | --- | --- | --- | --- | --- |\n")
-		for _, m := range r.ModelRequests {
-			s := m.Sizes
-			fmt.Fprintf(&b, "| %d | `%s` | %d | %d | %d | %d | %d |\n", m.Event, m.OperationID, s.Instructions, s.Tools, s.Conversation, s.Other, s.Total)
-		}
-	}
-	for _, m := range r.ModelRequests {
-		if m.Limits != nil {
-			fmt.Fprintf(&b, "\nLocal allowances (event %d): prompt %d, completion %d, warning threshold %d tokens.\n", m.Event, m.Limits.MaximumPromptTokens, m.Limits.MaximumCompletionTokens, m.Limits.WarningThresholdTokens)
-			break
-		}
-	}
-	for _, m := range r.ModelRequests {
-		if e := m.Reservation; e != nil {
-			fmt.Fprintf(&b, "\nEvent %d: reservation method %s; input estimate %d; buffer %d; reserved input %d tokens.", m.Event, e.Method, e.EstimatedInputTokens, e.BufferTokens, e.InputTokens)
-			if e.FallbackReason != "" {
-				fmt.Fprintf(&b, " Estimate unavailable: %s; prompt ceiling reserved.", e.FallbackReason)
-			}
-			b.WriteString("\n")
-		}
-	}
-	if len(r.ModelContexts) > 0 {
-		b.WriteString("\n## Model context usage\n\nCounts describe completed calls, not guaranteed headroom for the next request. Reservations are not consumption.\n\n| Event | Operation | Input | Output | Total | Remaining prompt | Warning | Reserved | Remaining campaign tokens / turns |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
-		for _, c := range r.ModelContexts {
-			u := c.Budget
-			fmt.Fprintf(&b, "| %d | `%s` | %d | %d | %d | %d | %t | %d | %d / %d |\n", c.Event, c.OperationID, u.InputTokens, u.OutputTokens, u.TotalTokens, u.RemainingPromptTokens, u.NearPromptLimit, u.ReservedTokens, u.RemainingModelTokens, u.RemainingModelTurns)
-		}
-	}
-	for _, c := range r.ModelContexts {
-		u := c.Budget
-		if u.Reservation != nil {
-			fmt.Fprintf(&b, "\nEvent %d: requested output allowance %d.", c.Event, u.RequestedCompletionTokens)
-			if u.TotalTokens > u.ReservedTokens {
-				fmt.Fprintf(&b, " Actual usage exceeded the estimate-based reservation by %d tokens; the validated response was retained.", u.TotalTokens-u.ReservedTokens)
-			}
-			if u.BudgetOverrunTokens > 0 {
-				fmt.Fprintf(&b, " Campaign model-token budget overrun: %d. Remaining tokens: 0; no further model generation is admitted.", u.BudgetOverrunTokens)
-			}
-			b.WriteString("\n")
-		}
-	}
-	if len(r.RecoveredModelErrors) > 0 {
-		b.WriteString("\n## Model requests refused as too long\n\nThe conversation was too long for the model. The model did no work, so no tokens were charged, and the campaign was allowed to continue with a fresh conversation. Set maximum_prompt_tokens in the model profile lower to avoid this.\n\n")
-		writeModelErrors(&b, r.RecoveredModelErrors)
-	}
-	if len(r.ModelFailures) > 0 {
-		b.WriteString("\n## Model request failure\n\n")
-		writeModelErrors(&b, r.ModelFailures)
-		b.WriteString("\nReserved tokens are an allowance held against the budget, not confirmed consumption. See cumulative_usage in result-manifest.json.\n")
-		b.WriteString("\nFor a local usage rejection, usage_allowance retains validated provider counts. Validated usage is charged even when a response is rejected by a local allowance. Calls without validated usage retain their estimated reservation as uncertain exposure, not consumption.\n")
-	}
-	if r.HarnessExit != nil {
-		fmt.Fprintf(&b, "\n## Harness exit\n\n    %s\n\nWorker cause: %s. Details: %s. Cleanup complete: %t.\n", r.HarnessExit.Summary(), r.HarnessExit.WorkerCause, r.HarnessExit.Details, r.HarnessExit.CleanupComplete)
-	}
-	if len(r.WorkflowDiagnostics) > 0 {
-		b.WriteString("\n## Workflow diagnostics\n\n")
-		for _, d := range r.WorkflowDiagnostics {
-			dataBlock(&b, fmt.Sprintf("%s (%s; operation %s)", d.Message(), d.Source, d.OperationID))
-		}
-	}
-	if len(r.ConclusionRejections) > 0 {
-		b.WriteString("\n## Conclusion rejections\n\nRejected submissions remain history even if a corrected conclusion was later accepted.\n\n")
-		for _, d := range r.ConclusionRejections {
-			fmt.Fprintf(&b, "Operation %s; rule %s:\n\n    %s\n\n", d.OperationID, d.Reason, d.Message())
-		}
-	}
-	if len(r.Gaps) > 0 {
-		b.WriteString("\n## Evidence gaps\n\n")
-		for _, gap := range r.Gaps {
-			fmt.Fprintf(&b, "- `%s`\n", gap)
-		}
-	}
-	return []byte(b.String())
-}
-
-func writeModelErrors(b *strings.Builder, failures []modelprovider.Diagnostic) {
-	for _, d := range failures {
-		fmt.Fprintf(b, "Operation `%s`; category `%s`:\n\n", d.OperationID, d.Category)
-		// Indented code keeps provider text from creating Markdown links/HTML.
-		for _, line := range strings.Split(d.Summary()+"\n"+d.ValidationDetailsText()+"\n"+d.UsageDetailsText()+"\n"+d.ProviderDetailsText(), "\n") {
-			fmt.Fprintf(b, "    %s\n", line)
-		}
-		if d.RequestID != "" {
-			fmt.Fprintf(b, "  Request ID: `%s`.\n", d.RequestID)
-		}
-	}
 }
 
 func safeContextOperation(s string) bool {

@@ -207,18 +207,14 @@ func TestNativeDockerFinishExit(t *testing.T) {
 				t.Fatal("report lost exit", r.HarnessExit)
 			}
 			facts := reportResult(t, root, report)
-			markdown := string(read(t, filepath.Join(root, "campaigns/campaign-1/reports", report.GenerationDigest[7:], "report.md")))
-			if success && !strings.Contains(markdown, "Harness execution lifecycle completed successfully") {
-				t.Fatal("report lost success", markdown)
-			}
 			if mode == "scenario" && (len(facts.Attempts) != 1 || facts.Attempts[0].Origin != "scenario" || len(facts.UntestedScenarios) != 0 || len(facts.Observations) != 1 || facts.Assessment == nil) {
 				t.Fatal("scenario evidence incomplete", facts)
 			}
-			if mode == "corrected" && !strings.Contains(markdown, "retained as history, not the terminal cause") {
-				t.Fatal("recovered rejection unclear", markdown)
+			if mode == "corrected" && (len(facts.Rejections) == 0 || facts.Rejections[0].Event >= facts.FinishEvent) {
+				t.Fatal("recovered rejection unclear", facts.Rejections)
 			}
-			if mode == "nonzero" && (!strings.Contains(markdown, "Harness exit code: 1") || !strings.Contains(markdown, "controlled post-finish failure")) {
-				t.Fatal("exit failure missing", markdown)
+			if mode == "nonzero" && (h.ExitCode != 1 || !strings.Contains(h.Summary(), "controlled post-finish failure")) {
+				t.Fatal("exit failure missing", h.Summary())
 			}
 			if _, e = os.Stat(dir); !errors.Is(e, os.ErrNotExist) {
 				t.Fatal("spool not removed", e)

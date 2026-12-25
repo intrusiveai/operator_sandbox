@@ -70,7 +70,7 @@ operatorctl pqc-bundle create --requirements ./pqc-requirements.json \
   --environment ./environment --output ./pqc-bundle
 operatorctl run --bundle ./pqc-bundle/scenario-bundle.json --environment ./environment \
   --output ./runs/pqc --wait
-operatorctl report --run ./runs/pqc
+operatorctl report --run ./runs/pqc --output ./out/pqc-report
 ```
 
 The receipt on standard output names the interfaces that will be tested and those that
@@ -93,13 +93,13 @@ missing or a weak connection was recorded. The message names what is missing, an
 campaign stays open for a correction.
 
 A refused connection is often the wanted result, so it does not end the campaign. The
-attempt counts as finished, and its report row says why the invocation failed.
+attempt counts as finished, and its entry in the report says why the invocation failed.
 
 ## Reading the report
 
-For each interface the report shows your requirement, the Harness's assessment, whether
-the requirement is met according to that assessment, and the handshakes in the verified
-evidence archive.
+Under `recorded.pqc`, the [report](REPORTING.md) shows for each interface your
+requirement, the Harness's assessment, whether the requirement is met according to that
+assessment, and the handshakes in the verified evidence archive.
 
 A **conflict** means the archive does not support an `enforced` assessment: it holds a
 weak connection, it is missing, incomplete or not verified, or Interceptor stopped

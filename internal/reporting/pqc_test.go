@@ -79,7 +79,7 @@ func TestPQCReportFlagsWhatTheArchiveContradicts(t *testing.T) {
 	}
 }
 
-func TestPQCReportStatesWhoseResultItIs(t *testing.T) {
+func TestPQCReportComparesWithoutAResultOfItsOwn(t *testing.T) {
 	report := pqcEvidence(t, enforcedDatabase).report(nil)
 	met := map[string]string{}
 	for _, i := range report.Interfaces {
@@ -88,13 +88,6 @@ func TestPQCReportStatesWhoseResultItIs(t *testing.T) {
 	for id, want := range map[string]string{"database": "yes", "redis": "yes", "api": "no", "mysql": "undetermined", "kafka": "undetermined"} {
 		if met[id] != want {
 			t.Fatal(id, met[id])
-		}
-	}
-	var b strings.Builder
-	writePQC(&b, Result{PQC: report})
-	for _, want := range []string{"the Harness's assessment, not Operator's", "not stored data, signatures or tokens", "Accepted key exchanges: X25519MLKEM768", "Source of these lists: the submitted scenario bundle", "reported but not judged", "Customer requirement: enforced\n    Harness assessment: enforced\n    Requirement met, according to that assessment: yes", "CONFLICT with the Harness assessment: No evidence archive", "Levels without a usable record: tls12", "Harness assessment: none was accepted", "idle: No client connects to it.", "plain: no levels declared"} {
-		if !strings.Contains(b.String(), want) {
-			t.Fatalf("the report does not say %q:\n%s", want, b.String())
 		}
 	}
 	plain := &pqcFacts{}

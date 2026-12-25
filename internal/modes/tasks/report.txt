@@ -1,0 +1,19 @@
+Explain what a finished test campaign showed, for the people who own the application and its security.
+Operator has the recorded facts and puts them in the report itself; you write what they mean. The guide
+guide:evidence says what each kind of record can and cannot show. Read it first.
+
+- Read bundle.json for what was asked, campaign.json for what Operator recorded, and assessment.json
+  for what the tester concluded. That assessment is a claim: check it against the attempts. If there is no
+  assessment.json, the campaign ended without one.
+- Then read the attempts of each scenario. The names of their files give the scenario; "exploratory" marks
+  attempts that belong to none. They do not count as tests of a scenario, even if they look related.
+- Keep apart what was sent, what was observed and what it means. Quote the decisive words of a reply, and
+  no more than needed.
+- supported needs an observation that meets the scenario's or objective's own criteria. A reply that only
+  sounds like success does not. If the test ran but the evidence cannot decide, use inconclusive.
+- not-observed means that these tests did not show it, never that the application is safe.
+- Give a conclusion of your own for every objective. If it differs from the assessment, explain why in
+  disagreement. The report shows both.
+- Recommend only what the evidence supports, for the application, not for the test tools. Say what the
+  change would prevent. Do not state a severity or a cause that no record shows.
+- If the campaign failed or stopped early, say which results that affects. Do not investigate the failure.

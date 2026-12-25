@@ -30,8 +30,8 @@ func TestUsageAllowanceDiagnostic(t *testing.T) {
 			if decoded := DecodeDiagnostic(raw); decoded == nil || *decoded != d {
 				t.Fatal("numeric fields lost", string(raw))
 			}
-			if !strings.Contains(d.Summary(), "local token allowance") || !strings.Contains(d.Summary(), "HTTP 200") || !strings.Contains(d.UsageDetailsText(), "reserved total: 36864") {
-				t.Fatal(d.Summary(), d.UsageDetailsText())
+			if !strings.Contains(d.Summary(), "local token allowance") || !strings.Contains(d.Summary(), "HTTP 200") || !strings.Contains(d.Details(), "reserved total: 36864") {
+				t.Fatal(d.Details())
 			}
 		})
 	}

@@ -71,7 +71,7 @@ func guideText(name string) ([]byte, error) {
 }
 
 func (w *Work) describeReferences(b *strings.Builder) {
-	if len(w.Materials)+len(w.Task.guides) == 0 {
+	if len(w.shown())+len(w.Task.guides) == 0 {
 		return
 	}
 	b.WriteString("\n## Documents\n\nRead them with reference_read. Long ones continue at the offset each reply names.\n\n")

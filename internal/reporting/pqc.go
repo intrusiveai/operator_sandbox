@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
@@ -229,61 +228,4 @@ func invocationReason(a Attempt, turnError string) string {
 		return "The application reported an error: " + turnError
 	}
 	return "The application reported an error; no handshake record explains it."
-}
-
-func writePQC(b *strings.Builder, r Result) {
-	if r.PQC == nil {
-		return
-	}
-	p := r.PQC
-	b.WriteString("## Post-quantum connection tests\n\nThe results below are the Harness's assessment, not Operator's. Operator recorded the handshakes, checked that each result cites them, and compares them with the verified evidence archive. Live tests cover connections only, not stored data, signatures or tokens.\n\n")
-	certificates := "none; certificates were reported but not judged"
-	if len(p.AcceptedCertificates) > 0 {
-		certificates = strings.Join(p.AcceptedCertificates, ", ")
-	}
-	dataBlock(b, "Accepted key exchanges: "+strings.Join(p.AcceptedKeyExchanges, ", ")+"\nAccepted certificate algorithms: "+certificates+"\nSource of these lists: the "+strings.Replace(p.AcceptedSource, "scenario-bundle", "submitted scenario bundle", 1)+"\nEvidence archive: "+p.ArchiveState)
-	for _, i := range p.Interfaces {
-		fmt.Fprintf(b, "### Interface `%s`\n\n", i.Interface)
-		text := "Customer requirement: " + i.Requirement
-		if i.Assessment == nil {
-			text += "\nHarness assessment: none was accepted"
-		} else {
-			text += "\nHarness assessment: " + i.Assessment.Result
-		}
-		text += "\nRequirement met, according to that assessment: " + i.RequirementMet
-		if i.CertificatesMet != "" {
-			result := "none was accepted"
-			if i.Assessment != nil {
-				result = valueOrUnknown(i.Assessment.CertificateResult)
-			}
-			text += "\nHarness certificate assessment: " + result + "\nCertificate requirement met, according to that assessment: " + i.CertificatesMet
-		}
-		text += "\nLevels to test: " + strings.Join(i.Levels, ", ")
-		if i.Assessment != nil {
-			if len(i.Assessment.MissingLevels) > 0 {
-				text += "\nLevels without a usable record: " + strings.Join(i.Assessment.MissingLevels, ", ")
-			}
-			text += "\nReason given by the Harness: " + i.Assessment.Summary
-		}
-		dataBlock(b, text)
-		for _, conflict := range i.Conflicts {
-			dataBlock(b, "CONFLICT with the Harness assessment: "+conflict)
-		}
-		b.WriteString("Handshakes in the verified evidence archive:\n\n")
-		if len(i.ArchivedHandshakes) == 0 {
-			b.WriteString("None recorded.\n\n")
-			continue
-		}
-		lines := []string{}
-		for _, g := range i.ArchivedHandshakes {
-			lines = append(lines, fmt.Sprintf("%s; first at event %d", describeHandshake(g), g.FirstEventSeq))
-		}
-		dataBlock(b, strings.Join(lines, "\n"))
-	}
-	if len(p.NotTested) > 0 {
-		b.WriteString("### Interfaces not tested\n\n")
-		for _, n := range p.NotTested {
-			dataBlock(b, n.Interface+": "+excerpt([]byte(n.Reason), 1024))
-		}
-	}
 }

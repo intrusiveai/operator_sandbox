@@ -80,8 +80,11 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 	if len(args) > 0 && args[0] == "purge" {
 		return purgeCampaign(ctx, args[1:], stdout, stderr, defaults)
 	}
-	if len(args) > 0 && (args[0] == "report" || args[0] == "export") {
-		return reportCampaign(ctx, args[0], args[1:], stdout, stderr, defaults)
+	if len(args) > 0 && args[0] == "report" {
+		return reportCommand(ctx, args[1:], stdout, stderr, defaults)
+	}
+	if len(args) > 0 && args[0] == "export" {
+		return exportCampaign(ctx, args[1:], stdout, stderr, defaults)
 	}
 	if len(args) >= 3 && args[0] == "campaign" && args[1] == "evidence" && args[2] == "import" {
 		return importCampaignEvidence(ctx, args[3:], stdout, stderr, defaults)
@@ -125,7 +128,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "       operatorctl purge (--campaign ID | --all) [--config PATH] [--state-root DIR] [--docker-bin PATH]")
 		fmt.Fprintln(stderr, "       operatorctl campaign evidence collect --campaign ID [--config PATH] [--state-root DIR] [--docker-bin PATH]")
 		fmt.Fprintln(stderr, "       operatorctl campaign evidence import --campaign ID --session ID --archive FILE [--max-archive-bytes N] [--state-root DIR]")
-		fmt.Fprintln(stderr, "       operatorctl report|export --run DIR | --campaign ID [--state-root DIR] [--output DIR]")
+		fmt.Fprintln(stderr, "       operatorctl export (--run DIR | --campaign ID) --output DIR [--config PATH] [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl campaign status|logs|wait --campaign ID [--config PATH] [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl campaign prepare|start --run DIR [--collection ID] [--service] [--config PATH] [--new-campaign] [--skill DIGEST | --skill-set FILE] [--system-prompt FILE | --system-prompt-append FILE]")
 		fmt.Fprintln(stderr, "       operatorctl skill build|import|check|set|remove [options]")
@@ -134,7 +137,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR")
 		fmt.Fprintf(stderr, "       operatorctl review %s [--architecture FILE] --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
 		fmt.Fprintln(stderr, "       operatorctl generate environment-blueprint --architecture FILE --source DIR --image NAME@sha256:HASH --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]")
-		fmt.Fprintf(stderr, "       %s\n       %s\n", templateUsage, bundleUsage)
+		fmt.Fprintf(stderr, "       %s\n       %s\n       %s\n", templateUsage, bundleUsage, reportUsage)
 		fmt.Fprintln(stderr, "       operatorctl inspect --run DIR | --campaign ID [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl doctor [--config PATH] [--offline]")
 		fmt.Fprintln(stderr, "       operatorctl contract build --source DIR --output DIR --package-version VERSION")

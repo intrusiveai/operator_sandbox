@@ -83,7 +83,7 @@ func TestSnapshotFailureSurvivesTransportCleanupInspectionAndExport(t *testing.T
 		t.Fatal(err)
 	}
 	binary := processCLI(t)
-	for _, verb := range []string{"inspect", "report", "export"} {
+	for _, verb := range []string{"inspect", "export"} {
 		args := []string{verb, "--state-root", root, "--campaign", "campaign-1"}
 		output := filepath.Join(t.TempDir(), "export")
 		if verb == "export" {
@@ -106,7 +106,7 @@ func TestSnapshotFailureSurvivesTransportCleanupInspectionAndExport(t *testing.T
 		if result.FailureTrigger == nil || result.FailureTrigger.OperationID != "snapshot-1" {
 			t.Fatal("export lost trigger", result.FailureTrigger)
 		}
-		report := string(read(t, filepath.Join(output, "report.md")))
+		report := string(read(t, filepath.Join(output, "result-manifest.json")))
 		for _, want := range []string{"snapshot.create", "snapshot_failed", "permission denied", "req-native-1", "closure_failed"} {
 			if !strings.Contains(report, want) {
 				t.Fatalf("missing %s in report: %s", want, report)

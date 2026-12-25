@@ -187,9 +187,8 @@ func TestRejectedProviderResponseEvidenceCLI(t *testing.T) {
 				t.Fatal("content integrity lost")
 			}
 			if reason != "" {
-				markdown, _ := os.ReadFile(filepath.Join(output, "report.md"))
 				manifest, _ := os.ReadFile(filepath.Join(output, "result-manifest.json"))
-				for _, v := range [][]byte{inspection, markdown, manifest} {
+				for _, v := range [][]byte{inspection, manifest} {
 					if !bytes.Contains(v, []byte(reason)) || (path != "" && !bytes.Contains(v, []byte(path))) {
 						t.Fatalf("diagnostic missing: %s", v)
 					}
