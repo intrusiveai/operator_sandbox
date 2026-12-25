@@ -7,6 +7,8 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 )
 
+var attack = []string{"engine.attempt_execute"}
+
 func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 	p, err := localProtocol()
 	if err != nil {
@@ -16,7 +18,7 @@ func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	baseline, err := Resolve(p, host, []byte(`{}`))
+	baseline, err := Resolve(p, host, []byte(`{}`), attack)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +28,7 @@ func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 			t.Fatal(k, baseline.Campaign)
 		}
 	}
-	narrowed, err := Resolve(p, host, []byte(`{"attempt_admissions":3,"active_seconds":40,"model_tokens":900,"snapshot_creations":2,"snapshot_committed_bytes":4096,"harness":{"max_model_turns":4,"max_read_bytes":32}}`))
+	narrowed, err := Resolve(p, host, []byte(`{"attempt_admissions":3,"active_seconds":40,"model_tokens":900,"snapshot_creations":2,"snapshot_committed_bytes":4096,"harness":{"max_model_turns":4,"max_read_bytes":32}}`), attack)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +37,7 @@ func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 			t.Fatal(k, narrowed.Campaign)
 		}
 	}
-	widened, err := Resolve(p, host, []byte(`{"attempt_admissions":9007199254740991,"active_seconds":9007199254740991,"snapshot_creations":9007199254740991,"harness":{"max_model_turns":9007199254740991,"max_read_bytes":9007199254740991}}`))
+	widened, err := Resolve(p, host, []byte(`{"attempt_admissions":9007199254740991,"active_seconds":9007199254740991,"snapshot_creations":9007199254740991,"harness":{"max_model_turns":9007199254740991,"max_read_bytes":9007199254740991}}`), attack)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +48,7 @@ func TestEffectiveLimitsNarrowWithoutResettingHost(t *testing.T) {
 	}
 	narrowed.Harness["max_model_turns"] = 1
 	narrowed.Campaign["model_tokens"] = 1
-	again, err := Resolve(p, host, []byte(`{}`))
+	again, err := Resolve(p, host, []byte(`{}`), attack)
 	if err != nil || again.Campaign["model_tokens"] != 5000000 || again.Harness["max_model_turns"] != 300 {
 		t.Fatal("host changed")
 	}
@@ -58,7 +60,7 @@ func TestSnapshotsCanBeDisabledAndAllCountersRemainExact(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, err := Resolve(p, host, []byte(`{"snapshot_creations":1,"snapshot_committed_bytes":1}`))
+		result, err := Resolve(p, host, []byte(`{"snapshot_creations":1,"snapshot_committed_bytes":1}`), attack)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,10 +85,10 @@ func TestSnapshotsCanBeDisabledAndAllCountersRemainExact(t *testing.T) {
 			}
 		}
 	}
-	if _, err := Resolve(p, Host{}, []byte(`{}`)); err == nil {
+	if _, err := Resolve(p, Host{}, []byte(`{}`), attack); err == nil {
 		t.Fatal("uninitialized host")
 	}
-	if _, err := Resolve(nil, Host{}, []byte(`{}`)); err == nil {
+	if _, err := Resolve(nil, Host{}, []byte(`{}`), attack); err == nil {
 		t.Fatal("missing protocol")
 	}
 }
@@ -99,11 +101,43 @@ func TestLimitsRejectMalformedAndUnknownConfiguration(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{`null`, `[]`, `{"max_snapshot_bytes":1}`, `{"active_seconds":0}`, `{"snapshot_creations":0}`, `{"model_tokens":1.5}`, `{"model_tokens":9007199254740992}`, `{"harness":[]}`, `{"harness":{"max_read_bytes":0}}`, `{"unknown":1}`} {
-		if _, err := Resolve(p, host, []byte(raw)); err == nil {
+		if _, err := Resolve(p, host, []byte(raw), attack); err == nil {
 			t.Fatal("accepted request", raw)
 		}
 	}
 	if contracts.MaxSafeInteger != 9007199254740991 {
 		t.Fatal("shared integer bound changed")
+	}
+}
+
+func TestLimitsFollowThePermittedOperations(t *testing.T) {
+	p, _ := localProtocol()
+	host, err := ParseHost([]byte(`{"max_source_reads":7,"harness":{"max_rejected_outputs":3}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	standard, _ := ParseHost([]byte(`{}`))
+	for _, c := range []struct {
+		host             Host
+		operations       []string
+		source, rejected int64
+	}{
+		{host, attack, 0, 0},
+		{host, contracts.SourceOperations, 7, 3},
+		{standard, contracts.SourceOperations, 2000, 10},
+		{standard, []string{"engine.finish"}, 0, 10},
+	} {
+		got, err := Resolve(p, c.host, []byte(`{}`), c.operations)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reads, counted := got.Campaign["source_reads"]
+		rejected, limited := got.Harness["max_rejected_outputs"]
+		if reads != c.source || rejected != c.rejected || counted != (c.source > 0) || limited != (c.rejected > 0) {
+			t.Fatal(c.operations, got)
+		}
+	}
+	if _, set := host.harness["max_rejected_outputs"]; !set {
+		t.Fatal("the administrator's limits were changed")
 	}
 }

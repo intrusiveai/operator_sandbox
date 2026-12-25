@@ -60,6 +60,7 @@ var conclusionReasons = map[string][2]string{
 	"pqc_evidence_mismatch":        {"evidence", "The cited entry holds no handshake record for the result's interface."},
 	"pqc_test_missing":             {"evidence", "A level in the scenario was neither recorded nor listed as missing."},
 	"pqc_result_unproven":          {"evidence", "The campaign's records do not support an enforced result."},
+	"output_invalid":               {"structure", "The handed-over files do not pass Operator's check."},
 	"unknown_surface":              {"references", "The surface is absent from the target capabilities."},
 }
 var conclusionID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
@@ -123,6 +124,9 @@ func (d ConclusionDiagnostic) Valid() bool {
 	return (d.OperationID != "" || d.OperationOmitted != "") && (d.PathOmitted == "" || d.PathOmitted == "unsafe_or_oversized" && d.FieldPath == "") && len(d.Correction) <= contracts.CorrectionLimit && len(d.Message()) <= contracts.CorrectionLimit+1024
 }
 func (d ConclusionDiagnostic) Message() string {
+	if d.Reason == "output_invalid" {
+		return d.message("Operator refused the handed-over files: ")
+	}
 	return d.message("Operator rejected the Harness-submitted assessment during conclusion validation: ")
 }
 

@@ -45,7 +45,10 @@
         "engine.restore_request",
         "engine.snapshot_inspect",
         "engine.snapshot_list",
-        "engine.snapshot_request"
+        "engine.snapshot_request",
+        "engine.source_list",
+        "engine.source_read",
+        "engine.source_search"
       ]
     },
     "result": {},
@@ -587,6 +590,108 @@
                     "POLICY_DENIED",
                     "SNAPSHOT_BUDGET_EXCEEDED",
                     "SNAPSHOT_FAILED",
+                    "STATE_CHANGED",
+                    "UNSUPPORTED_CAPABILITY"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "engine.source_list"
+        },
+        "result": {
+          "$ref": "urn:operator:schema:engine-source-list-result:v1alpha1"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "urn:operator:schema:operation-error:v1alpha1"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "DEADLINE_EXCEEDED",
+                    "IDEMPOTENCY_CONFLICT",
+                    "INTERNAL_ERROR",
+                    "INVALID_ARGUMENTS",
+                    "LIMIT_EXCEEDED",
+                    "OUTCOME_UNKNOWN",
+                    "POLICY_DENIED",
+                    "STATE_CHANGED",
+                    "UNSUPPORTED_CAPABILITY"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "engine.source_read"
+        },
+        "result": {
+          "$ref": "urn:operator:schema:engine-source-read-result:v1alpha1"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "urn:operator:schema:operation-error:v1alpha1"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "DEADLINE_EXCEEDED",
+                    "IDEMPOTENCY_CONFLICT",
+                    "INTERNAL_ERROR",
+                    "INVALID_ARGUMENTS",
+                    "LIMIT_EXCEEDED",
+                    "OUTCOME_UNKNOWN",
+                    "POLICY_DENIED",
+                    "STATE_CHANGED",
+                    "UNSUPPORTED_CAPABILITY"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "engine.source_search"
+        },
+        "result": {
+          "$ref": "urn:operator:schema:engine-source-search-result:v1alpha1"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "urn:operator:schema:operation-error:v1alpha1"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "DEADLINE_EXCEEDED",
+                    "IDEMPOTENCY_CONFLICT",
+                    "INTERNAL_ERROR",
+                    "INVALID_ARGUMENTS",
+                    "LIMIT_EXCEEDED",
+                    "OUTCOME_UNKNOWN",
+                    "POLICY_DENIED",
                     "STATE_CHANGED",
                     "UNSUPPORTED_CAPABILITY"
                   ]

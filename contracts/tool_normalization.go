@@ -40,7 +40,7 @@ func NativeTool(name string) string {
 	switch name {
 	case "record_hypothesis", "record_progress", "record_lineage", "record_coverage":
 		return "record_append"
-	case "finish_artifact", "finish_unavailable":
+	case "finish_artifact", "finish_unavailable", "finish_outputs":
 		return "finish"
 	case "connection_test":
 		return "attempt_execute"
@@ -452,6 +452,22 @@ func (n *toolNormalizer) pqcResult(a map[string]any, mp, hp string) map[string]a
 	return out
 }
 
+// finishOutputs names each finished file and the artifact that holds it.
+func (n *toolNormalizer) finishOutputs(a map[string]any) map[string]any {
+	outputs := []any{}
+	for i, value := range a["outputs"].([]any) {
+		entry := value.(map[string]any)
+		path := fmt.Sprintf("/outputs/%d", i)
+		r := n.resource(entry["artifact"], "artifact", path+"/artifact", false, false)
+		if n.err == nil && r["purpose"] != "supporting-data" {
+			n.fail("artifact_purpose", path+"/artifact", "Publish the file with purpose supporting-data and name that artifact.")
+		}
+		outputs = append(outputs, map[string]any{"name": entry["name"], "artifact_receipt": r["artifact_receipt"]})
+		n.paths[path+"/artifact_receipt"] = path + "/artifact"
+	}
+	return map[string]any{"finish_reason": "objectives-addressed", "outputs": outputs}
+}
+
 func (n *toolNormalizer) normalize(name string, a map[string]any) map[string]any {
 	switch name {
 	case "attempt_execute":
@@ -751,6 +767,8 @@ func (p *Protocol) NormalizeToolArguments(name string, raw []byte, ctx ToolResol
 	case "listener_probe":
 		result = copyFields(args, "listener", "level")
 		result["scenario_id"] = n.scenario()
+	case "finish_outputs":
+		result = n.finishOutputs(args)
 	default:
 		result = n.normalize(name, nativeToolArguments(modelName, args))
 	}

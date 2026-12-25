@@ -70,7 +70,7 @@ func Run(ctx context.Context, root, id string, containerAbsent bool, peer Peer) 
 		out.ManifestDigest = f.digest
 		return out, nil
 	}
-	if f.manifest.Target.Adapter == "http/v1" {
+	if !f.manifest.Target.Native() {
 		out.State = "finalized"
 		out.Reason = "local_execution_ended"
 		out.Closure = "not-applicable"

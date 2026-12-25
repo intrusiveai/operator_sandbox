@@ -13,12 +13,15 @@ import (
 
 var ErrConflict = diagnostictext.New("operation identity conflicts with saved command")
 var ErrFeedbackBudget = diagnostictext.New("campaign feedback allowance exhausted")
+var ErrSourceBudget = diagnostictext.New("the campaign's source reads are used up (max_source_reads in the Operator configuration)")
 
 // Tools shares the attempt ledger's lock, namespace, target binding and limits.
 // It cannot create attempt admissions or resume work from a recovered journal.
 type Tools struct{ a *Attempts }
 
 func (a *Attempts) Tools() *Tools { return &Tools{a} }
+
+var recordedOperations = append([]string{"engine.attempt_execute", contracts.ConnectionProbe, "engine.observation_read", "engine.injection_delete", "engine.snapshot_request", "engine.snapshot_list", "engine.snapshot_inspect", "engine.restore_request", "engine.artifact_begin", "engine.artifact_put_part", "engine.artifact_commit", "engine.model_generate", "engine.record_append", "engine.finish", "engine.diagnostic_report"}, contracts.SourceOperations...)
 
 type ToolInput struct {
 	CampaignID, OperationID, Operation, WorkerInstanceID string
@@ -93,7 +96,8 @@ func (t *Tools) observe(in ToolInput, finalizing bool) (SavedTool, bool, error) 
 	a := t.a
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if in.CampaignID != a.w.manifest.CampaignID || !validID(in.OperationID) || !validID(in.WorkerInstanceID) || in.RunRevision < 0 || in.RunRevision > contracts.MaxSafeInteger || !slices.Contains([]string{"engine.attempt_execute", contracts.ConnectionProbe, "engine.observation_read", "engine.injection_delete", "engine.snapshot_request", "engine.snapshot_list", "engine.snapshot_inspect", "engine.restore_request", "engine.artifact_begin", "engine.artifact_put_part", "engine.artifact_commit", "engine.model_generate", "engine.record_append", "engine.finish", "engine.diagnostic_report"}, in.Operation) || !validJSONObject(in.Body, MaxContentBytes) {
+	// Only a campaign with a live target has a target worker to name.
+	if in.CampaignID != a.w.manifest.CampaignID || !validID(in.OperationID) || validID(in.WorkerInstanceID) != a.w.manifest.Tests() || in.RunRevision < 0 || in.RunRevision > contracts.MaxSafeInteger || !slices.Contains(recordedOperations, in.Operation) || !validJSONObject(in.Body, MaxContentBytes) {
 		return SavedTool{}, false, ErrInvalid
 	}
 	if _, ok := a.records[in.OperationID]; ok {
@@ -212,6 +216,44 @@ func (t *Tools) ReserveRead(id string, maximum int64) error {
 	return nil
 }
 
+// ChargeSource counts one answered question about the source. Unlike observations,
+// the frozen copy is already private to the campaign, so only requests are limited.
+func (t *Tools) ChargeSource(id string) error {
+	a := t.a
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r, ok := a.tools[id]
+	if !ok || !slices.Contains(contracts.SourceOperations, r.Operation) || r.Result != nil || r.ReadCharged {
+		return ErrInvalid
+	}
+	if err := a.ready(); err != nil {
+		return err
+	}
+	var limits struct {
+		Reads int64 `json:"source_reads"`
+	}
+	_ = json.Unmarshal(a.w.manifest.RemainingLimits, &limits)
+	if used := a.sourceReads(); used >= limits.Reads {
+		return (&contracts.ArgumentError{Reason: "source_read_budget", Correction: "No source requests remain. Finish from what you have read and list what you could not establish; repeating the request cannot succeed.", Cause: ErrSourceBudget}).WithFacts(contracts.FailureFacts{"remaining_reads": int64(0)})
+	}
+	r.ReadCharged = true
+	if _, err := t.commit(r, "tool.read-reserved", nil, false, false); err != nil {
+		return err
+	}
+	a.tools[id] = r
+	return nil
+}
+
+func (a *Attempts) sourceReads() int64 {
+	n := int64(0)
+	for _, r := range a.tools {
+		if r.ReadCharged && slices.Contains(contracts.SourceOperations, r.Operation) {
+			n++
+		}
+	}
+	return n
+}
+
 // AuthorizeCleanup resolves only an adopted same-campaign successful arm. Old
 // deletion flags are historical and never authorize a shortcut after restore.
 func (t *Tools) AuthorizeCleanup(id string) (InjectionHandle, error) {
@@ -309,13 +351,13 @@ func (t *Tools) Finish(id string, payload []byte, actual int64) error {
 	return nil
 }
 
-type ReadUsage struct{ Requests, Bytes, Reserved int64 }
+type ReadUsage struct{ Requests, Bytes, Reserved, Source int64 }
 
 func (t *Tools) Usage() ReadUsage {
 	a := t.a
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	u := ReadUsage{Requests: a.readRequests, Bytes: a.readBytes}
+	u := ReadUsage{Requests: a.readRequests, Bytes: a.readBytes, Source: a.sourceReads()}
 	for _, r := range a.tools {
 		u.Reserved += r.ReadReserved
 	}

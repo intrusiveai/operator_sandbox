@@ -13,9 +13,39 @@
     "mode": {
       "enum": [
         "attack-simulation",
-        "pqc-testing"
+        "pqc-testing",
+        "code-review",
+        "artifact-generation"
       ],
       "description": "Frozen campaign mode. Harness selects the first message, tools and finish check by it and refuses a mode it does not know."
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "brief"
+      ],
+      "description": "What a mode without a live target does. Harness shows the brief to the model and needs no knowledge of individual tasks.",
+      "properties": {
+        "task_id": {
+          "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
+        },
+        "brief": {
+          "allOf": [
+            {
+              "$ref": "urn:operator:schema:input-tree-manifest:v1alpha1#/properties/entries/items"
+            },
+            {
+              "properties": {
+                "role": {
+                  "const": "task-brief"
+                }
+              }
+            }
+          ]
+        }
+      }
     },
     "launch_id": {
       "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
@@ -325,19 +355,75 @@
     "attempt_index_high_watermark",
     "contract",
     "release",
-    "scenario_bundle",
     "references",
-    "artifact_bindings",
-    "omissions",
     "prompt",
     "skills",
-    "target",
-    "feedback",
     "model",
     "operations",
     "limits",
     "remaining_limits",
     "operation_timeouts_ms",
     "size_limits"
-  ]
+  ],
+  "if": {
+    "properties": {
+      "mode": {
+        "enum": [
+          "attack-simulation",
+          "pqc-testing"
+        ]
+      }
+    },
+    "required": [
+      "mode"
+    ]
+  },
+  "then": {
+    "required": [
+      "scenario_bundle",
+      "artifact_bindings",
+      "omissions",
+      "target",
+      "feedback"
+    ],
+    "not": {
+      "required": [
+        "task"
+      ]
+    }
+  },
+  "else": {
+    "required": [
+      "task"
+    ],
+    "not": {
+      "anyOf": [
+        {
+          "required": [
+            "scenario_bundle"
+          ]
+        },
+        {
+          "required": [
+            "artifact_bindings"
+          ]
+        },
+        {
+          "required": [
+            "omissions"
+          ]
+        },
+        {
+          "required": [
+            "target"
+          ]
+        },
+        {
+          "required": [
+            "feedback"
+          ]
+        }
+      ]
+    }
+  }
 }

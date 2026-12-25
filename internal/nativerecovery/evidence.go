@@ -100,7 +100,7 @@ func CollectEvidence(ctx context.Context, root, id string, docker EvidenceDocker
 		return out, e
 	}
 	out.ManifestDigest = f.digest
-	if f.manifest.Target.Adapter == "http/v1" {
+	if !f.manifest.Target.Native() {
 		out.Reason = "unsupported_target_adapter"
 		return out, nil
 	}

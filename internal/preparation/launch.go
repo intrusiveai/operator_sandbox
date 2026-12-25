@@ -86,18 +86,20 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundle, err := contracts.Decode(t.BundleJSON(), contracts.OrdinaryLimit)
-	if err != nil {
-		return nil, err
-	}
 	requested := []byte(`{}`)
-	if value, ok := bundle.(map[string]any)["requested_limits"]; ok {
-		requested, err = canonicalJSON(value, contracts.ControlLimit)
+	if t.Tests() {
+		bundle, err := contracts.Decode(t.BundleJSON(), contracts.OrdinaryLimit)
 		if err != nil {
 			return nil, err
 		}
+		if value, ok := bundle.(map[string]any)["requested_limits"]; ok {
+			requested, err = canonicalJSON(value, contracts.ControlLimit)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
-	resolved, err := campaignlimits.Resolve(t.protocol, c.Limits, requested)
+	resolved, err := campaignlimits.Resolve(t.protocol, c.Limits, requested, t.operations)
 	if err != nil {
 		return nil, err
 	}
@@ -126,10 +128,9 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 	}
 	template, err := canonicalJSON(map[string]any{
 		"operation_timeouts_ms": timeouts, "size_limits": sizes,
-		"api_version": "operator.dev/engine-context/v1alpha1", "campaign_id": t.live.CampaignID(), "launch_id": c.LaunchID, "attempt_index_high_watermark": 0,
-		"release":         map[string]any{"image_digest": c.Image.Image.ImageID, "release_record_digest": c.Image.Release.Digest()},
-		"scenario_bundle": inputDescriptor("bundle", "scenario-bundle.json", "scenario-bundle", "application/json", contracts.ScenarioBundleSchema, t.BundleJSON()),
-		"prompt":          map[string]any{"entry_id": "prompt", "provenance": provenance}, "skills": json.RawMessage(set), "model": json.RawMessage(model), "operations": operations,
+		"api_version": "operator.dev/engine-context/v1alpha1", "campaign_id": t.CampaignID(), "launch_id": c.LaunchID, "attempt_index_high_watermark": 0,
+		"release": map[string]any{"image_digest": c.Image.Image.ImageID, "release_record_digest": c.Image.Release.Digest()},
+		"prompt":  map[string]any{"entry_id": "prompt", "provenance": provenance}, "skills": json.RawMessage(set), "model": json.RawMessage(model), "operations": operations,
 		"limits": map[string]any{"campaign": resolved.Campaign, "harness": resolved.Harness}, "remaining_limits": resolved.Campaign,
 	}, contracts.EngineContextLimit)
 	if err != nil {
@@ -143,9 +144,10 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 	if err != nil {
 		return nil, err
 	}
+	inputName, input, inputEntry := t.input()
 	entries := []map[string]any{
 		inputDescriptor("context", "run-context.json", "engine-context", "application/json", contracts.EngineContextSchema, context),
-		inputDescriptor("bundle", "scenario-bundle.json", "scenario-bundle", "application/json", contracts.ScenarioBundleSchema, t.BundleJSON()),
+		inputEntry,
 		inputDescriptor("prompt", "system-prompt.txt", "system-prompt", "text/plain", "", prompt),
 	}
 	entries = append(entries, t.references.entries...)
@@ -163,10 +165,6 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 		return nil, err
 	}
 	digest := func(raw []byte, limit int) (string, error) { return contracts.CanonicalDigest(raw, limit) }
-	bundleDigest, err := digest(t.BundleJSON(), contracts.OrdinaryLimit)
-	if err != nil {
-		return nil, err
-	}
 	hostPolicyDigest, err := digest(t.HostPolicyJSON(), campaign.ManifestLimit)
 	if err != nil {
 		return nil, err
@@ -184,10 +182,13 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 		transport = "spool"
 	}
 	m := campaign.RunManifest{
-		APIVersion: campaign.ManifestVersion, CampaignID: t.live.CampaignID(), Mode: t.mode.ID, Collection: c.Collection, LaunchID: c.LaunchID, ContainerID: c.ContainerID, InitialRevision: int64(t.live.Binding().RunRevision), CreatedAt: c.CreatedAt.UTC().Format(time.RFC3339Nano),
+		APIVersion: campaign.ManifestVersion, CampaignID: t.CampaignID(), Mode: t.mode.ID, Collection: c.Collection, LaunchID: c.LaunchID, ContainerID: c.ContainerID, InitialRevision: t.Revision(), CreatedAt: c.CreatedAt.UTC().Format(time.RFC3339Nano),
 		HostPlatform: c.Image.Image.HostPlatform, ImagePlatform: c.Image.Image.ImagePlatform, Transport: transport, RuntimeProfile: release.RuntimeProfile, ImageDigest: c.Image.Image.ImageID, ReleaseRecordDigest: c.Image.Release.Digest(),
 		Contract:            campaign.ContractPin{Version: pin.Version, Digest: pin.Digest, CatalogDigest: reg["catalog_digest"], OperationsDigest: reg["operations_digest"]},
-		EngineContextDigest: contracts.RawDigest(context), InputTreeDigest: contracts.RawDigest(tree), SkillSetDigest: contracts.RawDigest(set), ScenarioBundleDigest: bundleDigest, HostPolicyDigest: hostPolicyDigest, ModelProfileDigest: c.Model.Digest(), Target: t.Binding(), RemainingLimits: remaining, HarnessLimits: harness, Retention: c.Retention,
+		EngineContextDigest: contracts.RawDigest(context), InputTreeDigest: contracts.RawDigest(tree), SkillSetDigest: contracts.RawDigest(set), HostPolicyDigest: hostPolicyDigest, ModelProfileDigest: c.Model.Digest(), Target: t.Binding(), RemainingLimits: remaining, HarnessLimits: harness, Retention: c.Retention,
+	}
+	if err = t.bindInput(&m); err != nil {
+		return nil, err
 	}
 	if err = m.Validate(); err != nil {
 		return nil, err
@@ -197,7 +198,7 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 		contents[name] = raw
 	}
 	contents["input/run-context.json"] = bytes.Clone(context)
-	contents["input/scenario-bundle.json"] = t.BundleJSON()
+	contents["input/"+inputName] = bytes.Clone(input)
 	contents["input/system-prompt.txt"] = bytes.Clone(prompt)
-	return &Launch{Manifest: m, Inputs: campaign.LaunchInputs{InputTree: tree, SkillSet: set, Skills: skillManifests, EngineContext: context, ScenarioBundle: t.BundleJSON(), Prompt: prompt, HostPolicy: t.HostPolicyJSON()}, Contents: contents, ModelTools: tools, ModelPolicy: policy}, nil
+	return &Launch{Manifest: m, Inputs: campaign.LaunchInputs{InputTree: tree, SkillSet: set, Skills: skillManifests, EngineContext: context, ScenarioBundle: input, Prompt: prompt, HostPolicy: t.HostPolicyJSON()}, Contents: contents, ModelTools: tools, ModelPolicy: policy}, nil
 }

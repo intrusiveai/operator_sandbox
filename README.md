@@ -131,6 +131,7 @@ available for reporting and administrative cleanup.
 
 - [Campaign modes and collections](docs/MODES.md)
 - [Post-quantum connection testing](docs/PQC_TESTING.md)
+- [Reviewing an application's source](docs/CODE_REVIEW.md)
 - [Campaign start and lifecycle](docs/CAMPAIGN_START.md)
 - [Custom skills](docs/SKILLS.md)
 - [Reports and evidence exports](docs/REPORTING.md)

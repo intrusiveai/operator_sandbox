@@ -54,6 +54,12 @@ func TestInvalidCallLimitDiagnosticRetention(t *testing.T) {
 	if saved == nil || saved.Reason != "invalid_call_limit" || saved.Stage != "termination" || saved.Tool != "" || saved.FieldPath != "" || !strings.Contains(saved.Message(), "5 invalid tool calls (configured limit 5)") || !strings.Contains(saved.Message(), "No final assessment was committed") {
 		t.Fatal(saved)
 	}
+	d.Reason, d.Stopping = "rejected_output_limit", "rejected-output-limit"
+	raw, _ = json.Marshal(d)
+	if saved = DecodeWorkflowDiagnostic(raw); saved == nil || !strings.Contains(saved.Message(), "5 refused versions of its files (configured limit 5)") {
+		t.Fatal(saved)
+	}
+	d.Stopping = "invalid-call-limit"
 	// Existing records remain readable; no contract or evidence migration.
 	d.Reason, d.Stage = "local_error", "arguments"
 	raw, _ = json.Marshal(d)

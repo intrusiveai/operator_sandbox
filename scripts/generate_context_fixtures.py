@@ -29,7 +29,7 @@ raw=(ROOT/'schemas/fixtures/encryption-levels/pqc-reference-public.json').read_b
 view,files=compact_target_context(p,raw)
 cases.append(dict(name='encryption-levels',target=json.loads(raw),view=json.loads(view),references={key:json.loads(value) for key,value in files.items()}))
 (ROOT/'schemas/fixtures/compact-target-context.json').write_text(json.dumps(cases,ensure_ascii=False,indent=2)+'\n')
-ops=sorted(op['name'] for op in p.operations() if op['name']!='engine.connection_probe');cases=[]
+ops=sorted(op['name'] for op in p.operations() if op['name']!='engine.connection_probe' and not op['name'].startswith('engine.source_'));cases=[]
 for codec in ('openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1','bedrock-converse-text-tools-v1','gemini-text-tools-v1'):
     for surfaces in ([],['mcp_tool_result'],['model_response'],['database_response','environment_state'],['database_response','environment_state','mcp_tool_result','model_response','model_tool_result','service_response']):
         raw=p.model_tools(codec,ops,surfaces)

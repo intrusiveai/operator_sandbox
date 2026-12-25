@@ -123,7 +123,7 @@ func (s *Service) observeTool(raw []byte) (stateRequest, *stateReply, error) {
 	if (s.completion.finalizing && q.Operation != "engine.model_generate") || q.Operation == "engine.finish" || q.Operation == "engine.diagnostic_report" {
 		observe = t.ObserveFinalization
 	}
-	_, replay, err := observe(campaign.ToolInput{CampaignID: q.Campaign, OperationID: q.ID, Operation: q.Operation, WorkerInstanceID: s.target().Live().Binding().WorkerInstanceID, RunRevision: q.Revision, Body: q.Body})
+	_, replay, err := observe(campaign.ToolInput{CampaignID: q.Campaign, OperationID: q.ID, Operation: q.Operation, WorkerInstanceID: s.target().WorkerInstanceID(), RunRevision: q.Revision, Body: q.Body})
 	if err != nil {
 		if s.writer.Fence().Err() != nil {
 			return stateRequest{}, nil, err
@@ -211,6 +211,9 @@ func (s *Service) remaining() map[string]int64 {
 	reads := s.attempts.Tools().Usage()
 	limits["observation_reads"] -= reads.Requests
 	limits["observation_bytes"] -= reads.Bytes + reads.Reserved
+	if _, limited := limits["source_reads"]; limited {
+		limits["source_reads"] -= reads.Source
+	}
 	objects, bytes := s.config.Prepared.ArtifactUsage()
 	limits["artifact_objects"] -= objects + s.artifacts.objects
 	limits["artifact_bytes"] -= bytes + s.artifacts.bytes

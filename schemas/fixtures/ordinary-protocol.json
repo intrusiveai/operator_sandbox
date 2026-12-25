@@ -7206,5 +7206,520 @@
       }
     },
     "valid": false
+  },
+  {
+    "name": "source list request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_list",
+      "timeout_ms": 30000,
+      "body": {
+        "folder": "d1"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "source list response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_list",
+      "timeout_ms": 30000,
+      "body": {
+        "folder": "d1"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_list",
+      "result": {
+        "folder": "d1",
+        "path": "src",
+        "total": 2,
+        "entries": [
+          {
+            "id": "d2",
+            "kind": "folder",
+            "path": "src/api",
+            "files": 4
+          },
+          {
+            "id": "f1",
+            "kind": "file",
+            "path": "src/app.py",
+            "language": "Python",
+            "size_bytes": 120,
+            "lines": 9
+          }
+        ]
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "source list response for another folder",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_list",
+      "timeout_ms": 30000,
+      "body": {
+        "folder": "d2"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_list",
+      "result": {
+        "folder": "d1",
+        "path": "src",
+        "total": 2,
+        "entries": [
+          {
+            "id": "d2",
+            "kind": "folder",
+            "path": "src/api",
+            "files": 4
+          },
+          {
+            "id": "f1",
+            "kind": "file",
+            "path": "src/app.py",
+            "language": "Python",
+            "size_bytes": 120,
+            "lines": 9
+          }
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "source search request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_search",
+      "timeout_ms": 30000,
+      "body": {
+        "pattern": "\\bload_order\\s*[(<]"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "source search response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_search",
+      "timeout_ms": 30000,
+      "body": {
+        "pattern": "load_order",
+        "within": "f12",
+        "page": 1
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_search",
+      "result": {
+        "total": 3,
+        "paths": {
+          "f12": "orders.py"
+        },
+        "matches": [
+          {
+            "file": "f12",
+            "line": 40,
+            "text": "    def load_order(self, order_id):",
+            "function": "load_order",
+            "function_line": 40,
+            "declaration": true
+          },
+          {
+            "file": "f12",
+            "line": 88,
+            "text": "        order = self.load_order(order_id)",
+            "function": "refund",
+            "function_line": 81
+          },
+          {
+            "file": "f12",
+            "line": 99,
+            "text": "ORDER = load_order(1)"
+          }
+        ]
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "source search text over the limit",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_search",
+      "timeout_ms": 30000,
+      "body": {
+        "pattern": "a"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_search",
+      "result": {
+        "total": 1,
+        "matches": [
+          {
+            "file": "f1",
+            "line": 1,
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "source search without a pattern",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_search",
+      "timeout_ms": 30000,
+      "body": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "source read request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_read",
+      "timeout_ms": 30000,
+      "body": {
+        "file": "f1",
+        "first_line": 1,
+        "last_line": 20
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "source read response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_read",
+      "timeout_ms": 30000,
+      "body": {
+        "file": "f1"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_read",
+      "result": {
+        "file": "f1",
+        "path": "src/app.py",
+        "first_line": 1,
+        "last_line": 1,
+        "total_lines": 9,
+        "text": "1\timport os\n",
+        "next_line": 2
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "source read response for another file",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_read",
+      "timeout_ms": 30000,
+      "body": {
+        "file": "f2"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_read",
+      "result": {
+        "file": "f1",
+        "path": "src/app.py",
+        "first_line": 1,
+        "last_line": 1,
+        "total_lines": 9,
+        "text": "1\timport os\n",
+        "next_line": 2
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "source read by path field",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.source_read",
+      "timeout_ms": 30000,
+      "body": {
+        "path": "src/app.py"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "finish with outputs request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.finish",
+      "timeout_ms": 30000,
+      "body": {
+        "finish_reason": "objectives-addressed",
+        "outputs": [
+          {
+            "name": "architecture",
+            "artifact_receipt": "artifact-receipt-1"
+          }
+        ]
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "finish with outputs response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.finish",
+      "timeout_ms": 30000,
+      "body": {
+        "finish_reason": "objectives-addressed",
+        "outputs": [
+          {
+            "name": "architecture",
+            "artifact_receipt": "artifact-receipt-1"
+          }
+        ]
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.finish",
+      "result": {
+        "status": "accepted",
+        "stop_receipt": "stop-1",
+        "execution_admission": "closed",
+        "exit_required": true,
+        "exit_within_ms": 5000,
+        "finalization_status": "pending",
+        "assessment_state": "committed"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "finish with outputs and unavailable",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.finish",
+      "timeout_ms": 30000,
+      "body": {
+        "finish_reason": "harness-error",
+        "outputs": [
+          {
+            "name": "architecture",
+            "artifact_receipt": "artifact-receipt-1"
+          }
+        ],
+        "unavailable": {
+          "reason": "local-error"
+        }
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "finish without outputs",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.finish",
+      "timeout_ms": 30000,
+      "body": {
+        "finish_reason": "objectives-addressed",
+        "outputs": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "finish after rejected outputs",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.finish",
+      "timeout_ms": 30000,
+      "body": {
+        "finish_reason": "harness-error",
+        "unavailable": {
+          "reason": "rejected-output-limit"
+        }
+      }
+    },
+    "valid": true
   }
 ]

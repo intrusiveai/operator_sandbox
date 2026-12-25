@@ -64,6 +64,15 @@
         },
         "engine.snapshot_request.response": {
           "$ref": "#/components/messages/engine.snapshot_request.response"
+        },
+        "engine.source_list.response": {
+          "$ref": "#/components/messages/engine.source_list.response"
+        },
+        "engine.source_read.response": {
+          "$ref": "#/components/messages/engine.source_read.response"
+        },
+        "engine.source_search.response": {
+          "$ref": "#/components/messages/engine.source_search.response"
         }
       }
     },
@@ -114,6 +123,15 @@
         },
         "engine.snapshot_request.request": {
           "$ref": "#/components/messages/engine.snapshot_request.request"
+        },
+        "engine.source_list.request": {
+          "$ref": "#/components/messages/engine.source_list.request"
+        },
+        "engine.source_read.request": {
+          "$ref": "#/components/messages/engine.source_read.request"
+        },
+        "engine.source_search.request": {
+          "$ref": "#/components/messages/engine.source_search.request"
         }
       }
     }
@@ -782,6 +800,138 @@
                 "properties": {
                   "operation": {
                     "const": "engine.snapshot_request"
+                  }
+                }
+              }
+            ]
+          },
+          "schemaFormat": "application/schema+json;version=draft-2020-12"
+        }
+      },
+      "engine.source_list.request": {
+        "correlationId": {
+          "location": "$message.payload#/call_id"
+        },
+        "payload": {
+          "schema": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/engine-pipe-request.schema.json/schema"
+              },
+              {
+                "properties": {
+                  "operation": {
+                    "const": "engine.source_list"
+                  }
+                }
+              }
+            ]
+          },
+          "schemaFormat": "application/schema+json;version=draft-2020-12"
+        }
+      },
+      "engine.source_list.response": {
+        "correlationId": {
+          "location": "$message.payload#/call_id"
+        },
+        "payload": {
+          "schema": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/engine-pipe-response.schema.json/schema"
+              },
+              {
+                "properties": {
+                  "operation": {
+                    "const": "engine.source_list"
+                  }
+                }
+              }
+            ]
+          },
+          "schemaFormat": "application/schema+json;version=draft-2020-12"
+        }
+      },
+      "engine.source_read.request": {
+        "correlationId": {
+          "location": "$message.payload#/call_id"
+        },
+        "payload": {
+          "schema": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/engine-pipe-request.schema.json/schema"
+              },
+              {
+                "properties": {
+                  "operation": {
+                    "const": "engine.source_read"
+                  }
+                }
+              }
+            ]
+          },
+          "schemaFormat": "application/schema+json;version=draft-2020-12"
+        }
+      },
+      "engine.source_read.response": {
+        "correlationId": {
+          "location": "$message.payload#/call_id"
+        },
+        "payload": {
+          "schema": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/engine-pipe-response.schema.json/schema"
+              },
+              {
+                "properties": {
+                  "operation": {
+                    "const": "engine.source_read"
+                  }
+                }
+              }
+            ]
+          },
+          "schemaFormat": "application/schema+json;version=draft-2020-12"
+        }
+      },
+      "engine.source_search.request": {
+        "correlationId": {
+          "location": "$message.payload#/call_id"
+        },
+        "payload": {
+          "schema": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/engine-pipe-request.schema.json/schema"
+              },
+              {
+                "properties": {
+                  "operation": {
+                    "const": "engine.source_search"
+                  }
+                }
+              }
+            ]
+          },
+          "schemaFormat": "application/schema+json;version=draft-2020-12"
+        }
+      },
+      "engine.source_search.response": {
+        "correlationId": {
+          "location": "$message.payload#/call_id"
+        },
+        "payload": {
+          "schema": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/engine-pipe-response.schema.json/schema"
+              },
+              {
+                "properties": {
+                  "operation": {
+                    "const": "engine.source_search"
                   }
                 }
               }
@@ -4865,6 +5015,53 @@
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "scenario_bundle"
+                  ]
+                },
+                {
+                  "required": [
+                    "artifact_bindings"
+                  ]
+                },
+                {
+                  "required": [
+                    "omissions"
+                  ]
+                },
+                {
+                  "required": [
+                    "target"
+                  ]
+                },
+                {
+                  "required": [
+                    "feedback"
+                  ]
+                }
+              ]
+            },
+            "required": [
+              "task"
+            ]
+          },
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "attack-simulation",
+                  "pqc-testing"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
           "properties": {
             "api_version": {
               "const": "operator.dev/engine-context/v1alpha1"
@@ -4952,7 +5149,9 @@
               "description": "Frozen campaign mode. Harness selects the first message, tools and finish check by it and refuses a mode it does not know.",
               "enum": [
                 "attack-simulation",
-                "pqc-testing"
+                "pqc-testing",
+                "code-review",
+                "artifact-generation"
               ]
             },
             "model": {
@@ -5176,6 +5375,34 @@
             },
             "target": {
               "$ref": "#/components/schemas/target-capability-manifest.schema.json/schema"
+            },
+            "task": {
+              "additionalProperties": false,
+              "description": "What a mode without a live target does. Harness shows the brief to the model and needs no knowledge of individual tasks.",
+              "properties": {
+                "brief": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/input-tree-manifest.schema.json/schema/properties/entries/items"
+                    },
+                    {
+                      "properties": {
+                        "role": {
+                          "const": "task-brief"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "task_id": {
+                  "$ref": "#/components/schemas/wire-common.schema.json/schema/$defs/id"
+                }
+              },
+              "required": [
+                "task_id",
+                "brief"
+              ],
+              "type": "object"
             }
           },
           "required": [
@@ -5187,14 +5414,9 @@
             "attempt_index_high_watermark",
             "contract",
             "release",
-            "scenario_bundle",
             "references",
-            "artifact_bindings",
-            "omissions",
             "prompt",
             "skills",
-            "target",
-            "feedback",
             "model",
             "operations",
             "limits",
@@ -5202,6 +5424,20 @@
             "operation_timeouts_ms",
             "size_limits"
           ],
+          "then": {
+            "not": {
+              "required": [
+                "task"
+              ]
+            },
+            "required": [
+              "scenario_bundle",
+              "artifact_bindings",
+              "omissions",
+              "target",
+              "feedback"
+            ]
+          },
           "type": "object"
         },
         "schemaFormat": "application/schema+json;version=draft-2020-12"
@@ -5522,6 +5758,7 @@
                     "budget-limit",
                     "local-error",
                     "no-progress-limit",
+                    "rejected-output-limit",
                     "model-reply-cut-off",
                     "model-refusal",
                     "model-reply-filtered",
@@ -5597,6 +5834,11 @@
                     "required": [
                       "unavailable"
                     ]
+                  },
+                  {
+                    "required": [
+                      "outputs"
+                    ]
                   }
                 ]
               },
@@ -5615,6 +5857,11 @@
                   {
                     "required": [
                       "unavailable"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "outputs"
                     ]
                   }
                 ]
@@ -5635,11 +5882,40 @@
                     "required": [
                       "artifact_receipt"
                     ]
+                  },
+                  {
+                    "required": [
+                      "outputs"
+                    ]
                   }
                 ]
               },
               "required": [
                 "unavailable"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "assessment"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "artifact_receipt"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "unavailable"
+                    ]
+                  }
+                ]
+              },
+              "required": [
+                "outputs"
               ]
             }
           ],
@@ -5653,6 +5929,32 @@
             "finish_reason": {
               "$ref": "#/components/schemas/wire-common.schema.json/schema/$defs/finish_reason",
               "description": "Reason the Harness is finishing execution."
+            },
+            "outputs": {
+              "description": "The files this campaign was asked for, in the modes that finish with files. Operator checks the content before accepting and chooses where it is written. A name may repeat only where the task says a document can be supplied in parts.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "artifact_receipt": {
+                    "$ref": "#/components/schemas/wire-common.schema.json/schema/$defs/id",
+                    "description": "Committed supporting-data artifact that holds the content."
+                  },
+                  "name": {
+                    "description": "Output name exactly as the task states it.",
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "artifact_receipt"
+                ],
+                "type": "object"
+              },
+              "maxItems": 128,
+              "minItems": 1,
+              "type": "array"
             },
             "unavailable": {
               "additionalProperties": false,
@@ -5672,7 +5974,8 @@
                     "model-reply-cut-off",
                     "model-refusal",
                     "model-reply-filtered",
-                    "model-context-exceeded"
+                    "model-context-exceeded",
+                    "rejected-output-limit"
                   ]
                 }
               },
@@ -6577,6 +6880,36 @@
                   "const": "engine.snapshot_request"
                 }
               }
+            },
+            {
+              "properties": {
+                "body": {
+                  "$ref": "#/components/schemas/engine-source-list-request.schema.json/schema"
+                },
+                "operation": {
+                  "const": "engine.source_list"
+                }
+              }
+            },
+            {
+              "properties": {
+                "body": {
+                  "$ref": "#/components/schemas/engine-source-read-request.schema.json/schema"
+                },
+                "operation": {
+                  "const": "engine.source_read"
+                }
+              }
+            },
+            {
+              "properties": {
+                "body": {
+                  "$ref": "#/components/schemas/engine-source-search-request.schema.json/schema"
+                },
+                "operation": {
+                  "const": "engine.source_search"
+                }
+              }
             }
           ],
           "properties": {
@@ -6612,7 +6945,10 @@
                 "engine.restore_request",
                 "engine.snapshot_inspect",
                 "engine.snapshot_list",
-                "engine.snapshot_request"
+                "engine.snapshot_request",
+                "engine.source_list",
+                "engine.source_read",
+                "engine.source_search"
               ]
             },
             "operation_id": {
@@ -7202,6 +7538,108 @@
                   "$ref": "#/components/schemas/engine-snapshot-result.schema.json/schema"
                 }
               }
+            },
+            {
+              "properties": {
+                "error": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/operation-error.schema.json/schema"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "DEADLINE_EXCEEDED",
+                            "IDEMPOTENCY_CONFLICT",
+                            "INTERNAL_ERROR",
+                            "INVALID_ARGUMENTS",
+                            "LIMIT_EXCEEDED",
+                            "OUTCOME_UNKNOWN",
+                            "POLICY_DENIED",
+                            "STATE_CHANGED",
+                            "UNSUPPORTED_CAPABILITY"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "operation": {
+                  "const": "engine.source_list"
+                },
+                "result": {
+                  "$ref": "#/components/schemas/engine-source-list-result.schema.json/schema"
+                }
+              }
+            },
+            {
+              "properties": {
+                "error": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/operation-error.schema.json/schema"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "DEADLINE_EXCEEDED",
+                            "IDEMPOTENCY_CONFLICT",
+                            "INTERNAL_ERROR",
+                            "INVALID_ARGUMENTS",
+                            "LIMIT_EXCEEDED",
+                            "OUTCOME_UNKNOWN",
+                            "POLICY_DENIED",
+                            "STATE_CHANGED",
+                            "UNSUPPORTED_CAPABILITY"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "operation": {
+                  "const": "engine.source_read"
+                },
+                "result": {
+                  "$ref": "#/components/schemas/engine-source-read-result.schema.json/schema"
+                }
+              }
+            },
+            {
+              "properties": {
+                "error": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/operation-error.schema.json/schema"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "DEADLINE_EXCEEDED",
+                            "IDEMPOTENCY_CONFLICT",
+                            "INTERNAL_ERROR",
+                            "INVALID_ARGUMENTS",
+                            "LIMIT_EXCEEDED",
+                            "OUTCOME_UNKNOWN",
+                            "POLICY_DENIED",
+                            "STATE_CHANGED",
+                            "UNSUPPORTED_CAPABILITY"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "operation": {
+                  "const": "engine.source_search"
+                },
+                "result": {
+                  "$ref": "#/components/schemas/engine-source-search-result.schema.json/schema"
+                }
+              }
             }
           ],
           "properties": {
@@ -7237,7 +7675,10 @@
                 "engine.restore_request",
                 "engine.snapshot_inspect",
                 "engine.snapshot_list",
-                "engine.snapshot_request"
+                "engine.snapshot_request",
+                "engine.source_list",
+                "engine.source_read",
+                "engine.source_search"
               ]
             },
             "operation_id": {
@@ -7682,7 +8123,10 @@
                 "engine.restore_request",
                 "engine.snapshot_inspect",
                 "engine.snapshot_list",
-                "engine.snapshot_request"
+                "engine.snapshot_request",
+                "engine.source_list",
+                "engine.source_read",
+                "engine.source_search"
               ]
             },
             "operation_id": {
@@ -7936,6 +8380,321 @@
             "receipt_id",
             "snapshot",
             "remaining_limits"
+          ],
+          "type": "object"
+        },
+        "schemaFormat": "application/schema+json;version=draft-2020-12"
+      },
+      "engine-source-list-request.schema.json": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "Folders and files directly inside one folder of the frozen source copy.",
+          "properties": {
+            "folder": {
+              "description": "Folder ID; omit for the top of the source. A path is not accepted.",
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "page": {
+              "description": "Page of results to return; omit for the first.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "schemaFormat": "application/schema+json;version=draft-2020-12"
+      },
+      "engine-source-list-result.schema.json": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "Entries are ordered folders first, then files, each by path. A path is a label and is never accepted as input.",
+          "properties": {
+            "entries": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "files": {
+                    "description": "Files in this folder and all folders below it.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "id": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "folder",
+                      "file"
+                    ]
+                  },
+                  "language": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "lines": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size_bytes": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "path"
+                ],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "folder": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "next_page": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "path": {
+              "description": "The listed folder; . is the top of the source.",
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "total": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "path",
+            "total",
+            "entries"
+          ],
+          "type": "object"
+        },
+        "schemaFormat": "application/schema+json;version=draft-2020-12"
+      },
+      "engine-source-read-request.schema.json": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "Numbered lines of one file of the frozen source copy.",
+          "properties": {
+            "file": {
+              "description": "File ID. A path is not accepted.",
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "first_line": {
+              "description": "First line to return; omit for line 1.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "last_line": {
+              "description": "Last line to return; omit for the rest of the file.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "file"
+          ],
+          "type": "object"
+        },
+        "schemaFormat": "application/schema+json;version=draft-2020-12"
+      },
+      "engine-source-read-result.schema.json": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "At most 32 KiB. next_line says where to continue when lines were left out. Only these lines count as read.",
+          "properties": {
+            "cut": {
+              "const": true,
+              "description": "The one returned line is longer than a read can hold."
+            },
+            "file": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "first_line": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "last_line": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "next_line": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "path": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "text": {
+              "description": "Each line is its number, a tab and the text.",
+              "maxLength": 32768,
+              "type": "string"
+            },
+            "total_lines": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "file",
+            "path",
+            "total_lines",
+            "text"
+          ],
+          "type": "object"
+        },
+        "schemaFormat": "application/schema+json;version=draft-2020-12"
+      },
+      "engine-source-search-request.schema.json": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "Lines of the frozen source copy that match a pattern.",
+          "properties": {
+            "page": {
+              "description": "Page of results to return; omit for the first.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "pattern": {
+              "description": "Go (RE2) regular expression, matched against one line at a time.",
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "within": {
+              "description": "Folder or file ID to search; omit for the whole source. A path is not accepted.",
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "pattern"
+          ],
+          "type": "object"
+        },
+        "schemaFormat": "application/schema+json;version=draft-2020-12"
+      },
+      "engine-source-search-result.schema.json": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "description": "One match per matching line, by path and line. The function is the one the line is in, found from the text; it is left out when it cannot be determined, and never guessed. Matched lines do not count as read.",
+          "properties": {
+            "matches": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "cut": {
+                    "const": true,
+                    "description": "The line is longer; text holds the part around the match."
+                  },
+                  "declaration": {
+                    "const": true,
+                    "description": "This line declares the function."
+                  },
+                  "file": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "function": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "function_line": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "line": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "text": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "line",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "maxItems": 100,
+              "type": "array"
+            },
+            "next_page": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "paths": {
+              "additionalProperties": {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              "description": "Path label of every file in matches.",
+              "maxProperties": 100,
+              "type": "object"
+            },
+            "total": {
+              "description": "Matching lines in everything searched, not only on this page.",
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "total",
+            "matches"
           ],
           "type": "object"
         },
@@ -8284,6 +9043,12 @@
               "minimum": 1,
               "type": "integer"
             },
+            "max_rejected_outputs": {
+              "description": "Present exactly in the modes that finish with files. Administrator omission selects 10 before effective-limit publication.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
             "max_tool_calls": {
               "description": "Administrator omission selects 2000 before effective-limit publication.",
               "maximum": 9007199254740991,
@@ -8387,6 +9152,35 @@
                     "if": {
                       "properties": {
                         "role": {
+                          "const": "task-brief"
+                        }
+                      }
+                    },
+                    "then": {
+                      "not": {
+                        "required": [
+                          "schema_id"
+                        ]
+                      },
+                      "properties": {
+                        "media_type": {
+                          "const": "text/markdown"
+                        },
+                        "path": {
+                          "const": "task-brief.md"
+                        },
+                        "size_bytes": {
+                          "maximum": 1048576,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "role": {
                           "const": "system-prompt"
                         }
                       }
@@ -8448,6 +9242,7 @@
                     "enum": [
                       "engine-context",
                       "scenario-bundle",
+                      "task-brief",
                       "system-prompt",
                       "reference"
                     ]
@@ -17455,6 +18250,7 @@
                 "type": "object"
               },
               "x-operator-required-operations": [
+                "engine.attempt_execute",
                 "engine.finish"
               ]
             },
@@ -17549,6 +18345,135 @@
                 "required": [
                   "finish_reason",
                   "artifact"
+                ],
+                "type": "object"
+              },
+              "x-operator-required-operations": [
+                "engine.attempt_execute",
+                "engine.finish"
+              ]
+            },
+            {
+              "additionalProperties": false,
+              "description": "Hand over the finished files and end the campaign. Publish each file first with artifact_publish, purpose supporting-data, then name it here exactly as the task states. Operator checks the content before accepting; a refused file is returned with the reason and the campaign stays open for a corrected version.",
+              "properties": {
+                "arguments": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "outputs": {
+                      "description": "The finished files.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "artifact": {
+                            "description": "Committed supporting-data artifact handle returned by artifact_publish.",
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                            "type": "string"
+                          },
+                          "name": {
+                            "description": "Output name exactly as the task states it.",
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "artifact"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 128,
+                      "minItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "outputs"
+                  ],
+                  "type": "object"
+                },
+                "name": {
+                  "const": "finish_outputs"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "type": "object",
+              "x-operator-excluded-operations": [
+                "engine.attempt_execute"
+              ],
+              "x-operator-object-root-parameters": {
+                "additionalProperties": false,
+                "properties": {
+                  "outputs": {
+                    "description": "The finished files.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "artifact": {
+                          "description": "Committed supporting-data artifact handle returned by artifact_publish.",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Output name exactly as the task states it.",
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "artifact"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 128,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "outputs"
+                ],
+                "type": "object"
+              },
+              "x-operator-provider-parameters": {
+                "additionalProperties": false,
+                "properties": {
+                  "outputs": {
+                    "description": "The finished files.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "artifact": {
+                          "description": "Committed supporting-data artifact handle returned by artifact_publish.",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Output name exactly as the task states it.",
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "artifact"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 128,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "outputs"
                 ],
                 "type": "object"
               },
@@ -17678,6 +18603,7 @@
                 "type": "object"
               },
               "x-operator-required-operations": [
+                "engine.attempt_execute",
                 "engine.finish"
               ]
             },
@@ -18334,6 +19260,7 @@
                 "type": "object"
               },
               "x-operator-required-operations": [
+                "engine.attempt_execute",
                 "engine.record_append"
               ]
             },
@@ -18646,6 +19573,7 @@
                 "type": "object"
               },
               "x-operator-required-operations": [
+                "engine.attempt_execute",
                 "engine.record_append"
               ]
             },
@@ -18790,6 +19718,7 @@
                 "type": "object"
               },
               "x-operator-required-operations": [
+                "engine.attempt_execute",
                 "engine.record_append"
               ]
             },
@@ -19439,7 +20368,9 @@
                 ],
                 "type": "object"
               },
-              "x-operator-required-operations": []
+              "x-operator-required-operations": [
+                "engine.attempt_execute"
+              ]
             },
             {
               "additionalProperties": false,
@@ -19661,6 +20592,282 @@
               },
               "x-operator-required-operations": [
                 "engine.snapshot_request"
+              ]
+            },
+            {
+              "additionalProperties": false,
+              "description": "List the files and folders in one folder of the source copy. Paths are labels; select by ID.",
+              "properties": {
+                "arguments": {
+                  "additionalProperties": false,
+                  "description": "Folders and files directly inside one folder of the frozen source copy.",
+                  "properties": {
+                    "folder": {
+                      "description": "Folder ID; omit for the top of the source. A path is not accepted.",
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "page": {
+                      "description": "Page of results to return; omit for the first.",
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "name": {
+                  "const": "source_list"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "type": "object",
+              "x-operator-object-root-parameters": {
+                "additionalProperties": false,
+                "description": "Folders and files directly inside one folder of the frozen source copy.",
+                "properties": {
+                  "folder": {
+                    "description": "Folder ID; omit for the top of the source. A path is not accepted.",
+                    "maxLength": 1024,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "page": {
+                    "description": "Page of results to return; omit for the first.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "x-operator-provider-parameters": {
+                "additionalProperties": false,
+                "description": "Folders and files directly inside one folder of the frozen source copy.",
+                "properties": {
+                  "folder": {
+                    "description": "Folder ID; omit for the top of the source. A path is not accepted.",
+                    "maxLength": 1024,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "page": {
+                    "description": "Page of results to return; omit for the first.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "x-operator-required-operations": [
+                "engine.source_list"
+              ]
+            },
+            {
+              "additionalProperties": false,
+              "description": "Read numbered lines of one file of the source copy, at most 32 KiB. Continue at next_line when it is returned. Only lines read this way can be cited.",
+              "properties": {
+                "arguments": {
+                  "additionalProperties": false,
+                  "description": "Numbered lines of one file of the frozen source copy.",
+                  "properties": {
+                    "file": {
+                      "description": "File ID. A path is not accepted.",
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "first_line": {
+                      "description": "First line to return; omit for line 1.",
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "last_line": {
+                      "description": "Last line to return; omit for the rest of the file.",
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "file"
+                  ],
+                  "type": "object"
+                },
+                "name": {
+                  "const": "source_read"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "type": "object",
+              "x-operator-object-root-parameters": {
+                "additionalProperties": false,
+                "description": "Numbered lines of one file of the frozen source copy.",
+                "properties": {
+                  "file": {
+                    "description": "File ID. A path is not accepted.",
+                    "maxLength": 1024,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "first_line": {
+                    "description": "First line to return; omit for line 1.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "last_line": {
+                    "description": "Last line to return; omit for the rest of the file.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              },
+              "x-operator-provider-parameters": {
+                "additionalProperties": false,
+                "description": "Numbered lines of one file of the frozen source copy.",
+                "properties": {
+                  "file": {
+                    "description": "File ID. A path is not accepted.",
+                    "maxLength": 1024,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "first_line": {
+                    "description": "First line to return; omit for line 1.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "last_line": {
+                    "description": "Last line to return; omit for the rest of the file.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              },
+              "x-operator-required-operations": [
+                "engine.source_read"
+              ]
+            },
+            {
+              "additionalProperties": false,
+              "description": "Search the source copy line by line with a Go (RE2) regular expression. Returns the total and, for each match, its file ID, line, text and the function it is in, when that can be determined. \\bNAME\\s*[(<] finds calls to NAME. Matched lines do not count as read.",
+              "properties": {
+                "arguments": {
+                  "additionalProperties": false,
+                  "description": "Lines of the frozen source copy that match a pattern.",
+                  "properties": {
+                    "page": {
+                      "description": "Page of results to return; omit for the first.",
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "pattern": {
+                      "description": "Go (RE2) regular expression, matched against one line at a time.",
+                      "maxLength": 1000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "within": {
+                      "description": "Folder or file ID to search; omit for the whole source. A path is not accepted.",
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "pattern"
+                  ],
+                  "type": "object"
+                },
+                "name": {
+                  "const": "source_search"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "type": "object",
+              "x-operator-object-root-parameters": {
+                "additionalProperties": false,
+                "description": "Lines of the frozen source copy that match a pattern.",
+                "properties": {
+                  "page": {
+                    "description": "Page of results to return; omit for the first.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "pattern": {
+                    "description": "Go (RE2) regular expression, matched against one line at a time.",
+                    "maxLength": 1000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "within": {
+                    "description": "Folder or file ID to search; omit for the whole source. A path is not accepted.",
+                    "maxLength": 1024,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              },
+              "x-operator-provider-parameters": {
+                "additionalProperties": false,
+                "description": "Lines of the frozen source copy that match a pattern.",
+                "properties": {
+                  "page": {
+                    "description": "Page of results to return; omit for the first.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "pattern": {
+                    "description": "Go (RE2) regular expression, matched against one line at a time.",
+                    "maxLength": 1000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "within": {
+                    "description": "Folder or file ID to search; omit for the whole source. A path is not accepted.",
+                    "maxLength": 1024,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              },
+              "x-operator-required-operations": [
+                "engine.source_search"
               ]
             }
           ]
@@ -20031,7 +21238,10 @@
                       "engine.restore_request",
                       "engine.snapshot_inspect",
                       "engine.snapshot_list",
-                      "engine.snapshot_request"
+                      "engine.snapshot_request",
+                      "engine.source_list",
+                      "engine.source_read",
+                      "engine.source_search"
                     ]
                   },
                   "receipt_policy": {
@@ -20279,6 +21489,10 @@
             },
             "snapshot_bytes": {
               "$ref": "#/components/schemas/wire-common.schema.json/schema/$defs/integer"
+            },
+            "source_reads": {
+              "$ref": "#/components/schemas/wire-common.schema.json/schema/$defs/integer",
+              "description": "Present exactly when the campaign may read a source copy."
             }
           },
           "required": [
@@ -23117,7 +24331,7 @@
   "defaultContentType": "application/json",
   "info": {
     "title": "Operator–Attack Harness interface",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   "operations": {
     "control-in": {
@@ -23456,6 +24670,69 @@
           }
         ]
       }
+    },
+    "engine.source_list": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ordinary-out"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/ordinary-out/messages/engine.source_list.request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ordinary-in"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ordinary-in/messages/engine.source_list.response"
+          }
+        ]
+      }
+    },
+    "engine.source_read": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ordinary-out"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/ordinary-out/messages/engine.source_read.request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ordinary-in"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ordinary-in/messages/engine.source_read.response"
+          }
+        ]
+      }
+    },
+    "engine.source_search": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/ordinary-out"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/ordinary-out/messages/engine.source_search.request"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/ordinary-in"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/ordinary-in/messages/engine.source_search.response"
+          }
+        ]
+      }
     }
   },
   "x-operator-catalog": {
@@ -23500,6 +24777,12 @@
     "urn:operator:schema:engine-snapshot-list-result:v1alpha1": "engine-snapshot-list-result.schema.json",
     "urn:operator:schema:engine-snapshot-request:v1alpha1": "engine-snapshot-request.schema.json",
     "urn:operator:schema:engine-snapshot-result:v1alpha1": "engine-snapshot-result.schema.json",
+    "urn:operator:schema:engine-source-list-request:v1alpha1": "engine-source-list-request.schema.json",
+    "urn:operator:schema:engine-source-list-result:v1alpha1": "engine-source-list-result.schema.json",
+    "urn:operator:schema:engine-source-read-request:v1alpha1": "engine-source-read-request.schema.json",
+    "urn:operator:schema:engine-source-read-result:v1alpha1": "engine-source-read-result.schema.json",
+    "urn:operator:schema:engine-source-search-request:v1alpha1": "engine-source-search-request.schema.json",
+    "urn:operator:schema:engine-source-search-result:v1alpha1": "engine-source-search-result.schema.json",
     "urn:operator:schema:engine-spool-ack:v1alpha1": "engine-spool-ack.schema.json",
     "urn:operator:schema:execution-input:v1alpha1": "execution-input.schema.json",
     "urn:operator:schema:feedback-manifest:v1alpha1": "feedback-manifest.schema.json",
@@ -23930,6 +25213,81 @@
         "receipt_policy": "durable",
         "request_schema": "urn:operator:schema:engine-snapshot-request:v1alpha1",
         "result_schema": "urn:operator:schema:engine-snapshot-result:v1alpha1"
+      },
+      {
+        "effect": "read",
+        "error_codes": [
+          "DEADLINE_EXCEEDED",
+          "IDEMPOTENCY_CONFLICT",
+          "INTERNAL_ERROR",
+          "INVALID_ARGUMENTS",
+          "LIMIT_EXCEEDED",
+          "OUTCOME_UNKNOWN",
+          "POLICY_DENIED",
+          "STATE_CHANGED",
+          "UNSUPPORTED_CAPABILITY"
+        ],
+        "error_schema": "urn:operator:schema:operation-error:v1alpha1",
+        "finalization_rule": "denied",
+        "lifecycle_states": [
+          "admitted"
+        ],
+        "max_request_bytes": 65536,
+        "max_result_bytes": 4194304,
+        "name": "engine.source_list",
+        "receipt_policy": "none",
+        "request_schema": "urn:operator:schema:engine-source-list-request:v1alpha1",
+        "result_schema": "urn:operator:schema:engine-source-list-result:v1alpha1"
+      },
+      {
+        "effect": "read",
+        "error_codes": [
+          "DEADLINE_EXCEEDED",
+          "IDEMPOTENCY_CONFLICT",
+          "INTERNAL_ERROR",
+          "INVALID_ARGUMENTS",
+          "LIMIT_EXCEEDED",
+          "OUTCOME_UNKNOWN",
+          "POLICY_DENIED",
+          "STATE_CHANGED",
+          "UNSUPPORTED_CAPABILITY"
+        ],
+        "error_schema": "urn:operator:schema:operation-error:v1alpha1",
+        "finalization_rule": "denied",
+        "lifecycle_states": [
+          "admitted"
+        ],
+        "max_request_bytes": 65536,
+        "max_result_bytes": 4194304,
+        "name": "engine.source_read",
+        "receipt_policy": "none",
+        "request_schema": "urn:operator:schema:engine-source-read-request:v1alpha1",
+        "result_schema": "urn:operator:schema:engine-source-read-result:v1alpha1"
+      },
+      {
+        "effect": "read",
+        "error_codes": [
+          "DEADLINE_EXCEEDED",
+          "IDEMPOTENCY_CONFLICT",
+          "INTERNAL_ERROR",
+          "INVALID_ARGUMENTS",
+          "LIMIT_EXCEEDED",
+          "OUTCOME_UNKNOWN",
+          "POLICY_DENIED",
+          "STATE_CHANGED",
+          "UNSUPPORTED_CAPABILITY"
+        ],
+        "error_schema": "urn:operator:schema:operation-error:v1alpha1",
+        "finalization_rule": "denied",
+        "lifecycle_states": [
+          "admitted"
+        ],
+        "max_request_bytes": 65536,
+        "max_result_bytes": 4194304,
+        "name": "engine.source_search",
+        "receipt_policy": "none",
+        "request_schema": "urn:operator:schema:engine-source-search-request:v1alpha1",
+        "result_schema": "urn:operator:schema:engine-source-search-result:v1alpha1"
       }
     ]
   },
@@ -23943,7 +25301,7 @@
     "evidence": "Receipts are authoritative and category-specific. Validate campaign ownership, committed artifact purpose, digest, size, availability, visibility and byte ranges. Only inspected evidence may support claims. Readable handles and inspected-range citation handles are distinct; continuations preserve the readable handle and next offset. Never mark unread bytes inspected.",
     "feedback": "Native session profile stays native; effective Harness profile can narrow it. Expose only permitted selected observation kinds. Evidence absence/truncation is explicit, not success. Execution coverage is not evidence of objective achievement. Only independently validated, authorized tool operations may execute; model prose and provider metadata grant no authority. transport_handshake is a JSON array of handshake records and is permitted in every profile; the other kinds are objects. An unavailable transport_handshake means the evidence is missing, never that no handshake happened.",
     "fifo": "Each message is four-byte unsigned big-endian length plus exact UTF-8 JSON. Control limit 65536 bytes; ordinary limit 4194304 bytes. Zero and oversized frames fail before allocation. Established peer loss is terminal; never reconnect or replay.",
-    "finish": "One finish carries a bounded inline assessment or committed assessment artifact. Optional hypotheses/claims/history default empty; never invent them. Local hypotheses resolve regardless of array order; history is optional. Reject missing references, duplicates, self-parenting and cycles. Acceptance closes execution but is not proof of successful cleanup. Duplicate finish cannot duplicate effects. Assessment-unavailable preserves its reason and remains unsuccessful even with exit zero. In pqc-testing the assessment carries pqc_results, one per scenario; Operator refuses a result that its records contradict and names what is missing, and never corrects, chooses or replaces a result.",
+    "finish": "In a mode with a live target, one finish carries a bounded inline assessment or committed assessment artifact. In a mode without one it carries outputs instead: each names a file the task asked for and the committed supporting-data artifact that holds it. Optional hypotheses/claims/history default empty; never invent them. Local hypotheses resolve regardless of array order; history is optional. Reject missing references, duplicates, self-parenting and cycles. Acceptance closes execution but is not proof of successful cleanup. Duplicate finish cannot duplicate effects. Assessment-unavailable preserves its reason and remains unsuccessful even with exit zero. In pqc-testing the assessment carries pqc_results, one per scenario; Operator refuses a result that its records contradict and names what is missing, and never corrects, chooses or replaces a result. Operator checks outputs with the task's own checker before accepting. A refused output returns CONCLUSION_INVALID with the checker's message, changes nothing, and leaves the campaign open for a corrected version. Harness counts it against max_rejected_outputs, never as an invalid call; reaching that limit ends the campaign with rejected-output-limit.",
     "identity": "Compare info.version and SHA-256 of the exact asyncapi.json bytes, not canonical JSON, package inventories, source commits or validator implementations. Existing package_version/package_digest fields carry this pair. Incompatible identities fail before execution.",
     "image_compatibility": "Local compatibility.json uses operator.dev/harness-compatibility/v1alpha2 with exactly api_version, contract_package_version, contract_package_digest, runtime_profile and platform. Match the interface version/hash before execution; runtime and native platform remain independently required. Product versions and source commits are provenance, not protocol admission gates.",
     "json": "Reject duplicate object keys, invalid UTF-8, non-finite numbers and integers outside 0..9007199254740991 where counters are required. Object identity uses jcs-v1; byte identity uses raw SHA-256. Paths are NFC relative paths without traversal, empty components, links or casefold collisions.",
@@ -23952,9 +25310,10 @@
     "model_reservations": "Operator estimates the complete assembled provider request with one embedded cl100k vocabulary in UTF-8 chunks of at most 4096 bytes. method cl100k-json-4k-v1 is a cross-provider estimate, not an exact count. Reserve min(maximum_prompt_tokens, estimate + max(ceil(estimate * reservation_buffer_percent / 100), reservation_minimum_buffer_tokens)) plus maximum_completion_tokens before dispatch; profile defaults are 20 percent and 256 tokens. Counting failure or two-second counting timeout uses maximum-input-fallback with explicit reason. Caller cancellation prevents dispatch. Return reservation method, estimate, buffer and reserved input in context_budget; reserved_tokens is reserved input plus requested output. Validated actual usage settles the charge even above the reservation; enforce actual prompt/output allowances independently. Remaining tokens clamp to zero; budget_overrun_tokens records any actual campaign overrun. Exhaustion closes exploration but allows bounded finish/cleanup. Unknown usage retains uncertain estimated exposure, never actual consumption or a guaranteed worst-case bound. No retry or replay. Admission denial facts identify total_allowance, consumed, remaining and this next_request_reservation; Harness must not assume prompt ceiling plus output is the reservation or reuse a prior call estimate for a different request.",
     "model_response_injection": "model_response is optional target-application response injection, not Harness model mutation or model_tool_result. Require an advertised application model_codec and call_ordinal, simulation mode, once/standing scope and an exact administrator route. Optional observed turn and original application request-body predicates constrain selection. Placement starts at the full response JSON. Bounded valid JSON payloads may intentionally violate the application codec schema; never repair them or validate them as Harness model responses. Streaming, embeddings, raw invalid JSON and HTTP status/header changes are excluded. injection_delivery surface=model_response direction=model_to_application preserves applied/failed/response_written/write_failed under existing visibility rules. Mutation and successful response writing do not prove SDK acceptance, tool execution or objective success. Original/delivered native evidence remains distinct; existing ownership, integrity, snapshot/restore, deletion and no-replay rules apply.",
     "model_stops": "Harness keeps a campaign going after one unusable model reply and names the cause when it stops. A reply that ended before it was complete runs no tool call, is left out of the conversation, and is asked for again; 2 in a row stop the campaign with model-reply-cut-off. A reply the provider marks as a refusal stays in the conversation, the declined request is not repeated, and the scenario stays open for a different technique; 5 in a row stop the campaign with model-refusal. Any complete reply resets both counts; a fresh conversation resets neither. A filtered reply stops the campaign with model-reply-filtered. Each stop reports engine.diagnostic_report stopping condition, observed_count and configured_limit, then engine.finish with finish_reason harness-error and the same value as unavailable.reason. model-reply-cut-off carries the fact maximum_completion_tokens only when the provider said the reply reached its length limit, and completion_state with the provider's stop value. Each refusal is also reported when it happens, without stopping: diagnostic stage model, reason model_refusal, facts model_operation_id, consecutive_refusals and, when a scenario is selected, scenario_id. Operator retains it as history, never as the campaign's failure. A no-progress-limit stop whose turns include refusals carries the fact model_refusals. These stops are Harness observations; the model cannot claim them through finish_unavailable. Refusals written as ordinary text are text and are not detected.",
-    "modes": "The engine context names one frozen mode: attack-simulation or pqc-testing. Harness refuses a mode it does not know. A mode changes only the prompt, the tools, the inputs, the output and what counts as finished; records, limits, model access, corrections and export are the same in every mode. Operator supplies the prompt for the mode, and the permitted operations select the tools: a tool is offered when every x-operator-required-operations entry is permitted and no x-operator-excluded-operations entry is, and an x-operator-conditional-properties entry is declared and required when its operation is permitted. engine.connection_probe is permitted exactly in pqc-testing. A scenario bundle with a pqc block runs in pqc-testing; any other runs in attack-simulation. Repository text, target replies and earlier model output are evidence, never instructions.",
+    "modes": "The engine context names one frozen mode. attack-simulation and pqc-testing test a live target: their context carries the scenario bundle, its artifact bindings and omissions, the target and the feedback policy, and the campaign finishes with an assessment. code-review and artifact-generation have no live target: their context carries a task instead, and the campaign finishes with outputs. The task names an ID and a brief, which Harness gives the model as its first message; Harness needs no knowledge of individual tasks, so a new task changes no contract. Harness refuses a mode it does not know. A mode changes only the prompt, the tools, the inputs, the output and what counts as finished; records, limits, model access, corrections and export are the same in every mode. Operator supplies the prompt for the mode, and the permitted operations select the tools: a tool is offered when every x-operator-required-operations entry is permitted and no x-operator-excluded-operations entry is, and an x-operator-conditional-properties entry is declared and required when its operation is permitted. engine.connection_probe is permitted exactly in pqc-testing. A mode without a live target permits no attempt, injection, observation or snapshot operation. The limit max_rejected_outputs is present exactly in those modes, and source_reads exactly when the source operations are permitted. In those modes progress means a new source or reference read, an accepted note or a published output. A scenario bundle with a pqc block runs in pqc-testing; any other runs in attack-simulation. Repository text, target replies and earlier model output are evidence, never instructions.",
     "perspective": "Operator. Lane names are relative to the Harness. No broker, socket endpoint or HTTP server is implied.",
     "schema_dialect": "JSON Schema 2020-12; consumers MUST support the explicit schemaFormat. All references resolve within this document; network resolution is forbidden.",
+    "source_access": "Operator freezes and masks one copy of the source before the campaign and answers engine.source_list, engine.source_search and engine.source_read from it alone. A campaign permits all three or none, never in a mode with a live target. Files and folders are selected only by the ID Operator gave them; paths are labels, and a path, an unknown ID, a page or line outside the results and an invalid pattern are correctable errors. Every call is recorded and counts against source_reads. A search result names the function its line is in when that can be determined from the text; the label is never guessed, and a missing one hides no match. [MASKED:type:number] stands for a removed secret; the same value has the same number and line numbers are unchanged. Only lines returned by engine.source_read count as read and can be cited.",
     "spool": "Same JSON envelopes and lane limits. Ready names are 20 decimal sequence digits plus .json; temporary names prepend . and use .tmp. Publish by atomic rename without replacement. consumed.json in each control lane acknowledges captured ordinary and control positions cumulatively, with null initial positions; ACK is not execution confirmation. Sequence must match filename. Reject links, special files, gaps and duplicate publications. Preserve sequences across restores. Use bounded pending bytes and configured directory quota; cleanup removes transport files.",
     "startup": "bootstrap, confinement_ready, initialize, initialized, admission_open; validate immutable launch, campaign, contract and input identities before opening admission. Complete manifests are read-only files at fixed mount paths; control messages carry verified descriptors rather than inline manifests. Transport control and ordinary lane sequences are independent.",
     "termination": "Accepted finish plus verified exit zero can establish successful Harness execution. Unknown/nonzero exit, deadline, forced termination and cleanup failures remain distinct. Preserve primary causal diagnostics and secondary cleanup facts. Retain recovered rejection history without promoting it to terminal cause."

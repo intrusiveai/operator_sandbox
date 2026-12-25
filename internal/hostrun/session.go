@@ -60,6 +60,7 @@ type Receipt struct {
 	Status         string `json:"status"`
 	Mode           string `json:"mode,omitempty"`
 	Collection     string `json:"collection,omitempty"`
+	Task           string `json:"task,omitempty"`
 }
 
 // Session holds a fresh worker and its private resources. Run and Cancel are
@@ -89,7 +90,7 @@ func Prepare(ctx context.Context, c Config) (session *Session, err error) {
 			err = preparationCleanup("campaign launch preparation", err, s.discard())
 		}
 	}()
-	if c.Gate == nil || c.Target == nil || c.Docker == nil || (c.Peer == nil && c.HTTP == nil) || c.Provider == nil || c.Launch.Model == nil || !filepath.IsAbs(c.StateRoot) || !campaign.ValidStopRequest(c.StartRequestID, "start") || c.Requirements.HostPlatform != runtime.GOOS+"/"+runtime.GOARCH {
+	if c.Gate == nil || c.Target == nil || c.Docker == nil || c.Target.Tests() && c.Peer == nil && c.HTTP == nil || c.Provider == nil || c.Launch.Model == nil || !filepath.IsAbs(c.StateRoot) || !campaign.ValidStopRequest(c.StartRequestID, "start") || c.Requirements.HostPlatform != runtime.GOOS+"/"+runtime.GOARCH {
 		return nil, ErrSession
 	}
 	if c.MinimumFreeBytes == 0 {
@@ -183,7 +184,7 @@ func Prepare(ctx context.Context, c Config) (session *Session, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s.receipt = Receipt{APIVersion: "operator.dev/campaign-start/v1alpha1", CampaignID: launch.Manifest.CampaignID, LaunchID: launch.Manifest.LaunchID, StartRequestID: c.StartRequestID, ManifestDigest: s.writer.ManifestDigest(), Status: "accepted", Mode: launch.Manifest.Mode, Collection: launch.Manifest.Collection}
+	s.receipt = Receipt{APIVersion: "operator.dev/campaign-start/v1alpha1", CampaignID: launch.Manifest.CampaignID, LaunchID: launch.Manifest.LaunchID, StartRequestID: c.StartRequestID, ManifestDigest: s.writer.ManifestDigest(), Status: "accepted", Mode: launch.Manifest.Mode, Collection: launch.Manifest.Collection, Task: launch.Manifest.Task}
 	raw, err := json.Marshal(s.receipt)
 	if err != nil {
 		return nil, err

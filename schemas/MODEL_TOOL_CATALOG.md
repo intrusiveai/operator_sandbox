@@ -29,7 +29,11 @@ IDs or counters. Host messages retain their canonical input and assessment shape
 | connection_test | `pqc-testing` only. operation_id; optional input (as the operation declares it), path_parameters, query, service_level (service, level) and interface_level. The host requires at least one of the two levels. |
 | listener_probe | `pqc-testing` only. listener and level. |
 | observation_read | observation; optional offset and max_bytes. |
+| source_list | Campaigns with source only. Optional folder ID and page. |
+| source_search | Campaigns with source only. pattern; optional within (file or folder ID) and page. |
+| source_read | Campaigns with source only. file ID; optional first_line and last_line. |
 | finish | finish_reason, summary, objectives with optional status/hypotheses/claims/coverage/uncertainties/records. finish_artifact and finish_unavailable expose the other forms separately. |
+| finish_outputs | Modes without a live target only. outputs: name and artifact for each file, or for each part of one. |
 | artifact_publish | purpose, media_type and exactly one json/text/base64. |
 | reference_read | reference; optional offset and max_bytes. |
 | injection_delete | injection. |

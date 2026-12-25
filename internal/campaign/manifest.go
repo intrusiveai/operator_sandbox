@@ -43,12 +43,13 @@ var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[
 
 // ContainerID is the host-assigned shared-contract identity, not a Docker ID.
 // The actual Docker identity is saved separately after create and before start.
-// All fields are required. Digests use jcs-v1 except image_digest (Docker image
+// Fields without a note are required. Digests use jcs-v1 except image_digest (Docker image
 // config ID) and release_record_digest (the release contract's existing recipe).
 type RunManifest struct {
 	APIVersion           string          `json:"api_version"`
 	CampaignID           string          `json:"campaign_id"`
 	Mode                 string          `json:"mode,omitempty"`       // Absent in records of attack simulations made before modes.
+	Task                 string          `json:"task,omitempty"`       // Present exactly in modes without a live target.
 	Collection           string          `json:"collection,omitempty"` // The customer's own label for grouping campaigns.
 	LaunchID             string          `json:"launch_id"`
 	ContainerID          string          `json:"container_id"`
@@ -64,10 +65,12 @@ type RunManifest struct {
 	EngineContextDigest  string          `json:"engine_context_digest"`
 	InputTreeDigest      string          `json:"input_tree_digest"`
 	SkillSetDigest       string          `json:"skill_set_digest"`
-	ScenarioBundleDigest string          `json:"scenario_bundle_digest"`
+	ScenarioBundleDigest string          `json:"scenario_bundle_digest,omitempty"` // Testing modes only.
+	TaskBriefDigest      string          `json:"task_brief_digest,omitempty"`      // Raw digest, other modes only.
+	SourceDigest         string          `json:"source_digest,omitempty"`          // Tasks that read source only.
 	HostPolicyDigest     string          `json:"host_policy_digest"`
 	ModelProfileDigest   string          `json:"model_profile_digest"`
-	Target               TargetBinding   `json:"target"`
+	Target               TargetBinding   `json:"target,omitzero"`
 	RemainingLimits      json.RawMessage `json:"remaining_limits"`
 	HarnessLimits        json.RawMessage `json:"harness_limits"`
 	Retention            Retention       `json:"retention"`
@@ -132,14 +135,39 @@ func validTime(s string) bool {
 	return err == nil && t.UTC().Format(time.RFC3339Nano) == s
 }
 
+// Tests reports whether the campaign tests a live target.
+func (m RunManifest) Tests() bool { return m.Task == "" }
+
+// Native reports whether the target is an Interceptor session.
+func (b TargetBinding) Native() bool { return b.Adapter == "interceptor/v1" }
+
+func (b TargetBinding) validate() error {
+	if !b.Native() && b.Adapter != "http/v1" || !validID(b.SessionID) || !validID(b.WorkerInstanceID) || !validDigest(b.CapabilitySourceDigest) || !validDigest(b.CapabilityProjectionDigest) {
+		return ErrInvalid
+	}
+	switch b.NativeFeedbackProfile {
+	case "black-box", "diagnostic", "oracle-assisted":
+		return nil
+	}
+	return ErrInvalid
+}
+
 func (m RunManifest) Validate() error {
 	if m.APIVersion != ManifestVersion || !validID(m.CampaignID) || !validID(m.LaunchID) || !dockerIDPattern.MatchString(m.ContainerID) ||
 		m.InitialRevision < 0 || m.InitialRevision > contracts.MaxSafeInteger || !validTime(m.CreatedAt) ||
 		m.RuntimeProfile != "operator-container/v1" || !versionPattern.MatchString(m.Contract.Version) || len(m.Contract.Version) > 128 {
 		return ErrInvalid
 	}
-	if _, err := modes.Of(m.Mode); err != nil {
+	mode, err := modes.Of(m.Mode)
+	if err != nil {
 		return err
+	}
+	if contracts.TestingMode(mode.ID) {
+		if m.Task != "" || m.TaskBriefDigest != "" || m.SourceDigest != "" || !validDigest(m.ScenarioBundleDigest) || m.Target.validate() != nil {
+			return ErrInvalid
+		}
+	} else if !validID(m.Task) || !validDigest(m.TaskBriefDigest) || m.SourceDigest != "" && !validDigest(m.SourceDigest) || m.ScenarioBundleDigest != "" || m.Target != (TargetBinding{}) {
+		return ErrInvalid
 	}
 	if m.Collection != "" && !validID(m.Collection) {
 		return ErrInvalid
@@ -152,19 +180,10 @@ func (m RunManifest) Validate() error {
 		return ErrInvalid
 	}
 	for _, d := range []string{m.ImageDigest, m.ReleaseRecordDigest, m.Contract.Digest, m.Contract.CatalogDigest, m.Contract.OperationsDigest,
-		m.EngineContextDigest, m.InputTreeDigest, m.SkillSetDigest, m.ScenarioBundleDigest, m.HostPolicyDigest, m.ModelProfileDigest,
-		m.Target.CapabilitySourceDigest, m.Target.CapabilityProjectionDigest} {
+		m.EngineContextDigest, m.InputTreeDigest, m.SkillSetDigest, m.HostPolicyDigest, m.ModelProfileDigest} {
 		if !validDigest(d) {
 			return ErrInvalid
 		}
-	}
-	if (m.Target.Adapter != "interceptor/v1" && m.Target.Adapter != "http/v1") || !validID(m.Target.SessionID) || !validID(m.Target.WorkerInstanceID) {
-		return ErrInvalid
-	}
-	switch m.Target.NativeFeedbackProfile {
-	case "black-box", "diagnostic", "oracle-assisted":
-	default:
-		return ErrInvalid
 	}
 	if m.Retention.Mode != "manual-purge" || m.Retention.MaxSegmentBytes < MaxEventBytes || m.Retention.MaxSegmentBytes > 64<<20 ||
 		m.Retention.MaxJournalBytes < m.Retention.MaxSegmentBytes || m.Retention.MaxJournalBytes > contracts.MaxSafeInteger {

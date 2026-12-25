@@ -57,7 +57,7 @@ func TestCampaignRunsToItsConfiguredTimeAndTokenLimits(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				limits, err := campaignlimits.Resolve(protocol, host, []byte(`{}`))
+				limits, err := campaignlimits.Resolve(protocol, host, []byte(`{}`), []string{"engine.attempt_execute", "engine.model_generate"})
 				if err != nil {
 					t.Fatal(err)
 				}

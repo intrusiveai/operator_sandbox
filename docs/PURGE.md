@@ -6,7 +6,8 @@ The purge implementation inventories complete campaign groups rather than select
 individual evidence files. Campaign groups include every revision, input copy,
 journal/content object, artifact, native archive, evidence adoption record and
 report generation. Separate early attachment and start-request groups belong to
-the same campaign. Interrupted deletions retain a private purge plan that binds
+the same campaign. So does the frozen source copy of a [review](CODE_REVIEW.md); the
+output directory of its command is the customer's and MUST be left alone. Interrupted deletions retain a private purge plan that binds
 original directory identities and the exact Docker binding for retry.
 
 Preflight MUST acquire the installation's exclusive retention lease and host

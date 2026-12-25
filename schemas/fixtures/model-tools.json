@@ -48,11 +48,10 @@
     "codec": "openai-chat-text-tools-v1",
     "operations": [],
     "names": [
-      "reference_read",
-      "scenario_select"
+      "reference_read"
     ],
-    "digest": "sha256:35a21974483f7a0b6dd9ff40739230766c7d934827af5400e261d063a0fc1795",
-    "size_bytes": 1280,
+    "digest": "sha256:41a1d219195d49754842b1371ad0f0d8e35ba97513bdc4de9ac0a5522d71cb13",
+    "size_bytes": 743,
     "valid": true
   },
   {
@@ -164,6 +163,58 @@
     "valid": true
   },
   {
+    "name": "openai-chat-text-tools-v1/code-review",
+    "mode": "projection",
+    "codec": "openai-chat-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append",
+      "engine.source_list",
+      "engine.source_read",
+      "engine.source_search"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read",
+      "source_list",
+      "source_read",
+      "source_search"
+    ],
+    "digest": "sha256:bc2baf24da4793fe7496a410f7e53a688d067604ad50eefc3ffc36656b0241c1",
+    "size_bytes": 7837,
+    "valid": true
+  },
+  {
+    "name": "openai-chat-text-tools-v1/artifact-generation",
+    "mode": "projection",
+    "codec": "openai-chat-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read"
+    ],
+    "digest": "sha256:24eebfd907cdca0a84303df84509ca51751585ec844a5f1d16869fc71b85d1b0",
+    "size_bytes": 5517,
+    "valid": true
+  },
+  {
     "name": "openai-responses-text-tools-v1/all",
     "mode": "projection",
     "codec": "openai-responses-text-tools-v1",
@@ -212,11 +263,10 @@
     "codec": "openai-responses-text-tools-v1",
     "operations": [],
     "names": [
-      "reference_read",
-      "scenario_select"
+      "reference_read"
     ],
-    "digest": "sha256:8386072798795aea7f4e06f1bac8541a0ff8e50a10fa5ddd25b01076ee569f60",
-    "size_bytes": 1254,
+    "digest": "sha256:05d4d1ce55aa789f3bf82392b17297f4fcd4d1f9e916183c3002949d81c38d9a",
+    "size_bytes": 730,
     "valid": true
   },
   {
@@ -328,6 +378,58 @@
     "valid": true
   },
   {
+    "name": "openai-responses-text-tools-v1/code-review",
+    "mode": "projection",
+    "codec": "openai-responses-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append",
+      "engine.source_list",
+      "engine.source_read",
+      "engine.source_search"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read",
+      "source_list",
+      "source_read",
+      "source_search"
+    ],
+    "digest": "sha256:b1fbbf62a1539c6391f0ed87f131e68c521ec4689eb5ab4f99a6951ffce59ed0",
+    "size_bytes": 7746,
+    "valid": true
+  },
+  {
+    "name": "openai-responses-text-tools-v1/artifact-generation",
+    "mode": "projection",
+    "codec": "openai-responses-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read"
+    ],
+    "digest": "sha256:df48de447c58c052b47fa0cd5c06e20e3f48330114b8474991ae2d3bf3548988",
+    "size_bytes": 5465,
+    "valid": true
+  },
+  {
     "name": "anthropic-messages-text-tools-v1/all",
     "mode": "projection",
     "codec": "anthropic-messages-text-tools-v1",
@@ -376,11 +478,10 @@
     "codec": "anthropic-messages-text-tools-v1",
     "operations": [],
     "names": [
-      "reference_read",
-      "scenario_select"
+      "reference_read"
     ],
-    "digest": "sha256:2c971d81bd5add35c64b86bd39097247a0a03280057c20f27988fac0ca06d92c",
-    "size_bytes": 1192,
+    "digest": "sha256:29aae7552b075be687d0fa49c731e1927276820b0b21a2bdba12f2b9847c553c",
+    "size_bytes": 699,
     "valid": true
   },
   {
@@ -492,6 +593,58 @@
     "valid": true
   },
   {
+    "name": "anthropic-messages-text-tools-v1/code-review",
+    "mode": "projection",
+    "codec": "anthropic-messages-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append",
+      "engine.source_list",
+      "engine.source_read",
+      "engine.source_search"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read",
+      "source_list",
+      "source_read",
+      "source_search"
+    ],
+    "digest": "sha256:76015fd9162a9f2aae76ca9cdb65303b84bbadb5dbae331506444766ba91c426",
+    "size_bytes": 7529,
+    "valid": true
+  },
+  {
+    "name": "anthropic-messages-text-tools-v1/artifact-generation",
+    "mode": "projection",
+    "codec": "anthropic-messages-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read"
+    ],
+    "digest": "sha256:119c55074be331fc2d531df5fd2c3a9ab90babb26d3ffc9dbfc995998fd26211",
+    "size_bytes": 5341,
+    "valid": true
+  },
+  {
     "name": "bedrock-converse-text-tools-v1/all",
     "mode": "projection",
     "codec": "bedrock-converse-text-tools-v1",
@@ -540,11 +693,10 @@
     "codec": "bedrock-converse-text-tools-v1",
     "operations": [],
     "names": [
-      "reference_read",
-      "scenario_select"
+      "reference_read"
     ],
-    "digest": "sha256:a0a46a09b15d92d8dc258e0309fd8bef933dc485a06f0f16d13d72ee1dc3fe1a",
-    "size_bytes": 1234,
+    "digest": "sha256:425a1337c95c4f5ee4ef84ddc9c30595b18206577237a8b9f293b7731a4b3b6a",
+    "size_bytes": 720,
     "valid": true
   },
   {
@@ -656,6 +808,58 @@
     "valid": true
   },
   {
+    "name": "bedrock-converse-text-tools-v1/code-review",
+    "mode": "projection",
+    "codec": "bedrock-converse-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append",
+      "engine.source_list",
+      "engine.source_read",
+      "engine.source_search"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read",
+      "source_list",
+      "source_read",
+      "source_search"
+    ],
+    "digest": "sha256:217d168683d9701c08f1986dc7a28dfb8b1bf4b50cf48185b0b8d9fcd3afed26",
+    "size_bytes": 8732,
+    "valid": true
+  },
+  {
+    "name": "bedrock-converse-text-tools-v1/artifact-generation",
+    "mode": "projection",
+    "codec": "bedrock-converse-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read"
+    ],
+    "digest": "sha256:01b8e5d18a2c776f2551be8990bebe782a24c4ee83cc27d89286e065fa560a2d",
+    "size_bytes": 6481,
+    "valid": true
+  },
+  {
     "name": "gemini-text-tools-v1/all",
     "mode": "projection",
     "codec": "gemini-text-tools-v1",
@@ -704,11 +908,10 @@
     "codec": "gemini-text-tools-v1",
     "operations": [],
     "names": [
-      "reference_read",
-      "scenario_select"
+      "reference_read"
     ],
-    "digest": "sha256:5c52d868d44fb1cd79d34d5051381cabcac8d9beea85a1616591640a53b98904",
-    "size_bytes": 1235,
+    "digest": "sha256:916e1a4811494b541dfc6627a5beceb130ab79e2d5a228a6c30b8a3e141a78c4",
+    "size_bytes": 734,
     "valid": true
   },
   {
@@ -820,6 +1023,58 @@
     "valid": true
   },
   {
+    "name": "gemini-text-tools-v1/code-review",
+    "mode": "projection",
+    "codec": "gemini-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append",
+      "engine.source_list",
+      "engine.source_read",
+      "engine.source_search"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read",
+      "source_list",
+      "source_read",
+      "source_search"
+    ],
+    "digest": "sha256:d3b158721470f41fa99ab42a4daf42c714711a4e2dbbc3248b70708819d1efea",
+    "size_bytes": 8668,
+    "valid": true
+  },
+  {
+    "name": "gemini-text-tools-v1/artifact-generation",
+    "mode": "projection",
+    "codec": "gemini-text-tools-v1",
+    "operations": [
+      "engine.artifact_begin",
+      "engine.artifact_commit",
+      "engine.artifact_put_part",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.record_append"
+    ],
+    "names": [
+      "artifact_publish",
+      "finish_outputs",
+      "record_progress",
+      "reference_read"
+    ],
+    "digest": "sha256:1252a0472470fa8114ebd6b981bf3ee3a25b4f600c809fb50743bdb754bd335d",
+    "size_bytes": 6456,
+    "valid": true
+  },
+  {
     "name": "unknown-codec",
     "mode": "projection",
     "codec": "unsupported",
@@ -906,6 +1161,232 @@
       "engine.artifact_commit",
       "engine.artifact_begin"
     ],
+    "valid": false
+  },
+  {
+    "name": "source_list accepted 1",
+    "mode": "arguments",
+    "tool": "source_list",
+    "arguments": {},
+    "valid": true
+  },
+  {
+    "name": "source_list accepted 2",
+    "mode": "arguments",
+    "tool": "source_list",
+    "arguments": {
+      "folder": "d1",
+      "page": 2
+    },
+    "valid": true
+  },
+  {
+    "name": "source_list accepted 3",
+    "mode": "arguments",
+    "tool": "source_list",
+    "arguments": {
+      "folder": "src/app"
+    },
+    "valid": true
+  },
+  {
+    "name": "source_list refused 1",
+    "mode": "arguments",
+    "tool": "source_list",
+    "arguments": {
+      "folder": ""
+    },
+    "valid": false
+  },
+  {
+    "name": "source_list refused 2",
+    "mode": "arguments",
+    "tool": "source_list",
+    "arguments": {
+      "page": 0
+    },
+    "valid": false
+  },
+  {
+    "name": "source_list refused 3",
+    "mode": "arguments",
+    "tool": "source_list",
+    "arguments": {
+      "path": "src"
+    },
+    "valid": false
+  },
+  {
+    "name": "source_search accepted 1",
+    "mode": "arguments",
+    "tool": "source_search",
+    "arguments": {
+      "pattern": "verify"
+    },
+    "valid": true
+  },
+  {
+    "name": "source_search accepted 2",
+    "mode": "arguments",
+    "tool": "source_search",
+    "arguments": {
+      "pattern": "a",
+      "within": "f1",
+      "page": 2
+    },
+    "valid": true
+  },
+  {
+    "name": "source_search refused 1",
+    "mode": "arguments",
+    "tool": "source_search",
+    "arguments": {},
+    "valid": false
+  },
+  {
+    "name": "source_search refused 2",
+    "mode": "arguments",
+    "tool": "source_search",
+    "arguments": {
+      "pattern": ""
+    },
+    "valid": false
+  },
+  {
+    "name": "source_search refused 3",
+    "mode": "arguments",
+    "tool": "source_search",
+    "arguments": {
+      "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "valid": false
+  },
+  {
+    "name": "source_search refused 4",
+    "mode": "arguments",
+    "tool": "source_search",
+    "arguments": {
+      "pattern": "a",
+      "path": "src"
+    },
+    "valid": false
+  },
+  {
+    "name": "source_read accepted 1",
+    "mode": "arguments",
+    "tool": "source_read",
+    "arguments": {
+      "file": "f1"
+    },
+    "valid": true
+  },
+  {
+    "name": "source_read accepted 2",
+    "mode": "arguments",
+    "tool": "source_read",
+    "arguments": {
+      "file": "f1",
+      "first_line": 3,
+      "last_line": 9
+    },
+    "valid": true
+  },
+  {
+    "name": "source_read refused 1",
+    "mode": "arguments",
+    "tool": "source_read",
+    "arguments": {},
+    "valid": false
+  },
+  {
+    "name": "source_read refused 2",
+    "mode": "arguments",
+    "tool": "source_read",
+    "arguments": {
+      "file": "f1",
+      "first_line": 0
+    },
+    "valid": false
+  },
+  {
+    "name": "source_read refused 3",
+    "mode": "arguments",
+    "tool": "source_read",
+    "arguments": {
+      "path": "a.py"
+    },
+    "valid": false
+  },
+  {
+    "name": "finish_outputs accepted 1",
+    "mode": "arguments",
+    "tool": "finish_outputs",
+    "arguments": {
+      "outputs": [
+        {
+          "name": "architecture",
+          "artifact": "artifact-1"
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "finish_outputs accepted 2",
+    "mode": "arguments",
+    "tool": "finish_outputs",
+    "arguments": {
+      "outputs": [
+        {
+          "name": "../escape",
+          "artifact": "artifact-1"
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "finish_outputs refused 1",
+    "mode": "arguments",
+    "tool": "finish_outputs",
+    "arguments": {},
+    "valid": false
+  },
+  {
+    "name": "finish_outputs refused 2",
+    "mode": "arguments",
+    "tool": "finish_outputs",
+    "arguments": {
+      "outputs": []
+    },
+    "valid": false
+  },
+  {
+    "name": "finish_outputs refused 3",
+    "mode": "arguments",
+    "tool": "finish_outputs",
+    "arguments": {
+      "outputs": [
+        {
+          "name": "architecture"
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "finish_outputs refused 4",
+    "mode": "arguments",
+    "tool": "finish_outputs",
+    "arguments": {
+      "finish_reason": "objectives-addressed",
+      "outputs": [
+        {
+          "name": "a",
+          "artifact": "artifact-1"
+        }
+      ]
+    },
     "valid": false
   },
   {

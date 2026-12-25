@@ -276,9 +276,15 @@ func TestCampaignSampleIsACampaignsFirstRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var f file
-	// The connection tests belong to the PQC mode, not to an attack campaign.
-	if err = json.Unmarshal(compatibility, &f); err != nil || len(tools) != len(f.Tools)-2 || tools["connection_test"] != "" || tools["listener_probe"] != "" {
-		t.Fatalf("sample has %d of %d tools: %v", len(tools), len(f.Tools), err)
+	if err = json.Unmarshal(compatibility, &f); err != nil {
+		t.Fatal(err)
+	}
+	// Tools of the other modes do not belong in an attack campaign.
+	others := []string{"connection_test", "listener_probe", "source_list", "source_search", "source_read", "finish_outputs"}
+	for name := range f.Tools {
+		if (tools[name] == "") != slices.Contains(others, name) {
+			t.Fatalf("sample tool %s: %q", name, tools[name])
+		}
 	}
 	for name, hash := range tools {
 		if !slices.Contains(f.Tools[name], hash) {

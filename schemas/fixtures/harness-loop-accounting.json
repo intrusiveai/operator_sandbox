@@ -1344,6 +1344,56 @@
     }
   },
   {
+    "name": "rejected output limit is optional",
+    "mode": "config",
+    "overrides": "{\"max_rejected_outputs\":10}",
+    "caps": "{}",
+    "valid": true,
+    "expected": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10,
+      "max_rejected_outputs": 10
+    }
+  },
+  {
+    "name": "rejected output cap narrows",
+    "mode": "config",
+    "overrides": "{\"max_rejected_outputs\":10}",
+    "caps": "{\"max_rejected_outputs\":3}",
+    "valid": true,
+    "expected": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10,
+      "max_rejected_outputs": 3
+    }
+  },
+  {
+    "name": "rejected output limit must be positive",
+    "mode": "config",
+    "overrides": "{\"max_rejected_outputs\":0}",
+    "caps": "{}",
+    "valid": false,
+    "expected": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10
+    }
+  },
+  {
     "name": "exact integer exponent",
     "mode": "config",
     "overrides": "{\"max_model_turns\":1e0}",
@@ -1533,6 +1583,255 @@
         "action": "end_turn",
         "expected": {},
         "error": ""
+      }
+    ]
+  },
+  {
+    "name": "rejected outputs are not invalid calls",
+    "mode": "loop",
+    "limits": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 2,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10,
+      "max_rejected_outputs": 2
+    },
+    "steps": [
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "bad"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "invalid"
+      },
+      {
+        "action": "end_turn",
+        "expected": {},
+        "error": ""
+      },
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "finish_outputs"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "output-rejected"
+      },
+      {
+        "action": "inspect",
+        "expected": {
+          "mode": "exploring",
+          "rejected_outputs": 1,
+          "invalid_tool_calls": 1,
+          "consecutive_invalid_tool_calls": 0
+        },
+        "error": ""
+      }
+    ]
+  },
+  {
+    "name": "rejected output limit stops the campaign",
+    "mode": "loop",
+    "limits": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10,
+      "max_rejected_outputs": 2
+    },
+    "steps": [
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 2
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "finish_outputs"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "output-rejected"
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "finish_outputs"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "success"
+      },
+      {
+        "action": "end_turn",
+        "expected": {},
+        "error": ""
+      },
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "finish_outputs"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "",
+        "outcome": "output-rejected"
+      },
+      {
+        "action": "inspect",
+        "expected": {
+          "mode": "finalizing",
+          "reason": "harness-error",
+          "rejected_outputs": 2,
+          "invalid_tool_calls": 0
+        },
+        "error": ""
+      }
+    ]
+  },
+  {
+    "name": "rejected output needs its limit",
+    "mode": "loop",
+    "limits": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10
+    },
+    "steps": [
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "finish_outputs"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "protocol",
+        "outcome": "output-rejected"
+      }
+    ]
+  },
+  {
+    "name": "only finish can be a rejected output",
+    "mode": "loop",
+    "limits": {
+      "max_model_turns": 300,
+      "max_tool_calls": 2000,
+      "max_tool_calls_per_response": 16,
+      "max_invalid_tool_calls": 50,
+      "max_consecutive_invalid_tool_calls": 5,
+      "max_read_bytes": 268435456,
+      "max_no_progress_turns": 10,
+      "max_rejected_outputs": 2
+    },
+    "steps": [
+      {
+        "action": "begin_model",
+        "expected": {},
+        "error": "",
+        "compaction": false
+      },
+      {
+        "action": "accept_response",
+        "expected": {},
+        "error": "",
+        "count": 1
+      },
+      {
+        "action": "start_tool",
+        "expected": {},
+        "error": "",
+        "name": "artifact_publish"
+      },
+      {
+        "action": "finish_tool",
+        "expected": {},
+        "error": "protocol",
+        "outcome": "output-rejected"
       }
     ]
   },

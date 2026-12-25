@@ -16,7 +16,10 @@ class LoopStopped(ContractError):
 
 
 def resolve_harness_limits(protocol, overrides=b'{}', caps=b'{}'):
-    """Resolve admin defaults, then apply only explicitly supplied policy caps."""
+    """Resolve admin defaults, then apply only explicitly supplied policy caps.
+
+    max_rejected_outputs has no default here, because only some modes have it.
+    """
     parts = []
     for raw in (overrides, caps):
         value = decode(raw, CONTROL_LIMIT)
@@ -25,7 +28,7 @@ def resolve_harness_limits(protocol, overrides=b'{}', caps=b'{}'):
         parts.append(value)
     result = dict(_DEFAULTS, **parts[0])
     for key, cap in parts[1].items():
-        result[key] = min(result[key], cap)
+        result[key] = min(result.get(key, cap), cap)
     return result
 
 
@@ -37,14 +40,14 @@ class HarnessLoop:
     only for a newly dispatched model-facing call, never internal upload parts.
     """
     def __init__(self, limits):
-        require(type(limits) is dict and limits.keys() == _DEFAULTS.keys()
+        require(type(limits) is dict and limits.keys() - {'max_rejected_outputs'} == _DEFAULTS.keys()
                 and all(_integer(v, 1) for v in limits.values()))
         self._limits = dict(limits)
         self._state = dict(mode='exploring', reason='', phase='idle', active_tool='',
                            model_turns=0, tool_calls=0, invalid_tool_calls=0,
                            consecutive_invalid_tool_calls=0, read_bytes=0,
                            reserved_read_bytes=0, no_progress_turns=0,
-                           queued_calls=0, skipped_calls=0)
+                           queued_calls=0, skipped_calls=0, rejected_outputs=0)
         self._progress = self._compaction = False
         self._read = None
         self._finalization = None
@@ -129,14 +132,21 @@ class HarnessLoop:
         s['active_tool'] = name
 
     def finish_tool(self, outcome):
+        """output-rejected is a well-formed finish whose files Operator refused:
+        it has its own limit and is not an invalid call."""
         s = self._state
         require(s['mode'] != 'closed' and s['active_tool'] and self._read is None
-                and outcome in ('success', 'invalid', 'preflight-rejected', 'failed', 'restored'))
+                and outcome in ('success', 'invalid', 'preflight-rejected', 'failed', 'restored', 'output-rejected'))
         name = s['active_tool'].removeprefix('engine.')
         require(outcome != 'restored' or name == 'restore_request')
+        limit = self._limits.get('max_rejected_outputs')
+        require(outcome != 'output-rejected' or native_tool(name) == 'finish' and limit is not None)
         if outcome == 'invalid':
             s['invalid_tool_calls'] += 1
             s['consecutive_invalid_tool_calls'] += 1
+        elif outcome == 'output-rejected':
+            s['rejected_outputs'] += 1
+            s['consecutive_invalid_tool_calls'] = 0
         elif outcome in ('success', 'restored') and name not in ('record_append','record_hypothesis','record_progress','record_lineage','record_coverage'):
             s['consecutive_invalid_tool_calls'] = 0
         s['active_tool'] = ''
@@ -144,7 +154,8 @@ class HarnessLoop:
             s['skipped_calls'] += s['queued_calls']
             s['queued_calls'] = 0
         if s['invalid_tool_calls'] >= self._limits['max_invalid_tool_calls'] or (
-                s['consecutive_invalid_tool_calls'] >= self._limits['max_consecutive_invalid_tool_calls']):
+                s['consecutive_invalid_tool_calls'] >= self._limits['max_consecutive_invalid_tool_calls']) or (
+                limit is not None and s['rejected_outputs'] >= limit):
             self._stop('harness-error')
         elif s['tool_calls'] >= self._limits['max_tool_calls']:
             self._stop('budget-limit')
@@ -200,6 +211,8 @@ class HarnessLoop:
         return novel
 
     def payload_committed(self, digest):
+        """New content from the model is progress: a published payload or output and,
+        in the modes without a live target, an accepted note."""
         s = self._state
         require(s['mode'] != 'closed' and s['phase'] == 'batch' and s['active_tool']
                 and _matches(_DIGEST, digest))

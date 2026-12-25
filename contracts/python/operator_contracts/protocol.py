@@ -317,6 +317,10 @@ class Protocol:
                 _require(result["run_revision"] > result["previous_run_revision"])
         elif name == "engine.snapshot_list":
             self._check_list(body, result, req["campaign_id"])
+        elif name == "engine.source_read":
+            _require(result["file"] == body["file"])
+        elif name == "engine.source_list":
+            _require(result.get("folder") == body.get("folder"))
         elif name == "engine.finish":
             _require(result["assessment_state"] == ("unavailable" if "unavailable" in body else "committed"))
         return message

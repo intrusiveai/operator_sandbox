@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"syscall"
 
+	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/contractstore"
 	"github.com/intrusiveai/operator_sandbox/internal/credentials"
@@ -57,6 +58,9 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 	}
 	if len(args) > 0 && args[0] == "run" {
 		return combinedRun(ctx, args[1:], stdout, stderr, defaults)
+	}
+	if len(args) > 0 && args[0] == "review" {
+		return reviewCommand(ctx, args[1:], stdout, stderr, defaults)
 	}
 	if len(args) > 0 && args[0] == "doctor" {
 		return doctor(ctx, args[1:], stdout, stderr, defaults)
@@ -125,6 +129,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "       operatorctl run --bundle FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--collection ID] [--service] [--wait]")
 		fmt.Fprintln(stderr, "       operatorctl capabilities export (--native FILE | --environment DIR | --capabilities FILE) --output FILE [--target-profile FILE]")
 		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR")
+		fmt.Fprintf(stderr, "       operatorctl review %s --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
 		fmt.Fprintln(stderr, "       operatorctl inspect --run DIR | --campaign ID [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl doctor [--config PATH] [--offline]")
 		fmt.Fprintln(stderr, "       operatorctl contract build --source DIR --output DIR --package-version VERSION")

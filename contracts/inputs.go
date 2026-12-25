@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -124,8 +123,12 @@ func (p *Protocol) checkAdmission(body map[string]any) error {
 	}
 	limits := body["limits"].(map[string]any)
 	campaign, harness := limits["campaign"].(map[string]any), limits["harness"].(map[string]any)
-	for key, value := range body["remaining_limits"].(map[string]any) {
-		if number(value) > number(campaign[key]) {
+	remaining := body["remaining_limits"].(map[string]any)
+	if len(remaining) != len(campaign) {
+		return ErrProtocol
+	}
+	for key, value := range remaining {
+		if limit, ok := campaign[key]; !ok || number(value) > number(limit) {
 			return ErrProtocol
 		}
 	}
@@ -177,13 +180,17 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 	if !inventoryPaths(refs) {
 		return nil, ErrProtocol
 	}
-	scenario := c["scenario_bundle"].(map[string]any)
-	ids := map[any]bool{scenario["entry_id"]: true, prompt["entry_id"]: true}
+	if err := checkMode(c); err != nil {
+		return nil, err
+	}
+	testing := TestingMode(c["mode"].(string))
+	main := mainInput(c)
+	ids := map[any]bool{main["entry_id"]: true, prompt["entry_id"]: true}
 	if len(ids) != 2 {
 		return nil, ErrProtocol
 	}
 	refIDs, used, bound := map[any]bool{}, map[any]bool{}, map[any]bool{}
-	total := int64(len(raw)) + number(scenario["size_bytes"]) + number(provenance["effective"].(map[string]any)["size_bytes"])
+	total := int64(len(raw)) + number(main["size_bytes"]) + number(provenance["effective"].(map[string]any)["size_bytes"])
 	var contextRefs map[string][]byte
 	operations := []string{}
 	for _, op := range c["operations"].([]any) {
@@ -193,7 +200,7 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 		e := value.(map[string]any)
 		id := e["entry_id"]
 		if strings.HasPrefix(e["path"].(string), "context/") {
-			if contextRefs == nil {
+			if contextRefs == nil && testing {
 				targetRaw, _ := canonicalValue(c["target"], OrdinaryLimit)
 				_, contextRefs, err = p.CompactTargetContext(targetRaw)
 				if err != nil {
@@ -220,6 +227,9 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 	if total > 64<<20 {
 		return nil, ErrProtocol
 	}
+	if !testing {
+		return c, checkCommon(c)
+	}
 	for _, key := range []string{"artifact_bindings", "omissions"} {
 		previous := ""
 		for _, value := range c[key].([]any) {
@@ -242,14 +252,8 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 	if len(used) != len(refIDs) {
 		return nil, ErrProtocol
 	}
-	if err := checkSkillSet(c["skills"].(map[string]any)); err != nil {
-		return nil, err
-	}
 	feedback := c["feedback"].(map[string]any)
 	if !orderedKinds(feedback["allowed_kinds"].([]any), FeedbackKinds(feedback["profile"].(string))) {
-		return nil, ErrProtocol
-	}
-	if slices.Contains(c["operations"].([]any), any(ConnectionProbe)) != (c["mode"] == ModePQCTesting) {
 		return nil, ErrProtocol
 	}
 	target := c["target"].(map[string]any)["capabilities"].(map[string]any)
@@ -267,19 +271,34 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 			}
 		}
 	}
-	if !wireEqual(c["model"].(map[string]any)["features"], []any{"text", "function-tools"}) {
-		return nil, ErrProtocol
-	}
-	model := c["model"].(map[string]any)
-	if _, err := contextLimits(model["context_limits"]); err != nil {
-		return nil, err
-	}
-	return c, nil
+	return c, checkCommon(c)
 }
 
-// ValidateLaunchContent links actual supplied context, bundle and prompt bytes to
-// startup. It does not open reference/skill files or verify canonical identities.
-func (p *Protocol) ValidateLaunchContent(messages [][]byte, tree, set []byte, skills [][]byte, context, bundle, prompt []byte) error {
+// mainInput is the one input every campaign is about: the submitted bundle, or
+// the brief of a task without a live target.
+func mainInput(c map[string]any) map[string]any {
+	if task, ok := c["task"].(map[string]any); ok {
+		return task["brief"].(map[string]any)
+	}
+	return c["scenario_bundle"].(map[string]any)
+}
+
+func checkCommon(c map[string]any) error {
+	if err := checkSkillSet(c["skills"].(map[string]any)); err != nil {
+		return err
+	}
+	model := c["model"].(map[string]any)
+	if !wireEqual(model["features"], []any{"text", "function-tools"}) {
+		return ErrProtocol
+	}
+	_, err := contextLimits(model["context_limits"])
+	return err
+}
+
+// ValidateLaunchContent links actual supplied context, main input and prompt bytes
+// to startup. The main input is the bundle, or the task brief in a mode without a
+// live target. It does not open reference/skill files or verify canonical identities.
+func (p *Protocol) ValidateLaunchContent(messages [][]byte, tree, set []byte, skills [][]byte, context, input, prompt []byte) error {
 	if err := p.ValidateStartupInputs(messages, tree, set, skills); err != nil {
 		return err
 	}
@@ -287,13 +306,19 @@ func (p *Protocol) ValidateLaunchContent(messages [][]byte, tree, set []byte, sk
 	if err != nil {
 		return err
 	}
-	value, err := p.catalog.Validate(ScenarioBundleSchema, bundle, 4<<20)
-	if err != nil {
+	main := mainInput(c)
+	var b map[string]any
+	if TestingMode(c["mode"].(string)) {
+		value, err := p.catalog.Validate(ScenarioBundleSchema, input, 4<<20)
+		if err != nil {
+			return err
+		}
+		b = value.(map[string]any)
+		if _, pqc := b["pqc"]; pqc != (c["mode"] == ModePQCTesting) {
+			return ErrProtocol
+		}
+	} else if err := ValidatePrompt(input); err != nil {
 		return err
-	}
-	b := value.(map[string]any)
-	if _, pqc := b["pqc"]; pqc != (c["mode"] == ModePQCTesting) {
-		return ErrProtocol
 	}
 	if err := ValidatePrompt(prompt); err != nil {
 		return err
@@ -337,7 +362,7 @@ func (p *Protocol) ValidateLaunchContent(messages [][]byte, tree, set []byte, sk
 			core[role] = e
 		}
 	}
-	for role, raw := range map[string][]byte{"engine-context": context, "scenario-bundle": bundle, "system-prompt": prompt} {
+	for role, raw := range map[string][]byte{"engine-context": context, main["role"].(string): input, "system-prompt": prompt} {
 		for key, value := range rawDescriptor(raw) {
 			if !same(core[role][key], value) {
 				return ErrProtocol
@@ -345,8 +370,11 @@ func (p *Protocol) ValidateLaunchContent(messages [][]byte, tree, set []byte, sk
 		}
 	}
 	cp := c["prompt"].(map[string]any)
-	if !wireEqual(c["scenario_bundle"], core["scenario-bundle"]) || !same(cp["entry_id"], core["system-prompt"]["entry_id"]) || !wireEqual(cp["provenance"].(map[string]any)["effective"], rawDescriptor(prompt)) || !wireEqual(c["references"], references) {
+	if !wireEqual(main, core[main["role"].(string)]) || !same(cp["entry_id"], core["system-prompt"]["entry_id"]) || !wireEqual(cp["provenance"].(map[string]any)["effective"], rawDescriptor(prompt)) || !wireEqual(c["references"], references) {
 		return ErrProtocol
+	}
+	if b == nil {
+		return nil
 	}
 	target := c["target"].(map[string]any)["capabilities"].(map[string]any)
 	if !same(b["target_requirements"].(map[string]any)["target_id"], target["target_id"]) || profileRank(c["feedback"].(map[string]any)["profile"]) > profileRank(b["feedback"].(map[string]any)["requested_profile"]) {

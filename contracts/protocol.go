@@ -264,6 +264,10 @@ func (p *Protocol) ValidateResponse(request, response []byte) (map[string]any, e
 		}
 	case "engine.snapshot_list":
 		valid = listOK(body, result, req["campaign_id"])
+	case "engine.source_read":
+		valid = same(result["file"], body["file"])
+	case "engine.source_list":
+		valid = same(result["folder"], body["folder"])
 	case "engine.finish":
 		state := "committed"
 		if _, ok := body["unavailable"]; ok {

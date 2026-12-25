@@ -61,6 +61,9 @@ for key, default in DEFAULTS.items():
 for raw in ('null', '[]', '{"unknown":1}', '{"max_model_turns":1,"max_model_turns":2}',
             '{"max_model_turns":1.00000000000000001}', '{"max_model_turns":"3"}'):
     config('invalid configuration '+raw, raw, valid=False)
+config('rejected output limit is optional', '{"max_rejected_outputs":10}', expected=dict(DEFAULTS, max_rejected_outputs=10))
+config('rejected output cap narrows', '{"max_rejected_outputs":10}', '{"max_rejected_outputs":3}', expected=dict(DEFAULTS, max_rejected_outputs=3))
+config('rejected output limit must be positive', '{"max_rejected_outputs":0}', valid=False)
 config('exact integer exponent', '{"max_model_turns":1e0}', expected=dict(DEFAULTS,max_model_turns=1))
 config('unknown policy field', '{}', '{"unexpected":1}', valid=False)
 config('nonobject policy', '{}', '[]', valid=False)
@@ -74,6 +77,14 @@ trace('last permitted tool finishes and later calls are skipped', start(3)+tool(
 ]+tool('unknown','invalid')+[
     step('inspect', dict(mode='finalizing',reason='budget-limit',tool_calls=2,invalid_tool_calls=1,skipped_calls=1,queued_calls=0)),
     step('start_tool', name='attempt_execute', error='stopped'), step('end_turn')], max_tool_calls=2)
+rejected = tool('finish_outputs', 'output-rejected')
+trace('rejected outputs are not invalid calls', turn(('bad', 'invalid'))+start(1)+rejected+[
+    step('inspect', dict(mode='exploring',rejected_outputs=1,invalid_tool_calls=1,consecutive_invalid_tool_calls=0))],
+    max_rejected_outputs=2, max_consecutive_invalid_tool_calls=2)
+trace('rejected output limit stops the campaign', start(2)+rejected+tool('finish_outputs')+[step('end_turn')]+start(1)+rejected+[
+    step('inspect', dict(mode='finalizing',reason='harness-error',rejected_outputs=2,invalid_tool_calls=0))], max_rejected_outputs=2)
+trace('rejected output needs its limit', start(1)+[step('start_tool',name='finish_outputs'),step('finish_tool',outcome='output-rejected',error='protocol')])
+trace('only finish can be a rejected output', start(1)+[step('start_tool',name='artifact_publish'),step('finish_tool',outcome='output-rejected',error='protocol')], max_rejected_outputs=2)
 trace('oversize response executes no prefix', [step('begin_model'),
     step('accept_response', count=17, error='stopped', expected=dict(model_turns=1,tool_calls=0,skipped_calls=17,reason='budget-limit')),
     step('start_tool',name='attempt_execute',error='stopped'), step('end_turn')])

@@ -21,6 +21,14 @@ never resumes or replays the campaign. Hard deadlines and administrative stop
 remain independent of assessment generation.
 
 Invalid assessments return CONCLUSION_INVALID with a safe rule and field path.
+A campaign without a live target finishes with files instead of an assessment. The
+request names each file and the committed `supporting-data` artifact that holds it.
+Operator reads the content from its own records, runs the task's check, and refuses the
+finish with CONCLUSION_INVALID and the check's own message when a file is wrong. The
+campaign stays open for a corrected version, and the refused draft stays in its
+records. Accepted files are recorded before the stop receipt, together with what the
+work leaves open; a finish without files is recorded as unavailable.
+
 Harness-local errors and limit exhaustion use engine.diagnostic_report. Inspection,
 reports, exported events and failed worker completion retain these causes. A
 corrected submission may still finish normally; earlier rejections remain history.

@@ -17,6 +17,7 @@ func harnessDefaults() map[string]int64 {
 
 // ResolveHarnessLimits applies administrator defaults and explicit policy caps.
 // Pass {} for omitted configuration. No defaults are applied to wire requests.
+// max_rejected_outputs has no default here, because only some modes have it.
 func (p *Protocol) ResolveHarnessLimits(overrides, caps []byte) (map[string]int64, error) {
 	result := harnessDefaults()
 	for i, raw := range [][]byte{overrides, caps} {
@@ -43,10 +44,10 @@ func (p *Protocol) ResolveHarnessLimits(overrides, caps []byte) (map[string]int6
 			return nil, ErrSchema
 		}
 		for key, n := range part {
-			if i == 0 {
+			if current, ok := result[key]; i == 0 || !ok {
 				result[key] = number(n)
 			} else {
-				result[key] = min(result[key], number(n))
+				result[key] = min(current, number(n))
 			}
 		}
 	}
@@ -67,6 +68,7 @@ type LoopSnapshot struct {
 	NoProgressTurns             int64  `json:"no_progress_turns"`
 	QueuedCalls                 int64  `json:"queued_calls"`
 	SkippedCalls                int64  `json:"skipped_calls"` // Current/last batch, not campaign total.
+	RejectedOutputs             int64  `json:"rejected_outputs"`
 }
 type readSource struct{ kind, identity string }
 type byteRange struct{ start, end int64 }
@@ -89,12 +91,15 @@ type HarnessLoop struct {
 }
 
 func NewHarnessLoop(limits map[string]int64) (*HarnessLoop, error) {
-	defaults := harnessDefaults()
-	if len(limits) != len(defaults) {
+	keys := harnessDefaults()
+	if _, ok := limits["max_rejected_outputs"]; ok {
+		keys["max_rejected_outputs"] = 0
+	}
+	if len(limits) != len(keys) {
 		return nil, ErrProtocol
 	}
 	copyLimits := map[string]int64{}
-	for key := range defaults {
+	for key := range keys {
 		n := limits[key]
 		if n < 1 || n > MaxSafeInteger {
 			return nil, ErrProtocol
@@ -210,21 +215,28 @@ func (l *HarnessLoop) StartTool(name string) error {
 	s.ActiveTool = name
 	return nil
 }
+
+// FinishTool settles the active call. output-rejected is a well-formed finish whose
+// files Operator refused: it has its own limit and is not an invalid call.
 func (l *HarnessLoop) FinishTool(outcome string) error {
 	s := &l.state
 	if s.Mode == "closed" || s.ActiveTool == "" || l.read != nil {
 		return ErrProtocol
 	}
-	if outcome != "success" && outcome != "invalid" && outcome != "preflight-rejected" && outcome != "failed" && outcome != "restored" {
+	if outcome != "success" && outcome != "invalid" && outcome != "preflight-rejected" && outcome != "failed" && outcome != "restored" && outcome != "output-rejected" {
 		return ErrProtocol
 	}
 	name := strings.TrimPrefix(s.ActiveTool, "engine.")
-	if outcome == "restored" && name != "restore_request" {
+	rejectedLimit, limited := l.limits["max_rejected_outputs"]
+	if outcome == "restored" && name != "restore_request" || outcome == "output-rejected" && (NativeTool(name) != "finish" || !limited) {
 		return ErrProtocol
 	}
 	if outcome == "invalid" {
 		s.InvalidToolCalls++
 		s.ConsecutiveInvalidToolCalls++
+	} else if outcome == "output-rejected" {
+		s.RejectedOutputs++
+		s.ConsecutiveInvalidToolCalls = 0
 	} else if (outcome == "success" || outcome == "restored") && NativeTool(name) != "record_append" {
 		s.ConsecutiveInvalidToolCalls = 0
 	}
@@ -233,7 +245,7 @@ func (l *HarnessLoop) FinishTool(outcome string) error {
 		s.SkippedCalls += s.QueuedCalls
 		s.QueuedCalls = 0
 	}
-	if s.InvalidToolCalls >= l.limits["max_invalid_tool_calls"] || s.ConsecutiveInvalidToolCalls >= l.limits["max_consecutive_invalid_tool_calls"] {
+	if s.InvalidToolCalls >= l.limits["max_invalid_tool_calls"] || s.ConsecutiveInvalidToolCalls >= l.limits["max_consecutive_invalid_tool_calls"] || limited && s.RejectedOutputs >= rejectedLimit {
 		l.stop("harness-error")
 	} else if s.ToolCalls >= l.limits["max_tool_calls"] {
 		l.stop("budget-limit")
@@ -317,6 +329,9 @@ func (l *HarnessLoop) ExperimentCompleted(receiptID string) (bool, error) {
 	l.progress = l.progress || novel
 	return novel, nil
 }
+
+// PayloadCommitted marks new content from the model as progress: a published
+// payload or output and, in the modes without a live target, an accepted note.
 func (l *HarnessLoop) PayloadCommitted(digest string) (bool, error) {
 	s := &l.state
 	if s.Mode == "closed" || s.Phase != "batch" || s.ActiveTool == "" || !attemptDigestPattern.MatchString(digest) {

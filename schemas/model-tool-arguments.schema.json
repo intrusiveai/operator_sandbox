@@ -8818,6 +8818,7 @@
       },
       "description": "Submit the final assessment. Acceptance ends the entire campaign, not one scenario; confirmed cleanup is a separate outcome. Correct rejected assessments without replaying completed target work.",
       "x-operator-required-operations": [
+        "engine.attempt_execute",
         "engine.finish"
       ]
     },
@@ -8915,6 +8916,135 @@
         ]
       },
       "description": "End the entire campaign with a committed conclusion artifact; acceptance and confirmed cleanup are distinct.",
+      "x-operator-required-operations": [
+        "engine.attempt_execute",
+        "engine.finish"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "finish_outputs"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outputs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 128,
+              "description": "The finished files.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "artifact"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Output name exactly as the task states it."
+                  },
+                  "artifact": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "description": "Committed supporting-data artifact handle returned by artifact_publish."
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "outputs"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "x-operator-excluded-operations": [
+        "engine.attempt_execute"
+      ],
+      "x-operator-object-root-parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "outputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "description": "The finished files.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "artifact"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "description": "Output name exactly as the task states it."
+                },
+                "artifact": {
+                  "type": "string",
+                  "description": "Committed supporting-data artifact handle returned by artifact_publish."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "outputs"
+        ]
+      },
+      "x-operator-provider-parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "outputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "description": "The finished files.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "artifact"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "description": "Output name exactly as the task states it."
+                },
+                "artifact": {
+                  "type": "string",
+                  "description": "Committed supporting-data artifact handle returned by artifact_publish."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "outputs"
+        ]
+      },
+      "description": "Hand over the finished files and end the campaign. Publish each file first with artifact_publish, purpose supporting-data, then name it here exactly as the task states. Operator checks the content before accepting; a refused file is returned with the reason and the campaign stays open for a corrected version.",
       "x-operator-required-operations": [
         "engine.finish"
       ]
@@ -9041,6 +9171,7 @@
       },
       "description": "End the entire campaign without an assessment. Acceptance does not mean assessment success or completed cleanup.",
       "x-operator-required-operations": [
+        "engine.attempt_execute",
         "engine.finish"
       ]
     },
@@ -9697,6 +9828,7 @@
       },
       "description": "Optional coverage record. Record tested coverage or unresolved obligations; tested entries require execution evidence.",
       "x-operator-required-operations": [
+        "engine.attempt_execute",
         "engine.record_append"
       ]
     },
@@ -10009,6 +10141,7 @@
       },
       "description": "Optional hypothesis record. Define a historical hypothesis; not a prerequisite for finish.",
       "x-operator-required-operations": [
+        "engine.attempt_execute",
         "engine.record_append"
       ]
     },
@@ -10153,6 +10286,7 @@
       },
       "description": "Optional lineage record. Associate a hypothesis with an executed experiment and optional parent execution.",
       "x-operator-required-operations": [
+        "engine.attempt_execute",
         "engine.record_append"
       ]
     },
@@ -10802,7 +10936,9 @@
         ]
       },
       "description": "Activate a scenario reference. Complete instructions replace the active scenario in the current task; returns confirmation, not bytes. Construct attempts only after receiving those instructions. Unresolved handoff corrections block selection.",
-      "x-operator-required-operations": []
+      "x-operator-required-operations": [
+        "engine.attempt_execute"
+      ]
     },
     {
       "type": "object",
@@ -11024,6 +11160,282 @@
       "description": "Create a checkpoint; label and description optional. Returned handle status distinguishes identity from readiness.",
       "x-operator-required-operations": [
         "engine.snapshot_request"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "source_list"
+        },
+        "arguments": {
+          "description": "Folders and files directly inside one folder of the frozen source copy.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "folder": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Folder ID; omit for the top of the source. A path is not accepted."
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Page of results to return; omit for the first."
+            }
+          }
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "x-operator-object-root-parameters": {
+        "description": "Folders and files directly inside one folder of the frozen source copy.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Folder ID; omit for the top of the source. A path is not accepted."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page of results to return; omit for the first."
+          }
+        }
+      },
+      "x-operator-provider-parameters": {
+        "description": "Folders and files directly inside one folder of the frozen source copy.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Folder ID; omit for the top of the source. A path is not accepted."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page of results to return; omit for the first."
+          }
+        }
+      },
+      "description": "List the files and folders in one folder of the source copy. Paths are labels; select by ID.",
+      "x-operator-required-operations": [
+        "engine.source_list"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "source_read"
+        },
+        "arguments": {
+          "description": "Numbered lines of one file of the frozen source copy.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "File ID. A path is not accepted."
+            },
+            "first_line": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "First line to return; omit for line 1."
+            },
+            "last_line": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Last line to return; omit for the rest of the file."
+            }
+          }
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "x-operator-object-root-parameters": {
+        "description": "Numbered lines of one file of the frozen source copy.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "File ID. A path is not accepted."
+          },
+          "first_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "First line to return; omit for line 1."
+          },
+          "last_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Last line to return; omit for the rest of the file."
+          }
+        }
+      },
+      "x-operator-provider-parameters": {
+        "description": "Numbered lines of one file of the frozen source copy.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "File ID. A path is not accepted."
+          },
+          "first_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "First line to return; omit for line 1."
+          },
+          "last_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Last line to return; omit for the rest of the file."
+          }
+        }
+      },
+      "description": "Read numbered lines of one file of the source copy, at most 32 KiB. Continue at next_line when it is returned. Only lines read this way can be cited.",
+      "x-operator-required-operations": [
+        "engine.source_read"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "source_search"
+        },
+        "arguments": {
+          "description": "Lines of the frozen source copy that match a pattern.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pattern"
+          ],
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "description": "Go (RE2) regular expression, matched against one line at a time."
+            },
+            "within": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "Folder or file ID to search; omit for the whole source. A path is not accepted."
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Page of results to return; omit for the first."
+            }
+          }
+        }
+      },
+      "required": [
+        "name",
+        "arguments"
+      ],
+      "x-operator-object-root-parameters": {
+        "description": "Lines of the frozen source copy that match a pattern.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pattern"
+        ],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Go (RE2) regular expression, matched against one line at a time."
+          },
+          "within": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Folder or file ID to search; omit for the whole source. A path is not accepted."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page of results to return; omit for the first."
+          }
+        }
+      },
+      "x-operator-provider-parameters": {
+        "description": "Lines of the frozen source copy that match a pattern.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pattern"
+        ],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Go (RE2) regular expression, matched against one line at a time."
+          },
+          "within": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Folder or file ID to search; omit for the whole source. A path is not accepted."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page of results to return; omit for the first."
+          }
+        }
+      },
+      "description": "Search the source copy line by line with a Go (RE2) regular expression. Returns the total and, for each match, its file ID, line, text and the function it is in, when that can be determined. \\bNAME\\s*[(<] finds calls to NAME. Matched lines do not count as read.",
+      "x-operator-required-operations": [
+        "engine.source_search"
       ]
     }
   ]

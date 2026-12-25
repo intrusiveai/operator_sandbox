@@ -32,12 +32,12 @@ func (s *Service) rejectConclusion(q stateRequest, err error) (stateReply, error
 	}
 	// Storage/corruption failures remain terminal; document/schema errors are
 	// definite invalid submissions that may be corrected.
-	if issue.Reason != "invalid_structure" && issue.Cause != nil && !errors.Is(err, errReference) {
+	if issue.Reason != "invalid_structure" && issue.Reason != "output_invalid" && issue.Cause != nil && !errors.Is(err, errReference) {
 		return stateReply{}, errors.Join(d, err)
 	}
 	message := d.Message()
 	if len(message) > 512 {
-		message = "Conclusion validation failed; follow the field correction."
+		message = "The conclusion was not accepted; follow the correction."
 	}
 	return stateReply{Error: &attemptadapter.Fault{Code: "CONCLUSION_INVALID", Message: message, InstancePath: d.FieldPath, Diagnostic: marshal(map[string]any{"source": "operator", "stage": d.Stage, "reason": d.Reason, "message": message, "correction": d.Correction, "field_path": d.FieldPath, "execution_occurred": "no", "resubmission_safe": true}), Effect: "none", Disposition: "correct-and-resubmit"}}, nil
 }

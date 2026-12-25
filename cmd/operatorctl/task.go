@@ -1,0 +1,324 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/campaign"
+	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
+	"github.com/intrusiveai/operator_sandbox/internal/hostrun"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
+	"github.com/intrusiveai/operator_sandbox/internal/reporting"
+	"github.com/intrusiveai/operator_sandbox/internal/source"
+	"github.com/intrusiveai/operator_sandbox/internal/staging"
+	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
+	"github.com/intrusiveai/operator_sandbox/internal/workerjob"
+)
+
+const receiptFile = "receipt.json"
+
+// taskReceipt describes one review or generation campaign and its files. It is
+// written beside them and is all that standard output holds.
+type taskReceipt struct {
+	APIVersion string           `json:"api_version"`
+	CampaignID string           `json:"campaign_id"`
+	Collection string           `json:"collection,omitempty"`
+	Mode       string           `json:"mode"`
+	Task       string           `json:"task"`
+	Status     string           `json:"status"` // finished or failed
+	Failure    string           `json:"failure,omitempty"`
+	CreatedAt  string           `json:"created_at"`
+	Outputs    []outputReceipt  `json:"outputs"`
+	Inputs     []inputReceipt   `json:"inputs"`
+	Versions   versionsReceipt  `json:"versions"`
+	Model      string           `json:"model,omitempty"`
+	Masked     []source.Masked  `json:"masked"`
+	Skipped    []source.Skipped `json:"skipped"`
+	Gaps       []string         `json:"gaps"`
+}
+
+type outputReceipt struct {
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Bytes  int64  `json:"size_bytes"`
+	Digest string `json:"sha256"`
+}
+
+type inputReceipt struct {
+	Role     string   `json:"role"`
+	Digest   string   `json:"sha256"`
+	Commit   string   `json:"commit,omitempty"`
+	Modified *bool    `json:"modified,omitempty"`
+	Include  []string `json:"include,omitempty"`
+	Exclude  []string `json:"exclude,omitempty"`
+}
+
+// The image reference names the Harness version; its digest identifies the bytes.
+type versionsReceipt struct {
+	Operator      string `json:"operator"`
+	Contract      string `json:"contract,omitempty"`
+	HarnessImage  string `json:"harness_image,omitempty"`
+	HarnessDigest string `json:"harness_image_digest,omitempty"`
+}
+
+func newTaskReceipt(work *modes.Work, selection hostrun.Selection) taskReceipt {
+	r := taskReceipt{APIVersion: "operator.dev/task-receipt/v1alpha1", CampaignID: selection.CampaignID, Collection: selection.Collection, Mode: work.Task.Mode, Task: work.Task.ID, Status: "failed", CreatedAt: time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano), Outputs: []outputReceipt{}, Inputs: []inputReceipt{}, Versions: versionsReceipt{Operator: operatorVersion}, Masked: []source.Masked{}, Skipped: []source.Skipped{}, Gaps: []string{}}
+	if work.Source != nil {
+		index := work.Source.Index()
+		r.Inputs = append(r.Inputs, inputReceipt{Role: "source", Digest: index.Digest, Commit: index.Commit, Modified: index.Modified, Include: index.Include, Exclude: index.Exclude})
+		r.Masked, r.Skipped = index.Masked, index.Skipped
+	}
+	return r
+}
+
+// record adds what the campaign's own records say.
+func (r *taskReceipt) record(outcome reporting.TaskOutcome) {
+	m := outcome.Manifest
+	r.CreatedAt, r.Model, r.Gaps = m.CreatedAt, outcome.Model, outcome.Gaps
+	r.Versions = versionsReceipt{Operator: outcome.OperatorVersion, Contract: m.Contract.Version, HarnessImage: outcome.HarnessImage, HarnessDigest: m.ImageDigest}
+	for _, f := range outcome.Files {
+		r.Outputs = append(r.Outputs, outputReceipt{Name: f.Name, Type: f.Type, Bytes: f.Bytes, Digest: f.Digest})
+	}
+}
+
+type taskDependencies struct {
+	freeze func(context.Context, string, hostconfig.Paths, hostrun.Selection) (startrequest.Request, error)
+	run    func(context.Context, string, string, string) (workerjob.Result, error)
+	read   func(context.Context, string, string) (reporting.TaskOutcome, error)
+}
+
+func installedTask() taskDependencies {
+	return taskDependencies{freeze: freezeStart, run: func(ctx context.Context, root, id, digest string) (workerjob.Result, error) {
+		return workerjob.Run(ctx, root, id, digest, operatorVersion)
+	}, read: reporting.ReadTask}
+}
+
+func freezeStart(ctx context.Context, file string, paths hostconfig.Paths, selection hostrun.Selection) (startrequest.Request, error) {
+	inputs, err := hostrun.LoadInputs(ctx, file, paths, selection)
+	if err != nil {
+		return startrequest.Request{}, err
+	}
+	return startrequest.New(inputs)
+}
+
+// taskFlags are the options that every review and generation command shares.
+type taskFlags struct {
+	config, output, collection, source string
+	include, exclude                   stringsFlag
+	print                              bool
+}
+
+func (t *taskFlags) bind(f *flag.FlagSet, defaults hostconfig.Paths) {
+	f.StringVar(&t.config, "config", defaults.ConfigFile, "private installation configuration")
+	f.StringVar(&t.output, "output", "", "new or empty directory for the files; parent must exist")
+	f.StringVar(&t.collection, "collection", "", "your own ID for grouping related campaigns")
+	f.BoolVar(&t.print, "print", false, "also show the files on standard error")
+}
+
+func (t *taskFlags) bindSource(f *flag.FlagSet) {
+	f.StringVar(&t.source, "source", "", "directory of the application's source")
+	f.Var(&t.include, "include", "only take files that match this pattern (repeatable)")
+	f.Var(&t.exclude, "exclude", "leave out files that match this pattern (repeatable)")
+}
+
+func taskNames(mode string) string {
+	names := []string{}
+	for _, t := range modes.Tasks() {
+		if t.Mode == mode {
+			names = append(names, t.ID)
+		}
+	}
+	return strings.Join(names, "|")
+}
+
+func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {
+	return reviewCommandWith(ctx, args, stdout, stderr, defaults, installedTask())
+}
+
+func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies) int {
+	usage := func() int {
+		fmt.Fprintf(stderr, "usage: operatorctl review %s --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]\n", taskNames(contracts.ModeCodeReview))
+		return 2
+	}
+	if len(args) == 0 {
+		return usage()
+	}
+	task, err := modes.TaskOf(args[0])
+	if err != nil || task.Mode != contracts.ModeCodeReview {
+		return usage()
+	}
+	f := flag.NewFlagSet("review "+task.ID, flag.ContinueOnError)
+	f.SetOutput(stderr)
+	var options taskFlags
+	options.bind(f, defaults)
+	options.bindSource(f)
+	if f.Parse(args[1:]) != nil {
+		return 2
+	}
+	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" {
+		return usage()
+	}
+	return runTask(ctx, options, stdout, stderr, defaults, deps, func() (*modes.Work, error) {
+		fmt.Fprintln(stderr, "Copying the source and masking secrets...")
+		copied, err := source.Freeze(ctx, options.source, source.Options{Include: options.include, Exclude: options.exclude})
+		if err != nil {
+			return nil, err
+		}
+		index := copied.Index()
+		fmt.Fprintf(stderr, "Copied %d files; masked %d secrets; skipped %d files.\n", len(index.Files), len(index.Masked), len(index.Skipped))
+		return &modes.Work{Task: task, Source: copied}, nil
+	})
+}
+
+// runTask runs one campaign without a live target, from its inputs to the files in
+// the customer's directory. It never asks a question or waits for approval.
+func runTask(ctx context.Context, options taskFlags, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies, prepare func() (*modes.Work, error)) int {
+	if options.collection != "" && !campaign.ValidID(options.collection) {
+		fmt.Fprintln(stderr, invalidCollection)
+		return 2
+	}
+	loaded, err := hostconfig.Load(options.config, defaults)
+	if err != nil {
+		fmt.Fprintln(stderr, "cannot load host configuration:", err)
+		return 2
+	}
+	directory, err := filepath.Abs(options.output)
+	if err != nil {
+		fmt.Fprintln(stderr, "cannot use --output:", err)
+		return 2
+	}
+	destination, err := staging.OpenDestination(directory)
+	if err != nil {
+		fmt.Fprintln(stderr, "cannot use --output:", err)
+		return 2
+	}
+	delivered := false
+	defer func() {
+		if !delivered {
+			if err := destination.Abandon(); err != nil {
+				fmt.Fprintln(stderr, "cannot remove the unused output directory:", err)
+			}
+		}
+	}()
+	work, err := prepare()
+	if err != nil {
+		fmt.Fprintln(stderr, "cannot use the inputs:", err)
+		return 2
+	}
+	root := loaded.Config.State.Root
+	selection := hostrun.NewSelection("")
+	selection.RunDirectory = modes.TaskDirectory(root, selection.CampaignID)
+	selection.Task, selection.Collection = work.Task.ID, options.collection
+	request, code := saveTask(ctx, options.config, defaults, root, work, selection, stderr, deps)
+	if code != 0 {
+		return code
+	}
+	fmt.Fprintf(stderr, "Campaign %s started: %s, %s.\n", selection.CampaignID, work.Task.Mode, work.Task.ID)
+	result, runErr := deps.run(ctx, root, selection.StartRequestID, request.Digest)
+
+	// What follows belongs to a campaign that has ended, so an interrupt must not
+	// lose its files.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	receipt := newTaskReceipt(work, selection)
+	outcome, err := deps.read(ctx, root, selection.CampaignID)
+	if err == nil {
+		receipt.record(outcome)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(stderr, "cannot read the campaign's records:", err)
+	}
+	if runErr != nil {
+		printWorkerFailure(stderr, result.Code, result.Diagnostic, result.CompletionRecording)
+	}
+	if len(outcome.Files) == 0 {
+		receipt.Failure = outcome.Stopped
+		if receipt.Failure == "" && result.Diagnostic != nil {
+			receipt.Failure = result.Diagnostic.Message
+		}
+		if receipt.Failure == "" {
+			receipt.Failure = "The campaign ended without accepted files."
+		}
+		fmt.Fprintf(stderr, "No files were written. %s\nSee: operatorctl report --campaign %s\n", receipt.Failure, selection.CampaignID)
+		return writeReceipt(stdout, receipt, 1)
+	}
+	receipt.Status = "finished"
+	files := []staging.NamedFile{}
+	for _, f := range outcome.Files {
+		files = append(files, staging.NamedFile{Name: f.Name, Content: f.Content})
+	}
+	raw, err := encodeReceipt(receipt)
+	if err == nil {
+		err = destination.Deliver(ctx, append(files, staging.NamedFile{Name: receiptFile, Content: raw}))
+	}
+	if err != nil {
+		receipt.Status, receipt.Failure = "failed", "The files could not be written to the output directory: "+err.Error()
+		fmt.Fprintf(stderr, "%s\nThe campaign kept them. Copy them with: operatorctl export --campaign %s --output DIR\n", receipt.Failure, selection.CampaignID)
+		return writeReceipt(stdout, receipt, 1)
+	}
+	delivered = true
+	if options.print {
+		for _, f := range outcome.Files {
+			fmt.Fprintf(stderr, "\n--- %s ---\n%s\n", f.Name, f.Content)
+		}
+	}
+	fmt.Fprintf(stderr, "Wrote %d files and %s to %s.\n", len(outcome.Files), receiptFile, directory)
+	return writeReceipt(stdout, receipt, 0)
+}
+
+// saveTask keeps the inputs and the start with the campaign. A failure removes
+// the inputs again; once the start is saved they belong to the campaign.
+func saveTask(ctx context.Context, config string, defaults hostconfig.Paths, root string, work *modes.Work, selection hostrun.Selection, stderr io.Writer, deps taskDependencies) (snapshot startrequest.Snapshot, code int) {
+	err := modes.CreateTaskFolder(root)
+	if err == nil {
+		defer func() {
+			if code != 0 {
+				if err := os.RemoveAll(selection.RunDirectory); err != nil {
+					fmt.Fprintln(stderr, "cannot remove the unused source copy:", err)
+				}
+			}
+		}()
+		err = work.Save(ctx, selection.RunDirectory)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "cannot save the campaign's inputs:", err)
+		return snapshot, 1
+	}
+	request, err := deps.freeze(ctx, config, defaults, selection)
+	if err != nil {
+		fmt.Fprintln(stderr, "campaign input validation failed:", err)
+		return snapshot, 2
+	}
+	request.ExecutionMode = "foreground"
+	if snapshot, err = startrequest.Save(ctx, request); err != nil {
+		fmt.Fprintln(stderr, "cannot save campaign start:", err)
+		return snapshot, 1
+	}
+	return snapshot, 0
+}
+
+func encodeReceipt(r taskReceipt) ([]byte, error) {
+	raw, err := json.MarshalIndent(r, "", "  ")
+	return append(raw, '\n'), err
+}
+
+func writeReceipt(stdout io.Writer, r taskReceipt, code int) int {
+	raw, err := encodeReceipt(r)
+	if err == nil {
+		_, err = stdout.Write(raw)
+	}
+	if err != nil {
+		return 1
+	}
+	return code
+}

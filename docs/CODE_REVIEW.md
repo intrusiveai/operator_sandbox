@@ -1,0 +1,120 @@
+# Reviewing an application's source
+
+`operatorctl review` has a model read an application's source and write one review
+document. It needs an Operator installation and a model profile. It needs no
+Interceptor, no target profile and no running application.
+
+```sh
+operatorctl review architecture --source ./my-app --output ./reviews/architecture
+```
+
+The command runs to the end without questions and writes three files:
+
+| File | Contents |
+| --- | --- |
+| `architecture.json` | The document, checked against its schema |
+| `architecture.md` | The same document for reading |
+| `receipt.json` | What was run, on what, and what is missing. Also printed to standard output. |
+
+## Tasks
+
+| Task | What the document describes |
+| --- | --- |
+| `architecture` | How the application starts, the interfaces it offers, what it depends on, what it stores, its models and tools, its identities and trust boundaries, and open questions |
+
+Every statement cites the file and lines it comes from and says whether it is
+`confirmed` or `inferred`. Operator refuses a document that cites lines the model did
+not read. A `coverage` section, written by Operator, lists the files that were read,
+not read and left out.
+
+A review reads code. It does not run the application, so it never shows that a problem
+can be exploited. Only a [test campaign](MODES.md) can show that.
+
+## Options
+
+| Option | Meaning |
+| --- | --- |
+| `--source DIR` | The application's folder. Required. |
+| `--output DIR` | A new or empty folder for the files. Its parent must exist. Required. |
+| `--include PATTERN`, `--exclude PATTERN` | Take only, or leave out, matching files. Repeatable. `*.py` and `tests` match a name anywhere; `services/api/*` matches from the top of the source. |
+| `--collection ID` | Your own name for [grouping campaigns](MODES.md#collections). |
+| `--print` | Also show the files on standard error. |
+| `--config PATH` | The Operator configuration to use. |
+
+## What is copied and what is sent
+
+Operator copies the source once, masks secrets in the copy, and never opens your
+folder again. Nothing from it is built, imported or run.
+
+- In a Git repository, Operator takes the files Git tracks, as they are now, and
+  records the commit and whether anything was changed since. Elsewhere it takes the
+  regular files, without `.git` and common dependency folders.
+- Links, submodules, special files, binary files and files over 1 MiB are left out.
+  The receipt lists each one.
+- More than 20,000 files or 256 MiB is refused. Use `--include` or `--exclude`.
+
+**Running a review agrees to send the masked source to your configured model
+provider.** The model asks for files and searches as it works, so it receives the parts
+it reads, not always everything. The collection name is never sent.
+
+Masking covers known credential formats, private keys, passwords in connection
+addresses, and literal values assigned to names such as `password` or `api_key`. Each
+value becomes a marker such as `[MASKED:password:1]`; the same value gets the same
+number everywhere. The receipt lists the file, line and type of each one, never the
+value.
+
+**Masking is best effort.** A secret with an unusual form or name can be missed.
+Remove real secrets from the source, or leave out the files that hold them, before a
+review. Replace any secret the receipt lists: it is written in your code.
+
+Text in the source cannot give the model instructions that Operator acts on. A comment
+can still mislead a reader, as it can mislead a person.
+
+## Running in CI
+
+Standard output holds only the receipt. Progress and errors go to standard error.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The review finished and its files were written. |
+| 1 | It did not. The receipt and standard error name the cause, including the limit that stopped it. |
+| 2 | An argument or the configuration is wrong. Nothing was started. |
+
+What a review finds never changes the exit code. Read the files instead.
+
+```sh
+operatorctl review architecture \
+  --source "$GITHUB_WORKSPACE" \
+  --output "$RUNNER_TEMP/architecture" \
+  --collection payments-api > receipt.json
+```
+
+A failed review leaves no files in the output folder. If the campaign finished but the
+folder could not be written, copy the files with
+`operatorctl export --campaign ID --output DIR`.
+
+## The receipt
+
+`receipt.json` holds the campaign and collection IDs, mode, task, status and creation
+time; the name, type, size and SHA-256 of each file; the SHA-256 of the source, its
+commit and whether it was changed; the Operator version, the Harness image and its
+digest, and the model; the masked places, the files left out, and gaps in the work.
+The source's SHA-256 covers the masked text of the files taken, so the same code gives
+the same value on any machine.
+
+## Limits
+
+The [campaign limits](HOST_CONFIGURATION.md#campaign-and-harness-limits) apply.
+`max_source_reads` bounds the number of times the model may list, search or read the
+source, and `harness.max_rejected_outputs` the number of refused documents.
+
+## What Operator keeps
+
+A review is a campaign. Its records, including the masked copy and refused drafts, stay
+in Operator's private state until you [purge](PURGE.md) it. `operatorctl report`,
+`export` and `campaign status` work with its campaign ID. Purge removes the copy with
+the campaign and leaves your output folder alone.
+
+Search results name the function each line is in, for Python, Go, JavaScript,
+TypeScript, Java and C#. In other languages search works without function names, and the
+document's coverage section says so.

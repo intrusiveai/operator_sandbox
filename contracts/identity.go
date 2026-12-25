@@ -59,13 +59,14 @@ func (p *Protocol) ValidateLaunchIdentities(messages [][]byte, tree, set []byte,
 		}
 	}
 	c, _ := p.ValidateEngineContext(context)
-	target := c["target"].(map[string]any)
-	digest, err = objectDigest(target["capabilities"], EngineContextLimit)
-	if err != nil {
-		return err
-	}
-	if target["capability_projection_digest"] != digest {
-		return ErrProtocol
+	if target, ok := c["target"].(map[string]any); ok { // Present exactly in the testing modes.
+		digest, err = objectDigest(target["capabilities"], EngineContextLimit)
+		if err != nil {
+			return err
+		}
+		if target["capability_projection_digest"] != digest {
+			return ErrProtocol
+		}
 	}
 	contract := c["contract"].(map[string]any)
 	if pin, verified := p.PackageIdentity(); verified && (contract["version"] != pin.Version || contract["digest"] != pin.Digest) {

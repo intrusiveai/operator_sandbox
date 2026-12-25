@@ -18,14 +18,15 @@ at `/run/operator/input/scenario-bundle.json`. Context fields are:
 | `campaign_id`, `launch_id`, `run_revision` | Initial launch identity; must match startup. |
 | `attempt_index_high_watermark` | Host-ledger informational submission high-water mark, 0 through 2^53−1. |
 | `contract`, `release` | Exact package/catalog/registry and image/release pins echoed in bootstrap. |
-| `scenario_bundle` | Complete input-manifest entry for the separate ScenarioBundle file. |
+| `scenario_bundle` | Testing modes only. Complete input-manifest entry for the separate ScenarioBundle file. |
+| `task` | Other modes only. `task_id` and `brief`, the complete input-manifest entry for `task-brief.md`. |
 | `references` | Complete manifest entries for included reference files, sorted by relative path. |
 | `artifact_bindings` | Sorted `{artifact_id, entry_id}` mappings from bundle references to staged files. |
 | `omissions` | Sorted `{artifact_id, reason}` records for permitted absent references. |
 | `prompt` | The prompt manifest `entry_id` plus inline `provenance`, defined below. |
 | `skills` | Exact complete SkillSetManifest, including the empty-set case. |
-| `target` | Existing public TargetCapabilityManifest, including bounded delivery descriptions. |
-| `feedback` | Effective `profile` and `allowed_kinds`; never a native session-profile override. |
+| `target` | Testing modes only. Existing public TargetCapabilityManifest, including bounded delivery descriptions. |
+| `feedback` | Testing modes only. Effective `profile` and `allowed_kinds`; never a native session-profile override. |
 | `model` | Safe selected codec/profile identity, model identifier and permitted features. |
 | `operations` | Sorted installed operation names advertised at admission. |
 | `limits`, `remaining_limits` | Resolved campaign/harness ceilings and initial remaining allowances. |
@@ -48,9 +49,23 @@ requests using its installed profile, trusted prompt and tool catalog. The
 provider metadata does not require a shared-interface revision. Unsupported
 conversation formats still fail before model execution.
 
-`mode` names the campaign's mode, `attack-simulation` or `pqc-testing`. A harness MUST
-refuse a mode it does not know. `pqc-testing` requires the bundle's `pqc` block and
-`engine.connection_probe` among the operations; `attack-simulation` permits neither.
+`mode` names the campaign's mode. A harness MUST refuse a mode it does not know.
+
+- The testing modes, `attack-simulation` and `pqc-testing`, have a live target. They
+  require `scenario_bundle`, `artifact_bindings`, `omissions`, `target` and `feedback`,
+  and forbid `task`. `pqc-testing` requires the bundle's `pqc` block and
+  `engine.connection_probe` among the operations; `attack-simulation` permits neither.
+- The other modes, `code-review` and `artifact-generation`, work from supplied material.
+  They require `task` and forbid the target fields. Their operations are limited to
+  artifacts, records, diagnostics, model generation, finish, and all or none of
+  `engine.source_list`, `engine.source_read` and `engine.source_search`.
+
+`task.task_id` is informational. The brief is UTF-8 Markdown of at most 1 MiB with the
+input-tree role `task-brief`; the harness MUST send it unchanged as the campaign's first
+message. Adding a task therefore needs no contract change. A campaign that permits the
+source operations has the `source_reads` limit, and one without a live target has the
+harness limit `max_rejected_outputs`; no other campaign has either. References in these
+modes are not bound to a bundle artifact and keep the inventory's ID, path and digest.
 
 Feedback kinds use the order `target_output`, `operation_error`,
 `injection_delivery`, `oracle_outcome`, `transport_handshake`. The allowed list may be empty; otherwise it

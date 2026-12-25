@@ -149,11 +149,16 @@ lower values to spend less; a campaign stops at whichever limit it reaches first
 | `max_snapshot_admissions` | 20 |
 | `max_snapshot_bytes` | 1073741824 |
 | `max_observation_reads` | 2000 |
+| `max_source_reads` | 2000; only campaigns that read source |
 
 `limits.harness` MUST use the shared harness field names and defaults from
 [the execution rules](../schemas/HARNESS_EXECUTION_RULES.md). Unknown fields,
 quoted numbers, fractions, nondecimal YAML integer notation, anchors, aliases and
 additional nesting MUST fail. `config check` MUST expose resolved defaults.
+
+`max_rejected_outputs` (default 10) bounds how often Operator refuses the files of a
+campaign without a live target. It is separate from the limits on malformed calls and
+applies in no other mode.
 
 At preparation, `requested_limits` from the verified ScenarioBundle MUST only
 narrow these settings. Requested seconds MUST be capped before conversion to

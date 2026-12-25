@@ -21,6 +21,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/campaignservice"
 	"github.com/intrusiveai/operator_sandbox/internal/hostworker"
 	"github.com/intrusiveai/operator_sandbox/internal/httptarget"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/preparation"
 	"github.com/intrusiveai/operator_sandbox/internal/skills"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
@@ -78,6 +79,7 @@ type processCase struct {
 	block             bool
 	spoolMaxBytes     int64
 	large, skill      bool
+	work              *modes.Work // A task without a live target.
 	settings          func(*preparation.LaunchConfig)
 	change            func(*preparation.Input)
 	reply             func(int, map[string]any) ([]byte, error)
@@ -138,6 +140,9 @@ func newProcessRun(t *testing.T, tc processCase) *processRun {
 		tc.change(&in)
 	}
 	target, err := preparation.Build(in)
+	if tc.work != nil {
+		target, err = preparation.BuildTask(ctx, protocol, "campaign-1", tc.work)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +227,9 @@ func newProcessRun(t *testing.T, tc processCase) *processRun {
 	serviceConfig := campaignservice.Config{Prepared: stored, Peer: native, Runtime: rt, Docker: binding, StateRoot: root, Deadline: time.Now().Add(timeout), Model: &campaignservice.ModelConfig{Policy: launch.ModelPolicy, Provider: provider, ProfileDigest: cfg.Model.Digest(), Tools: launch.ModelTools, MaximumPromptTokens: 10000}}
 	if tc.nativePeer != nil {
 		serviceConfig.Peer = tc.nativePeer
+	}
+	if tc.work != nil {
+		serviceConfig.Peer = nil
 	}
 	if tc.modelProvider != nil {
 		serviceConfig.Model.Provider = tc.modelProvider

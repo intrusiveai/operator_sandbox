@@ -40,6 +40,7 @@ type observationReceipt struct {
 	CampaignID            string                         `json:"campaign_id"`
 	Mode                  string                         `json:"mode,omitempty"`
 	Collection            string                         `json:"collection,omitempty"`
+	Task                  string                         `json:"task,omitempty"`
 	LaunchID              string                         `json:"launch_id"`
 	ManifestDigest        string                         `json:"run_manifest_digest"`
 	Verified              bool                           `json:"prefix_verified"`
@@ -219,7 +220,7 @@ func observeCampaign(ctx context.Context, action string, args []string, stdout, 
 			result.WorkflowDiagnostic = &d
 		}
 		if mode, err := modes.Of(snapshot.Manifest.Mode); err == nil && snapshot.ManifestDigest != "" {
-			result.Mode, result.Collection = mode.ID, snapshot.Manifest.Collection
+			result.Mode, result.Collection, result.Task = mode.ID, snapshot.Manifest.Collection, snapshot.Manifest.Task
 		}
 		result.LaunchID, result.ManifestDigest = snapshot.Manifest.LaunchID, snapshot.ManifestDigest
 		result.Sequence, result.Bytes = snapshot.VerifiedEvents, snapshot.VerifiedBytes

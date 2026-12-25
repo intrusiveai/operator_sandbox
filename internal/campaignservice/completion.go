@@ -46,7 +46,9 @@ func (s *Service) initializeCompletion(in campaign.LaunchInputs) {
 			ID string `json:"scenario_id"`
 		}
 	}
-	_ = json.Unmarshal(s.target().BundleJSON(), &bundle)
+	if s.target().Tests() {
+		_ = json.Unmarshal(s.target().BundleJSON(), &bundle)
+	}
 	for _, o := range bundle.Objectives {
 		c.objectives[o.ID] = true
 	}
@@ -64,7 +66,9 @@ func (s *Service) initializeCompletion(in campaign.LaunchInputs) {
 		c.inputSizes[e.ID] = e.Size
 	}
 	var public any
-	_ = json.Unmarshal(s.target().Live().Export().PublicJSON(), &public)
+	if s.target().Tests() {
+		_ = json.Unmarshal(s.target().Live().Export().PublicJSON(), &public)
+	}
 	var collect func(any)
 	collect = func(v any) {
 		switch x := v.(type) {
@@ -143,13 +147,19 @@ func (s *Service) phaseAllows(operation string, body map[string]any) bool {
 	case "engine.finish", "engine.diagnostic_report":
 		return true
 	case "engine.artifact_begin":
-		return body["purpose"] == "conclusion"
+		return s.concludes(body["purpose"])
 	case "engine.artifact_put_part", "engine.artifact_commit":
 		id, _ := body["upload_id"].(string)
 		u := s.artifacts.uploads[id]
-		return u != nil && u.Purpose == "conclusion"
+		return u != nil && s.concludes(u.Purpose)
 	}
 	return false
+}
+
+// concludes reports whether an upload can still be part of the conclusion: an
+// assessment, or a task's files.
+func (s *Service) concludes(purpose any) bool {
+	return purpose == "conclusion" || purpose == "supporting-data" && !s.target().Tests()
 }
 func (s *Service) chargeFinalization(q stateRequest) error {
 	c := &s.completion
@@ -317,7 +327,20 @@ func (s *Service) acceptFinish(q stateRequest) (stateReply, error) {
 	_ = json.Unmarshal(body["finish_reason"], &finish)
 	state := "unavailable"
 	var content []byte
-	if _, unavailable := body["unavailable"]; !unavailable {
+	if outputs, ok := body["outputs"]; ok {
+		result, err := s.checkOutputs(outputs)
+		var refusal *contracts.ConclusionError
+		if errors.As(err, &refusal) {
+			return s.rejectConclusion(q, err)
+		}
+		if err == nil {
+			err = s.retainOutputs(q.Revision, result)
+		}
+		if err != nil {
+			return stateReply{}, err
+		}
+		state = "committed"
+	} else if _, unavailable := body["unavailable"]; !unavailable {
 		draft := []byte(body["assessment"])
 		if receiptRaw, ok := body["artifact_receipt"]; ok {
 			var receipt string

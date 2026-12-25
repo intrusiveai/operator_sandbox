@@ -1,12 +1,5 @@
 package contracts
 
-// Campaign modes. A mode decides the prompt, tools, inputs, output and what
-// counts as finished; everything else about a campaign is shared.
-const (
-	ModeAttackSimulation = "attack-simulation"
-	ModePQCTesting       = "pqc-testing"
-)
-
 // ConnectionProbe is the operation that only a pqc-testing campaign permits.
 const ConnectionProbe = "engine.connection_probe"
 
