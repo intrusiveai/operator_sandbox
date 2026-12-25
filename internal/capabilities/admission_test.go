@@ -322,6 +322,7 @@ func TestFeedbackProfileFixturesAtAdmission(t *testing.T) {
 	c := catalogForTest(t)
 	raw := nativeVariant(t, func(n map[string]any) {
 		n["feedback_profiles"] = []string{"black-box", "diagnostic", "oracle-assisted"}
+		n["feedback"].(map[string]any)["kinds"] = contracts.FeedbackKinds("oracle-assisted")
 	})
 	e := mustExport(t, c, raw)
 	data, err := os.ReadFile("../../schemas/fixtures/feedback-translation.json")

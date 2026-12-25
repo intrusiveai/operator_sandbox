@@ -29,10 +29,7 @@ func TestReleaseAndInstallRejectMissingSelections(t *testing.T) {
 
 func TestGatewayReleaseCommandsWriteNewFilesFromThisBinary(t *testing.T) {
 	dir := t.TempDir()
-	compatibility, sample, campaign, prompt := filepath.Join(dir, "gateway-compatibility.json"), filepath.Join(dir, "gateway-sample.json"), filepath.Join(dir, "campaign-sample.json"), filepath.Join(dir, "default-system-prompt.txt")
-	if err := os.WriteFile(prompt, []byte("Conduct only authorized experiments.\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	compatibility, sample, campaign := filepath.Join(dir, "gateway-compatibility.json"), filepath.Join(dir, "gateway-sample.json"), filepath.Join(dir, "campaign-sample.json")
 	p, err := contracts.LoadProtocol(schemas.Files)
 	if err != nil {
 		t.Fatal(err)
@@ -44,8 +41,8 @@ func TestGatewayReleaseCommandsWriteNewFilesFromThisBinary(t *testing.T) {
 	}{
 		{[]string{"release", "gateway-compatibility", "--output", compatibility}, compatibility, func() ([]byte, error) { return gatewayrelease.Compatibility(p) }},
 		{[]string{"release", "gateway-sample", "--output", sample}, sample, gatewayrelease.Sample},
-		{[]string{"release", "gateway-campaign-sample", "--harness-prompt", prompt, "--harness-version", "v0.1.0-candidate.7.1", "--output", campaign}, campaign, func() ([]byte, error) {
-			return gatewayrelease.CampaignSample(p, "v"+operatorVersion, "v0.1.0-candidate.7.1", []byte("Conduct only authorized experiments.\n"))
+		{[]string{"release", "gateway-campaign-sample", "--harness-version", "v0.1.0-candidate.7.1", "--output", campaign}, campaign, func() ([]byte, error) {
+			return gatewayrelease.CampaignSample(p, "v"+operatorVersion, "v0.1.0-candidate.7.1")
 		}},
 	} {
 		var out, stderr bytes.Buffer
@@ -69,8 +66,8 @@ func TestGatewayReleaseCommandsWriteNewFilesFromThisBinary(t *testing.T) {
 		{"release", "gateway-compatibility"},
 		{"release", "gateway-compatibility", "--output", filepath.Join(dir, "x"), "--harness-version", "v1.0.0"},
 		{"release", "gateway-sample"},
-		{"release", "gateway-sample", "--output", filepath.Join(dir, "y"), "--harness-prompt", prompt, "--harness-version", "v1.0.0"},
-		{"release", "gateway-campaign-sample", "--output", filepath.Join(dir, "y"), "--harness-prompt", prompt},
+		{"release", "gateway-sample", "--output", filepath.Join(dir, "y"), "--harness-version", "v1.0.0"},
+		{"release", "gateway-campaign-sample", "--output", filepath.Join(dir, "y")},
 	} {
 		var out, stderr bytes.Buffer
 		if code := run(context.Background(), args, &out, &stderr); code != 2 {
@@ -78,7 +75,7 @@ func TestGatewayReleaseCommandsWriteNewFilesFromThisBinary(t *testing.T) {
 		}
 	}
 	var out, stderr bytes.Buffer
-	if code := run(context.Background(), []string{"release", "gateway-campaign-sample", "--harness-prompt", prompt, "--harness-version", "latest", "--output", filepath.Join(dir, "z")}, &out, &stderr); code != 1 || !strings.Contains(stderr.String(), `release version "latest"`) {
+	if code := run(context.Background(), []string{"release", "gateway-campaign-sample", "--harness-version", "latest", "--output", filepath.Join(dir, "z")}, &out, &stderr); code != 1 || !strings.Contains(stderr.String(), `release version "latest"`) {
 		t.Fatal(code, stderr.String())
 	}
 }

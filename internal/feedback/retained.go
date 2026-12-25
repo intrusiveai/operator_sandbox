@@ -33,10 +33,7 @@ func OpenRecord(catalog *contracts.Catalog, raw []byte) (*Retained, error) {
 			return nil, ErrFeedback
 		}
 	}
-	if r.SourceAdapter != "" && r.SourceAdapter != "http/v1" {
-		return nil, ErrFeedback
-	}
-	if r.SourceAdapter == "http/v1" && r.NativeReceiptID != "" {
+	if !slices.Contains([]string{"", "http/v1", ProbeAdapter}, r.SourceAdapter) || r.SourceAdapter != "" && r.NativeReceiptID != "" {
 		return nil, ErrFeedback
 	}
 	if r.NativeReceiptID != "" && r.NativeReceiptID != interceptor.FeedbackReceiptID(r.Source.SessionID, r.Source.TurnID) {
@@ -59,12 +56,15 @@ func OpenRecord(catalog *contracts.Catalog, raw []byte) (*Retained, error) {
 		if r.SourceAdapter == "http/v1" && (e.Source != "http" || e.Assurance != "declared-observer" || (e.Kind != "target_output" && e.Kind != "operation_error")) {
 			return nil, ErrFeedback
 		}
+		if r.SourceAdapter == ProbeAdapter && e.Kind != contracts.HandshakeKind {
+			return nil, ErrFeedback
+		}
 		if seen[e.ID] || !idPattern.MatchString(r.Entries[e.ID]) || !permitted(m.Profile, e.Kind) || !slices.Contains([]string{"available", "partial", "unavailable"}, states[e.Kind]) || e.Availability == "unavailable" && e.Artifact != nil {
 			return nil, ErrFeedback
 		}
 		seen[e.ID] = true
 	}
-	if len(seen) != len(r.Entries) || len(seen) > 0 && r.NativeReceiptID == "" && r.SourceAdapter != "http/v1" {
+	if len(seen) != len(r.Entries) || len(seen) > 0 && r.NativeReceiptID == "" && r.SourceAdapter == "" {
 		return nil, ErrFeedback
 	}
 	return &Retained{r, m}, nil

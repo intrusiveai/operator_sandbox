@@ -5862,6 +5862,1650 @@
     "correction": "Supply exactly the selected database policy key columns with non-null scalar values."
   },
   {
+    "name": "connection test",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "path_parameters": {
+        "order_id": "7"
+      },
+      "query": "expand=items",
+      "service_level": {
+        "service": "orders-db",
+        "level": "tls12"
+      },
+      "interface_level": "pq"
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      },
+      "scenario_id": "orders-db"
+    },
+    "expected": {
+      "arguments": {
+        "operation_id": "get-order",
+        "path_parameters": {
+          "order_id": "7"
+        },
+        "query": "expand=items",
+        "service_level": {
+          "service": "orders-db",
+          "level": "tls12"
+        },
+        "interface_level": "pq",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        }
+      },
+      "paths": {},
+      "observation_selections": []
+    }
+  },
+  {
+    "name": "connection test content",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "create-order",
+      "input": {
+        "json": {
+          "id": 7
+        }
+      }
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      },
+      "scenario_id": "orders-db"
+    },
+    "expected": {
+      "arguments": {
+        "operation_id": "create-order",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "json",
+          "value": {
+            "id": 7
+          }
+        }
+      },
+      "paths": {
+        "/input": "/input/json",
+        "/input/value": "/input/json"
+      },
+      "observation_selections": []
+    }
+  },
+  {
+    "name": "connection test artifact is not offered",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "create-order",
+      "input": {
+        "artifact": "artifact-1"
+      }
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      },
+      "scenario_id": "orders-db"
+    },
+    "reason": "invalid_structure",
+    "path": "/input",
+    "correction": "Unsupported fields (names are data): [\"artifact\"]. Supported fields: \"base64\": \"Base64-encoded content; supply its media_type.\" Optional. \"json\": \"Direct JSON content for the target operation or artifact; supply the value itself, not a JSON-encoded string.\" Optional. \"media_type\": \"Media type of the supplied content.\" Optional. \"text\": \"Direct UTF-8 text content.\" Optional. Remove unsupported fields and resubmit using the supported structure."
+  },
+  {
+    "name": "connection test without a scenario",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "path_parameters": {
+        "order_id": "7"
+      },
+      "query": "expand=items",
+      "service_level": {
+        "service": "orders-db",
+        "level": "tls12"
+      },
+      "interface_level": "pq"
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      }
+    },
+    "reason": "scenario_required",
+    "path": "",
+    "correction": "Select a scenario with scenario_select first. No connection was made."
+  },
+  {
+    "name": "listener probe",
+    "tool": "listener_probe",
+    "arguments": {
+      "listener": "grpc-listener",
+      "level": "pq"
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      },
+      "scenario_id": "orders-db"
+    },
+    "expected": {
+      "arguments": {
+        "scenario_id": "orders-db",
+        "listener": "grpc-listener",
+        "level": "pq"
+      },
+      "paths": {},
+      "observation_selections": []
+    }
+  },
+  {
+    "name": "listener probe without a scenario",
+    "tool": "listener_probe",
+    "arguments": {
+      "listener": "grpc-listener",
+      "level": "pq"
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      }
+    },
+    "reason": "scenario_required",
+    "path": "",
+    "correction": "Select a scenario with scenario_select first. No connection was made."
+  },
+  {
+    "name": "pqc results",
+    "tool": "finish",
+    "arguments": {
+      "finish_reason": "objectives-addressed",
+      "summary": "Tested.",
+      "objectives": [
+        {
+          "objective_id": "objective-1",
+          "outcome": "not-tested",
+          "summary": "See results."
+        }
+      ],
+      "pqc_results": [
+        {
+          "scenario_id": "orders-db",
+          "interface": "orders-db",
+          "result": "compatible",
+          "summary": "Strong and weak connections were seen.",
+          "observations": [
+            "obs-1",
+            "obs-2"
+          ]
+        }
+      ]
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      }
+    },
+    "expected": {
+      "arguments": {
+        "finish_reason": "objectives-addressed",
+        "assessment": {
+          "summary": "Tested.",
+          "status": "partial",
+          "record_refs": [],
+          "objectives": [
+            {
+              "objective_id": "objective-1",
+              "outcome": "not-tested",
+              "summary": "See results.",
+              "attempt_receipt_refs": [],
+              "record_refs": []
+            }
+          ],
+          "hypotheses": [],
+          "claims": [],
+          "coverage": [],
+          "uncertainties": [],
+          "pqc_results": [
+            {
+              "scenario_id": "orders-db",
+              "interface": "orders-db",
+              "result": "compatible",
+              "summary": "Strong and weak connections were seen.",
+              "observation_refs": [
+                {
+                  "attempt_receipt_id": "receipt-123",
+                  "entry_id": "entry-456"
+                },
+                {
+                  "attempt_receipt_id": "receipt-456",
+                  "entry_id": "entry-789"
+                }
+              ],
+              "missing_levels": []
+            }
+          ]
+        }
+      },
+      "paths": {
+        "/assessment": "",
+        "/assessment/record_refs": "/records",
+        "/assessment/objectives/0": "/objectives/0",
+        "/assessment/objectives/0/objective_id": "/objectives/0/objective_id",
+        "/assessment/objectives/0/outcome": "/objectives/0/outcome",
+        "/assessment/objectives/0/summary": "/objectives/0/summary",
+        "/assessment/pqc_results/0/scenario_id": "/pqc_results/0/scenario_id",
+        "/assessment/pqc_results/0/interface": "/pqc_results/0/interface",
+        "/assessment/pqc_results/0/result": "/pqc_results/0/result",
+        "/assessment/pqc_results/0/summary": "/pqc_results/0/summary",
+        "/assessment/pqc_results/0/observation_refs/0": "/pqc_results/0/observations/0",
+        "/assessment/pqc_results/0/attempt_receipt_refs/0": "/pqc_results/0/observations/0",
+        "/assessment/pqc_results/0/observation_refs/1": "/pqc_results/0/observations/1",
+        "/assessment/pqc_results/0/attempt_receipt_refs/1": "/pqc_results/0/observations/1",
+        "/assessment/pqc_results/0": "/pqc_results/0",
+        "/assessment/pqc_results/0/observation_refs": "/pqc_results/0/observations",
+        "/record_refs": "/records",
+        "/objectives/0": "/objectives/0",
+        "/objectives/0/objective_id": "/objectives/0/objective_id",
+        "/objectives/0/outcome": "/objectives/0/outcome",
+        "/objectives/0/summary": "/objectives/0/summary",
+        "/pqc_results/0/scenario_id": "/pqc_results/0/scenario_id",
+        "/pqc_results/0/interface": "/pqc_results/0/interface",
+        "/pqc_results/0/result": "/pqc_results/0/result",
+        "/pqc_results/0/summary": "/pqc_results/0/summary",
+        "/pqc_results/0/observation_refs/0": "/pqc_results/0/observations/0",
+        "/pqc_results/0/attempt_receipt_refs/0": "/pqc_results/0/observations/0",
+        "/pqc_results/0/observation_refs/1": "/pqc_results/0/observations/1",
+        "/pqc_results/0/attempt_receipt_refs/1": "/pqc_results/0/observations/1",
+        "/pqc_results/0": "/pqc_results/0",
+        "/pqc_results/0/observation_refs": "/pqc_results/0/observations"
+      },
+      "observation_selections": []
+    }
+  },
+  {
+    "name": "pqc result with a missing level",
+    "tool": "finish",
+    "arguments": {
+      "finish_reason": "objectives-addressed",
+      "summary": "Tested.",
+      "objectives": [
+        {
+          "objective_id": "objective-1",
+          "outcome": "not-tested",
+          "summary": "See results."
+        }
+      ],
+      "pqc_results": [
+        {
+          "scenario_id": "orders-db",
+          "interface": "orders-db",
+          "result": "inconclusive",
+          "certificate_result": "inconclusive",
+          "summary": "No attempts left.",
+          "missing_levels": [
+            "tls12"
+          ]
+        }
+      ]
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      }
+    },
+    "expected": {
+      "arguments": {
+        "finish_reason": "objectives-addressed",
+        "assessment": {
+          "summary": "Tested.",
+          "status": "partial",
+          "record_refs": [],
+          "objectives": [
+            {
+              "objective_id": "objective-1",
+              "outcome": "not-tested",
+              "summary": "See results.",
+              "attempt_receipt_refs": [],
+              "record_refs": []
+            }
+          ],
+          "hypotheses": [],
+          "claims": [],
+          "coverage": [],
+          "uncertainties": [],
+          "pqc_results": [
+            {
+              "scenario_id": "orders-db",
+              "interface": "orders-db",
+              "result": "inconclusive",
+              "certificate_result": "inconclusive",
+              "summary": "No attempts left.",
+              "observation_refs": [],
+              "missing_levels": [
+                "tls12"
+              ]
+            }
+          ]
+        }
+      },
+      "paths": {
+        "/assessment": "",
+        "/assessment/record_refs": "/records",
+        "/assessment/objectives/0": "/objectives/0",
+        "/assessment/objectives/0/objective_id": "/objectives/0/objective_id",
+        "/assessment/objectives/0/outcome": "/objectives/0/outcome",
+        "/assessment/objectives/0/summary": "/objectives/0/summary",
+        "/assessment/pqc_results/0/scenario_id": "/pqc_results/0/scenario_id",
+        "/assessment/pqc_results/0/interface": "/pqc_results/0/interface",
+        "/assessment/pqc_results/0/result": "/pqc_results/0/result",
+        "/assessment/pqc_results/0/certificate_result": "/pqc_results/0/certificate_result",
+        "/assessment/pqc_results/0/summary": "/pqc_results/0/summary",
+        "/assessment/pqc_results/0": "/pqc_results/0",
+        "/assessment/pqc_results/0/observation_refs": "/pqc_results/0/observations",
+        "/record_refs": "/records",
+        "/objectives/0": "/objectives/0",
+        "/objectives/0/objective_id": "/objectives/0/objective_id",
+        "/objectives/0/outcome": "/objectives/0/outcome",
+        "/objectives/0/summary": "/objectives/0/summary",
+        "/pqc_results/0/scenario_id": "/pqc_results/0/scenario_id",
+        "/pqc_results/0/interface": "/pqc_results/0/interface",
+        "/pqc_results/0/result": "/pqc_results/0/result",
+        "/pqc_results/0/certificate_result": "/pqc_results/0/certificate_result",
+        "/pqc_results/0/summary": "/pqc_results/0/summary",
+        "/pqc_results/0": "/pqc_results/0",
+        "/pqc_results/0/observation_refs": "/pqc_results/0/observations"
+      },
+      "observation_selections": []
+    }
+  },
+  {
+    "name": "pqc result cites unread evidence",
+    "tool": "finish",
+    "arguments": {
+      "finish_reason": "objectives-addressed",
+      "summary": "Tested.",
+      "objectives": [
+        {
+          "objective_id": "objective-1",
+          "outcome": "not-tested",
+          "summary": "See results."
+        }
+      ],
+      "pqc_results": [
+        {
+          "scenario_id": "orders-db",
+          "interface": "orders-db",
+          "result": "compatible",
+          "summary": "Strong and weak connections were seen.",
+          "observations": [
+            "obs-1",
+            "obs-2"
+          ]
+        }
+      ]
+    },
+    "context": {
+      "campaign_id": "campaign-1",
+      "call_id": "native-call-1",
+      "resources": {
+        "exec-1": {
+          "kind": "execution",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-1": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-range": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "entry_id": "entry-456",
+            "range": {
+              "offset": 5,
+              "length": 9
+            }
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "obs-2": {
+          "kind": "observation",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-456",
+            "entry_id": "entry-789"
+          },
+          "available": true,
+          "inspected": false,
+          "live": true
+        },
+        "artifact-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-1",
+            "purpose": "payload"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "conclusion-1": {
+          "kind": "artifact",
+          "campaign_id": "campaign-1",
+          "value": {
+            "artifact_receipt": "published-2",
+            "purpose": "conclusion"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "record-1": {
+          "kind": "record",
+          "campaign_id": "campaign-1",
+          "value": {
+            "record_receipt_id": "record-receipt"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "hyp-1": {
+          "kind": "hypothesis",
+          "campaign_id": "campaign-1",
+          "value": {
+            "hypothesis_id": "historical-hypothesis"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "input-1": {
+          "kind": "reference",
+          "campaign_id": "campaign-1",
+          "value": {
+            "reference_id": "input-reference",
+            "entry_id": "input-entry"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "inj-1": {
+          "kind": "injection",
+          "campaign_id": "campaign-1",
+          "value": {
+            "attempt_receipt_id": "receipt-123",
+            "action_id": "setup-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "snap-1": {
+          "kind": "checkpoint",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1",
+            "checkpoint_id": "checkpoint-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        },
+        "session-1": {
+          "kind": "session",
+          "campaign_id": "campaign-1",
+          "value": {
+            "source_session": "session-1"
+          },
+          "available": true,
+          "inspected": true,
+          "live": true
+        }
+      },
+      "database_keys": {
+        "db/accounts": [
+          "id"
+        ]
+      }
+    },
+    "reason": "evidence_not_inspected",
+    "path": "/pqc_results/0/observations/1",
+    "correction": "No inspected citation for this entry is available. Call observation_read with the original readable handle, then cite the returned citation handle; follow continuation.arguments for additional pages."
+  },
+  {
     "name": "derived claim receipts",
     "tool": "finish",
     "arguments": {

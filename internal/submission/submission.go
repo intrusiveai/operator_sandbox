@@ -193,22 +193,6 @@ func (p *Prepared) Save(ctx context.Context, directory string) error {
 	if p == nil || !filepath.IsAbs(directory) || filepath.Clean(directory) != directory {
 		return ErrSubmission
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if err := os.Mkdir(directory, 0700); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(directory)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	for _, name := range []string{"input", "input/artifacts"} {
-		if err := root.Mkdir(name, 0700); err != nil {
-			return err
-		}
-	}
 	files := map[string][]byte{"input/scenario-bundle.json": p.bundle, "input/capabilities.json": p.authoring.PublicJSON(), "input/" + ArtifactName(p.receipt.NativeDigest) + ".json": p.authoring.NativeJSON()}
 	for digest, raw := range p.artifacts {
 		files["input/artifacts/"+ArtifactName(digest)] = raw
@@ -223,50 +207,8 @@ func (p *Prepared) Save(ctx context.Context, directory string) error {
 		return err
 	}
 	files["input/provenance.json"] = provenance
-	for name, raw := range files {
-		if err := write(ctx, root, name, raw); err != nil {
-			return err
-		}
-	}
-	for _, name := range []string{"input/artifacts", "input", "."} {
-		if err := syncDir(root, name); err != nil {
-			return err
-		}
-	}
-	if err := write(ctx, root, "run.json", receipt); err != nil {
-		return err
-	}
-	if err := syncDir(root, "."); err != nil {
-		return err
-	}
-	parent, err := os.Open(filepath.Dir(directory))
-	if err != nil {
-		return err
-	}
-	defer parent.Close()
-	return parent.Sync()
-}
-
-func write(ctx context.Context, root *os.Root, name string, raw []byte) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(raw)
-	if err == nil {
-		err = f.Sync()
-	}
-	return errors.Join(err, f.Close())
-}
-func syncDir(root *os.Root, name string) error {
-	f, err := root.Open(name)
-	if err != nil {
-		return err
-	}
-	return errors.Join(f.Sync(), f.Close())
+	files["run.json"] = receipt
+	return staging.SaveDirectory(ctx, directory, []string{"input", "input/artifacts"}, files, "run.json")
 }
 
 // Load revalidates every input, the independent installed contract pin and all

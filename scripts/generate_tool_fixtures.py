@@ -5,17 +5,22 @@ import json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]/'schemas'
 branches=json.loads((ROOT/'model-tool-arguments.schema.json').read_text())['oneOf']
-operations=[o['name'] for o in json.loads((ROOT/'operations.json').read_text())['operations']]
+# Only a pqc-testing campaign permits connection probes.
+operations=[o['name'] for o in json.loads((ROOT/'operations.json').read_text())['operations'] if o['name']!='engine.connection_probe']
+pqc=['engine.attempt_execute','engine.connection_probe','engine.diagnostic_report','engine.finish','engine.model_generate','engine.observation_read','engine.record_append']
 codecs=['openai-chat-text-tools-v1','openai-responses-text-tools-v1','anthropic-messages-text-tools-v1','bedrock-converse-text-tools-v1','gemini-text-tools-v1']
 cases=[]
 for codec in codecs:
- for label,enabled in [('all',operations),('local-only',[]),('no-injection',[o for o in operations if o!='engine.injection_delete']),('incomplete-upload',[o for o in operations if o!='engine.artifact_commit'])]:
+ for label,enabled in [('all',operations),('local-only',[]),('no-injection',[o for o in operations if o!='engine.injection_delete']),('incomplete-upload',[o for o in operations if o!='engine.artifact_commit']),('pqc-testing',pqc)]:
     tools=[];names=[];functions=[]
     for b in branches:
         if not set(b['x-operator-required-operations']).issubset(enabled):continue
+        if set(b.get('x-operator-excluded-operations',())).intersection(enabled):continue
         name=b['properties']['name']['const'];names.append(name);parameters=b.get('x-operator-provider-parameters',b['properties']['arguments']);description=b['description']
         if codec in codecs[:3]:parameters=b.get('x-operator-object-root-parameters',parameters)
         parameters=deepcopy(parameters)
+        for field,rule in b.get('x-operator-conditional-properties',{}).items():
+            if rule['required_operation'] in enabled:parameters['properties'][field]=rule['schema'];parameters['required'].append(field)
         if name=='attempt_execute' and 'engine.injection_delete' not in enabled:
             for field in ('setup','injection','retain_injections'):parameters['properties'].pop(field,None)
             if 'allOf' in parameters:parameters['allOf']=[rule for rule in parameters['allOf'] if 'setup' not in rule.get('if',{}).get('properties',{})]
@@ -44,6 +49,18 @@ def arg(name,tool,value,valid=True,object_root_valid=None):
     case=dict(name=name,mode='arguments',tool=tool,arguments=deepcopy(value),valid=valid)
     if object_root_valid is not None:case['object_root_valid']=valid
     cases.append(case)
+test=dict(operation_id='get-order')
+arg('connection test at default levels','connection_test',test)
+arg('connection test at chosen levels','connection_test',dict(test,path_parameters=dict(order_id='7'),query='expand=items',service_level=dict(service='orders-db',level='tls12'),interface_level='pq'))
+arg('connection test with content','connection_test',dict(test,input=dict(json={'a':1})))
+arg('connection test with two contents','connection_test',dict(test,input=dict(json=1,text='x')),False)
+arg('connection test level without service','connection_test',dict(test,service_level=dict(level='tls12')),False)
+arg('connection test path traversal','connection_test',dict(test,path_parameters=dict(order_id='..')),False)
+arg('connection test query with fragment','connection_test',dict(test,query='a=1#b'),False)
+arg('connection test setup is not offered','connection_test',dict(test,setup=[]),False)
+arg('connection test repeats no scenario','connection_test',dict(test,scenario_id='orders-db'),False)
+arg('listener probe','listener_probe',dict(listener='grpc-listener',level='pq'))
+arg('listener probe needs a level','listener_probe',dict(listener='grpc-listener'),False)
 arg('bounded reference','reference_read',dict(reference='ref-1',offset=0,max_bytes=262144))
 arg('read defaults','observation_read',dict(observation='obs-1'))
 arg('no arbitrary path','reference_read',dict(path='/etc/passwd'),False)

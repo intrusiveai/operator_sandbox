@@ -67,7 +67,8 @@
         "succeeded",
         "failed",
         "unknown"
-      ]
+      ],
+      "description": "With status completed, failed means the invocation ended without a usable connection, or while a simulated service ran at a changed encryption level. The attempt itself is a finished test; read its transport_handshake feedback."
     },
     "cleanup_state": {
       "enum": [
@@ -128,7 +129,8 @@
             "observation.read",
             "observation.content.read",
             "injection.delete",
-            "http.invoke"
+            "http.invoke",
+            "connection.probe"
           ]
         },
         "attempt_allowance_ms": {
@@ -239,7 +241,10 @@
             "const": "attempted"
           },
           "invocation_state": {
-            "const": "succeeded"
+            "enum": [
+              "succeeded",
+              "failed"
+            ]
           },
           "cleanup_state": {
             "enum": [

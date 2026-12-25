@@ -12,12 +12,14 @@
         "native_observation_selection": {
           "mode": "selected",
           "kinds": [
-            "target_output"
+            "target_output",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -42,6 +44,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -59,12 +65,14 @@
         "native_observation_selection": {
           "mode": "selected",
           "kinds": [
-            "target_output"
+            "target_output",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -89,6 +97,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -106,12 +118,14 @@
         "native_observation_selection": {
           "mode": "selected",
           "kinds": [
-            "target_output"
+            "target_output",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -136,6 +150,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -153,12 +171,14 @@
         "native_observation_selection": {
           "mode": "selected",
           "kinds": [
-            "target_output"
+            "target_output",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -183,6 +203,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -202,14 +226,16 @@
           "kinds": [
             "target_output",
             "operation_error",
-            "injection_delivery"
+            "injection_delivery",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
           "target_output",
           "operation_error",
-          "injection_delivery"
+          "injection_delivery",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "diagnostic",
@@ -232,6 +258,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -251,14 +281,16 @@
           "kinds": [
             "target_output",
             "operation_error",
-            "injection_delivery"
+            "injection_delivery",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
           "target_output",
           "operation_error",
-          "injection_delivery"
+          "injection_delivery",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "diagnostic",
@@ -281,6 +313,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -298,12 +334,14 @@
         "native_observation_selection": {
           "mode": "selected",
           "kinds": [
-            "target_output"
+            "target_output",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -328,6 +366,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -347,14 +389,16 @@
           "kinds": [
             "target_output",
             "operation_error",
-            "injection_delivery"
+            "injection_delivery",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
           "target_output",
           "operation_error",
-          "injection_delivery"
+          "injection_delivery",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "diagnostic",
@@ -377,6 +421,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -397,7 +445,8 @@
             "target_output",
             "operation_error",
             "injection_delivery",
-            "oracle_outcome"
+            "oracle_outcome",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
@@ -405,7 +454,8 @@
           "target_output",
           "operation_error",
           "injection_delivery",
-          "oracle_outcome"
+          "oracle_outcome",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "oracle-assisted",
@@ -427,6 +477,10 @@
             {
               "kind": "oracle_outcome",
               "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -447,12 +501,14 @@
         "native_observation_selection": {
           "mode": "selected",
           "kinds": [
-            "target_output"
+            "target_output",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -477,6 +533,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -507,7 +567,8 @@
         "allowed_kinds": [
           "target_output",
           "operation_error",
-          "injection_delivery"
+          "injection_delivery",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "diagnostic",
@@ -532,6 +593,11 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "not_requested",
+              "reason": "selection"
             }
           ],
           "entries": []
@@ -561,7 +627,8 @@
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -586,6 +653,11 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "not_requested",
+              "reason": "selection"
             }
           ],
           "entries": []
@@ -609,7 +681,8 @@
         "native_observation_selection": null,
         "collect_native_feedback": false,
         "allowed_kinds": [
-          "target_output"
+          "target_output",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "black-box",
@@ -635,6 +708,11 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "not_requested",
+              "reason": "selection"
             }
           ],
           "entries": []
@@ -655,14 +733,16 @@
           "kinds": [
             "target_output",
             "operation_error",
-            "injection_delivery"
+            "injection_delivery",
+            "transport_handshake"
           ]
         },
         "collect_native_feedback": true,
         "allowed_kinds": [
           "target_output",
           "operation_error",
-          "injection_delivery"
+          "injection_delivery",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "diagnostic",
@@ -685,6 +765,10 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -737,6 +821,11 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "withheld",
+              "reason": "effective_feedback_policy"
             }
           ],
           "entries": []
@@ -779,6 +868,11 @@
               "kind": "oracle_outcome",
               "state": "withheld",
               "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "withheld",
+              "reason": "effective_feedback_policy"
             }
           ],
           "entries": []
@@ -816,7 +910,8 @@
           "target_output",
           "operation_error",
           "injection_delivery",
-          "oracle_outcome"
+          "oracle_outcome",
+          "transport_handshake"
         ],
         "feedback": {
           "profile": "oracle-assisted",
@@ -837,6 +932,70 @@
             },
             {
               "kind": "oracle_outcome",
+              "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "not_requested",
+              "reason": "selection"
+            }
+          ],
+          "entries": []
+        }
+      }
+    },
+    {
+      "name": "black-box-handshakes-only",
+      "input": {
+        "native_profile": "black-box",
+        "requested_profile": "black-box",
+        "observation_selection": {
+          "mode": "selected",
+          "kinds": [
+            "transport_handshake"
+          ]
+        }
+      },
+      "expected": {
+        "native_attempt_profile": "black-box",
+        "native_observation_selection": {
+          "mode": "selected",
+          "kinds": [
+            "transport_handshake"
+          ]
+        },
+        "collect_native_feedback": true,
+        "allowed_kinds": [
+          "target_output",
+          "transport_handshake"
+        ],
+        "feedback": {
+          "profile": "black-box",
+          "collection_state": "complete",
+          "boundary": "invocation-completed",
+          "categories": [
+            {
+              "kind": "target_output",
+              "state": "not_requested",
+              "reason": "selection"
+            },
+            {
+              "kind": "operation_error",
+              "state": "withheld",
+              "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "injection_delivery",
+              "state": "withheld",
+              "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "oracle_outcome",
+              "state": "withheld",
+              "reason": "effective_feedback_policy"
+            },
+            {
+              "kind": "transport_handshake",
               "state": "empty"
             }
           ],

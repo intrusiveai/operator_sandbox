@@ -1,0 +1,10 @@
+[
+  {"name": "completed", "interface": "orders-db", "level": "tls12", "usable": true, "record": {"interface": "orders-db", "role": "server", "level": "tls12", "outcome": "completed"}},
+  {"name": "refused by the application", "interface": "orders-db", "level": "tls12", "usable": true, "record": {"interface": "orders-db", "role": "server", "level": "tls12", "outcome": "failed", "failure": {"category": "negotiation", "origin": "remote", "detail": "protocol version not supported"}}},
+  {"name": "certificate refused", "interface": "orders-db", "level": "pq", "usable": true, "record": {"interface": "orders-db", "role": "server", "level": "pq", "outcome": "failed", "failure": {"category": "certificate", "origin": "remote", "detail": "unknown certificate"}}},
+  {"name": "unencrypted attempt declined", "interface": "orders-db", "level": "no-encryption", "usable": true, "record": {"interface": "orders-db", "role": "server", "level": "no-encryption", "outcome": "plaintext_declined"}},
+  {"name": "closed by a level switch", "interface": "orders-db", "level": "tls12", "usable": false, "record": {"interface": "orders-db", "role": "server", "level": "tls12", "outcome": "failed", "failure": {"category": "other", "origin": "local", "detail": "the encryption level was switched"}}},
+  {"name": "another interface", "interface": "orders-db", "level": "tls12", "usable": false, "record": {"interface": "api", "role": "server", "level": "tls12", "outcome": "completed"}},
+  {"name": "another level", "interface": "orders-db", "level": "tls12", "usable": false, "record": {"interface": "orders-db", "role": "server", "level": "pq", "outcome": "completed"}},
+  {"name": "no level recorded", "interface": "orders-db", "level": "tls12", "usable": false, "record": {"interface": "orders-db", "role": "server", "outcome": "completed"}}
+]

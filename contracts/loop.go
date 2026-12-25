@@ -302,9 +302,14 @@ func (l *HarnessLoop) SettleRead(actual int64) (bool, error) {
 	}
 	return novel, nil
 }
+
+// experimentTool reports whether a tool's completed call is a target experiment.
+func experimentTool(name string) bool {
+	return AttemptOperation("engine." + NativeTool(strings.TrimPrefix(name, "engine.")))
+}
 func (l *HarnessLoop) ExperimentCompleted(receiptID string) (bool, error) {
 	s := &l.state
-	if s.Mode == "closed" || s.Phase != "batch" || strings.TrimPrefix(s.ActiveTool, "engine.") != "attempt_execute" || !attemptIDPattern.MatchString(receiptID) {
+	if s.Mode == "closed" || s.Phase != "batch" || !experimentTool(s.ActiveTool) || !attemptIDPattern.MatchString(receiptID) {
 		return false, ErrProtocol
 	}
 	novel := !l.experiments[receiptID]

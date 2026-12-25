@@ -63,6 +63,14 @@
         "$ref": "urn:operator:schema:assessment-common:v1alpha1#/$defs/uncertainty"
       }
     },
+    "pqc_results": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "$ref": "urn:operator:schema:assessment-common:v1alpha1#/$defs/pqc_result"
+      }
+    },
     "record_refs": {
       "type": "array",
       "maxItems": 256,

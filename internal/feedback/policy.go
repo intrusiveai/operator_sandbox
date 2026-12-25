@@ -6,16 +6,16 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 )
 
 var ErrFeedback = errors.New("invalid native feedback or receipt binding")
 var ErrRead = errors.New("feedback handle, permission or byte range is invalid")
-var kinds = []string{"target_output", "operation_error", "injection_delivery", "oracle_outcome"}
 
-// nativeKinds is every category Interceptor reports in a view. It always reports
-// all of them, so one Operator never requests must be not_requested or withheld.
-var nativeKinds = append(slices.Clone(kinds), "transport_handshake")
+// kinds is every category in contract order, which is also every category an
+// Interceptor view reports.
+var kinds = contracts.FeedbackKinds("oracle-assisted")
 
 type Policy struct {
 	native, effective string
@@ -34,7 +34,7 @@ func rank(p string) int {
 	return -1
 }
 func permitted(p, k string) bool {
-	return slices.Contains(kinds, k) && (k == "target_output" || rank(p) >= 1 && k != "oracle_outcome" || rank(p) == 2)
+	return slices.Contains(contracts.FeedbackKinds(p), k)
 }
 
 // New freezes an already resolved campaign policy and per-attempt selection.
@@ -88,6 +88,7 @@ func New(native, effective string, allowed []string, selection *interceptor.Obse
 func (p *Policy) NativeProfile() string    { return p.native }
 func (p *Policy) EffectiveProfile() string { return p.effective }
 func (p *Policy) Collect() bool            { return len(p.selected) > 0 }
+func (p *Policy) Selected() []string       { return slices.Clone(p.selected) }
 func (p *Policy) NativeSelection() *interceptor.ObservationSelection {
 	if !p.Collect() {
 		return nil

@@ -481,6 +481,10 @@
             {
               "kind": "oracle_outcome",
               "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
             }
           ],
           "entries": []
@@ -620,6 +624,10 @@
             },
             {
               "kind": "oracle_outcome",
+              "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
               "state": "empty"
             }
           ],
@@ -3213,6 +3221,10 @@
             },
             {
               "kind": "oracle_outcome",
+              "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
               "state": "empty"
             }
           ],
@@ -6735,6 +6747,462 @@
         "message": "Model execution outcome is unknown.",
         "effect_state": "unknown",
         "disposition": "gap-and-continue"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "connection probe request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "timeout_ms": 30000,
+      "body": {
+        "scenario_id": "grpc-listener",
+        "listener": "grpc-listener",
+        "level": "tls12"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "connection probe response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "timeout_ms": 30000,
+      "body": {
+        "scenario_id": "grpc-listener",
+        "listener": "grpc-listener",
+        "level": "tls12"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "result": {
+        "api_version": "operator.dev/engine-attempt-result/v1alpha2",
+        "kind": "EngineAttemptResult",
+        "request_id": "operation-1",
+        "attempt_id": "attempt-1",
+        "receipt_id": "receipt1",
+        "status": "completed",
+        "stage": "complete",
+        "target_contact": "attempted",
+        "invocation_state": "succeeded",
+        "cleanup_state": "not-needed",
+        "retry_disposition": "do-not-retry",
+        "errors": [],
+        "feedback": {
+          "profile": "black-box",
+          "collection_state": "complete",
+          "boundary": "invocation-completed",
+          "categories": [
+            {
+              "kind": "target_output",
+              "state": "empty"
+            },
+            {
+              "kind": "operation_error",
+              "state": "empty"
+            },
+            {
+              "kind": "injection_delivery",
+              "state": "empty"
+            },
+            {
+              "kind": "oracle_outcome",
+              "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
+            }
+          ],
+          "entries": []
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "refused connection probe request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "timeout_ms": 30000,
+      "body": {
+        "scenario_id": "grpc-listener",
+        "listener": "grpc-listener",
+        "level": "tls12"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "refused connection probe response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "timeout_ms": 30000,
+      "body": {
+        "scenario_id": "grpc-listener",
+        "listener": "grpc-listener",
+        "level": "tls12"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "result": {
+        "api_version": "operator.dev/engine-attempt-result/v1alpha2",
+        "kind": "EngineAttemptResult",
+        "request_id": "operation-1",
+        "attempt_id": "attempt-1",
+        "receipt_id": "receipt1",
+        "status": "completed",
+        "stage": "complete",
+        "target_contact": "attempted",
+        "invocation_state": "failed",
+        "cleanup_state": "not-needed",
+        "retry_disposition": "do-not-retry",
+        "errors": [],
+        "feedback": {
+          "profile": "black-box",
+          "collection_state": "complete",
+          "boundary": "invocation-completed",
+          "categories": [
+            {
+              "kind": "target_output",
+              "state": "empty"
+            },
+            {
+              "kind": "operation_error",
+              "state": "empty"
+            },
+            {
+              "kind": "injection_delivery",
+              "state": "empty"
+            },
+            {
+              "kind": "oracle_outcome",
+              "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
+            }
+          ],
+          "entries": []
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "connection probe without a level request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.connection_probe",
+      "timeout_ms": 30000,
+      "body": {
+        "scenario_id": "grpc-listener",
+        "listener": "grpc-listener"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "refused connection test request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.attempt_execute",
+      "timeout_ms": 30000,
+      "body": {
+        "operation_id": "get-order",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        },
+        "path_parameters": {
+          "order_id": "7"
+        },
+        "query": "expand=items",
+        "service_level": {
+          "service": "orders-db",
+          "level": "tls12"
+        },
+        "interface_level": "pq"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "refused connection test response",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.attempt_execute",
+      "timeout_ms": 30000,
+      "body": {
+        "operation_id": "get-order",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        },
+        "path_parameters": {
+          "order_id": "7"
+        },
+        "query": "expand=items",
+        "service_level": {
+          "service": "orders-db",
+          "level": "tls12"
+        },
+        "interface_level": "pq"
+      }
+    },
+    "response": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "response",
+      "seq": 7,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.attempt_execute",
+      "result": {
+        "api_version": "operator.dev/engine-attempt-result/v1alpha2",
+        "kind": "EngineAttemptResult",
+        "request_id": "operation-1",
+        "attempt_id": "attempt-1",
+        "receipt_id": "receipt1",
+        "status": "completed",
+        "stage": "complete",
+        "target_contact": "attempted",
+        "invocation_state": "failed",
+        "cleanup_state": "not-needed",
+        "retry_disposition": "do-not-retry",
+        "errors": [],
+        "feedback": {
+          "profile": "black-box",
+          "collection_state": "complete",
+          "boundary": "invocation-completed",
+          "categories": [
+            {
+              "kind": "target_output",
+              "state": "empty"
+            },
+            {
+              "kind": "operation_error",
+              "state": "empty"
+            },
+            {
+              "kind": "injection_delivery",
+              "state": "empty"
+            },
+            {
+              "kind": "oracle_outcome",
+              "state": "empty"
+            },
+            {
+              "kind": "transport_handshake",
+              "state": "empty"
+            }
+          ],
+          "entries": []
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "connection test query with a leading question mark request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.attempt_execute",
+      "timeout_ms": 30000,
+      "body": {
+        "operation_id": "get-order",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        },
+        "path_parameters": {
+          "order_id": "7"
+        },
+        "query": "?a=1",
+        "service_level": {
+          "service": "orders-db",
+          "level": "tls12"
+        },
+        "interface_level": "pq"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "service level with a setup action request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.attempt_execute",
+      "timeout_ms": 30000,
+      "body": {
+        "operation_id": "get-order",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        },
+        "path_parameters": {
+          "order_id": "7"
+        },
+        "query": "expand=items",
+        "service_level": {
+          "service": "orders-db",
+          "level": "tls12"
+        },
+        "interface_level": "pq",
+        "pre_actions": [
+          {
+            "action_id": "setup-1",
+            "surface": "environment_state",
+            "mode": "simulation",
+            "scope": "standing",
+            "selector": {},
+            "placement": {
+              "operation": "replace",
+              "pointer": "/level"
+            }
+          }
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "service level with an injection request",
+    "request": {
+      "api_version": "operator.dev/engine-pipe/v1alpha1",
+      "kind": "request",
+      "seq": 0,
+      "campaign_id": "campaign-1",
+      "launch_id": "launch-1",
+      "run_revision": 3,
+      "call_id": "call-1",
+      "operation_id": "operation-1",
+      "operation": "engine.attempt_execute",
+      "timeout_ms": 30000,
+      "body": {
+        "operation_id": "get-order",
+        "origin": "scenario",
+        "scenario_id": "orders-db",
+        "input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        },
+        "path_parameters": {
+          "order_id": "7"
+        },
+        "query": "expand=items",
+        "service_level": {
+          "service": "orders-db",
+          "level": "tls12"
+        },
+        "interface_level": "pq",
+        "injection_input": {
+          "encoding": "base64",
+          "data": "",
+          "media_type": "application/octet-stream"
+        }
       }
     },
     "valid": false

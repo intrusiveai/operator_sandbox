@@ -400,6 +400,62 @@
         "record_refs"
       ]
     },
+    "pqc_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenario_id": {
+          "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
+        },
+        "interface": {
+          "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
+        },
+        "result": {
+          "enum": [
+            "not-compatible",
+            "compatible",
+            "enforced",
+            "inconclusive"
+          ]
+        },
+        "certificate_result": {
+          "enum": [
+            "not-compatible",
+            "compatible",
+            "enforced",
+            "inconclusive"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "observation_refs": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "urn:operator:schema:assessment-common:v1alpha1#/$defs/observation_ref"
+          }
+        },
+        "missing_levels": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
+          }
+        }
+      },
+      "required": [
+        "scenario_id",
+        "interface",
+        "result",
+        "summary",
+        "observation_refs",
+        "missing_levels"
+      ]
+    },
     "record_kind": {
       "enum": [
         "hypothesis",

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:engine-connection-probe-request:v1alpha1",
+  "description": "One TLS handshake with one declared application listener at one declared encryption level. No application data is sent. Recorded and counted as an attempt; the result is an engine attempt result whose transport_handshake feedback holds the record. A failed handshake is a completed probe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_id",
+    "listener",
+    "level"
+  ],
+  "properties": {
+    "scenario_id": {
+      "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id",
+      "description": "Submitted scenario this probe belongs to."
+    },
+    "listener": {
+      "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id",
+      "description": "Declared application listener to connect to."
+    },
+    "level": {
+      "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id",
+      "description": "One of that listener's declared encryption levels."
+    }
+  }
+}

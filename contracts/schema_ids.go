@@ -29,6 +29,8 @@ const EngineAttemptResultSchema = "urn:operator:schema:engine-attempt-result:v1a
 
 const EngineConclusionSchema = "urn:operator:schema:engine-conclusion:v1alpha2"
 
+const EngineConnectionProbeRequestSchema = "urn:operator:schema:engine-connection-probe-request:v1alpha1"
+
 const EngineContextSchema = "urn:operator:schema:engine-context:v1alpha1"
 
 const EngineDiagnosticReportRequestSchema = "urn:operator:schema:engine-diagnostic-report-request:v1alpha1"

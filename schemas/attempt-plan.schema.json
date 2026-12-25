@@ -17,7 +17,6 @@
     "payload",
     "generator",
     "pre_actions",
-    "invocation",
     "cleanup"
   ],
   "properties": {
@@ -163,6 +162,42 @@
         "caller_principal_id": {
           "$ref": "#/$defs/id",
           "description": "Only when explicitly exposed by the effective target contract; never inferred."
+        },
+        "path_parameters": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            }
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          }
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192,
+          "pattern": "^[^?#\\x00-\\x20\\x7f][^#\\x00-\\x20\\x7f]*$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
+        },
+        "interface_level": {
+          "$ref": "#/$defs/id"
         }
       }
     },
@@ -182,6 +217,23 @@
     "observation_selection": {
       "$ref": "urn:operator:schema:observation-selection:v1alpha1",
       "description": "Omission means all-permitted; profile and host policy still limit feedback."
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "listener",
+        "level"
+      ],
+      "properties": {
+        "listener": {
+          "$ref": "#/$defs/id"
+        },
+        "level": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "description": "One handshake with one declared application listener. Replaces the invocation."
     }
   },
   "allOf": [
@@ -995,5 +1047,22 @@
         }
       }
     }
-  }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "invocation"
+      ]
+    },
+    {
+      "required": [
+        "probe"
+      ],
+      "properties": {
+        "pre_actions": {
+          "maxItems": 0
+        }
+      }
+    }
+  ]
 }

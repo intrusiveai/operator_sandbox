@@ -12,9 +12,8 @@ the selected permitted kinds.
 `VerifyView` checks the native typed hash, original campaign/session/attempt/turn,
 context digest, session revision, capture window and closed feedback vocabulary.
 Native JSON integer and hash rules remain separate from shared JCS rules.
-Interceptor reports a category for every kind it knows in every view. A kind that
-Operator does not project, currently `transport_handshake`, is accepted only when
-the view says it was withheld or not requested.
+Interceptor reports a category for every kind it knows in every view. An unknown
+kind is rejected.
 `Assembly` verifies bounded sequential chunks and the complete artifact hash
 before making bytes available.
 
@@ -45,6 +44,19 @@ a Go overlay against Interceptor's `internal/adaptive` package at commit
 changes; the capture's adaptive contract/digest sources were unchanged. The
 fixture includes a native event sequence above the shared safe-integer limit.
 The overlay creates no Interceptor repository changes.
+
+## Handshake records
+
+A `transport_handshake` entry holds every handshake of one invocation as a JSON array;
+every other kind is an object. It is permitted in every feedback profile. The
+projection passes on the documented record fields and leaves out Interceptor's
+`operation_id`. In `level_source` it replaces a native injection ID with the submitted
+action ID, or with `operator-restore` for a switch that Operator made to return a
+service to its default. A category that says recording failed stays `unavailable`;
+it MUST NOT read as "no handshake".
+
+A listener probe has no invocation and so no native view. Operator builds the same
+entry from the record the probe returned and publishes it in the probe's receipt.
 
 ## PostgreSQL outcomes
 

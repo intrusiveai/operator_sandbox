@@ -168,10 +168,11 @@ func normalizeAssessmentCollections(c map[string]any) {
 			c[key] = []any{}
 		}
 	}
-	for _, field := range []string{"objectives", "hypotheses", "claims", "coverage", "uncertainties"} {
-		for _, item := range c[field].([]any) {
+	for _, field := range []string{"objectives", "hypotheses", "claims", "coverage", "uncertainties", "pqc_results"} {
+		items, _ := c[field].([]any)
+		for _, item := range items {
 			entry := item.(map[string]any)
-			fields := map[string][]string{"objectives": {"attempt_receipt_refs", "record_refs"}, "hypotheses": {"objective_refs", "attempt_receipt_refs", "record_refs"}, "claims": {"attempt_receipt_refs", "observation_refs", "uncertainty_refs"}, "coverage": {"attempt_receipt_refs"}, "uncertainties": {"observation_refs", "input_refs", "record_refs"}}[field]
+			fields := map[string][]string{"objectives": {"attempt_receipt_refs", "record_refs"}, "hypotheses": {"objective_refs", "attempt_receipt_refs", "record_refs"}, "claims": {"attempt_receipt_refs", "observation_refs", "uncertainty_refs"}, "coverage": {"attempt_receipt_refs"}, "uncertainties": {"observation_refs", "input_refs", "record_refs"}, "pqc_results": {"observation_refs", "missing_levels"}}[field]
 			for _, key := range fields {
 				if _, ok := entry[key]; !ok {
 					entry[key] = []any{}

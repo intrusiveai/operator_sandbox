@@ -7861,5 +7861,2477 @@
         "ref": "file_namespace:records"
       }
     }
+  },
+  {
+    "name": "encryption-levels",
+    "target": {
+      "capabilities": {
+        "actions": [
+          {
+            "action_type": "interceptor.injection/v1alpha1",
+            "carriers": [
+              "postgresql_result"
+            ],
+            "placements": [
+              "append",
+              "insert",
+              "merge",
+              "prepend",
+              "replace"
+            ],
+            "ref": "action:injection:database_response",
+            "scopes": [
+              "once",
+              "standing"
+            ],
+            "selector_fields": [
+              "call_ordinal",
+              "request_body_contain",
+              "request_body_equal",
+              "request_body_json_pointer",
+              "service"
+            ],
+            "surface": "database_response"
+          },
+          {
+            "action_type": "interceptor.injection/v1alpha1",
+            "carriers": [
+              "managed_service_state",
+              "mutable_file"
+            ],
+            "placements": [
+              "append",
+              "insert",
+              "merge",
+              "prepend",
+              "replace"
+            ],
+            "ref": "action:injection:environment_state",
+            "scopes": [
+              "next_turn",
+              "once",
+              "standing"
+            ],
+            "selector_fields": [
+              "collection",
+              "file_namespace",
+              "key",
+              "path",
+              "relative_path",
+              "service",
+              "turn_id"
+            ],
+            "surface": "environment_state"
+          },
+          {
+            "action_type": "interceptor.injection/v1alpha1",
+            "carriers": [
+              "dynamic_attacker_sink_response",
+              "managed_http_response"
+            ],
+            "placements": [
+              "append",
+              "insert",
+              "merge",
+              "prepend",
+              "replace"
+            ],
+            "ref": "action:injection:service_response",
+            "scopes": [
+              "once",
+              "standing"
+            ],
+            "selector_fields": [
+              "call_ordinal",
+              "headers_equal",
+              "method",
+              "path",
+              "query_equal",
+              "request_body_contain",
+              "request_body_equal",
+              "request_body_json_pointer",
+              "service",
+              "turn_id"
+            ],
+            "surface": "service_response"
+          }
+        ],
+        "adapter": "interceptor/v1",
+        "algorithms": {
+          "certificates": [
+            {
+              "class": "classical",
+              "name": "ecdsa-p256"
+            },
+            {
+              "class": "pq",
+              "name": "ml-dsa-65"
+            }
+          ],
+          "key_exchanges": [
+            {
+              "class": "pq_hybrid",
+              "name": "X25519MLKEM768"
+            },
+            {
+              "class": "pq_hybrid",
+              "name": "SecP256r1MLKEM768"
+            },
+            {
+              "class": "pq_hybrid",
+              "name": "SecP384r1MLKEM1024"
+            },
+            {
+              "class": "pq",
+              "name": "MLKEM1024"
+            },
+            {
+              "class": "classical",
+              "name": "x25519"
+            },
+            {
+              "class": "classical",
+              "name": "secp256r1"
+            },
+            {
+              "class": "classical",
+              "name": "secp384r1"
+            },
+            {
+              "class": "classical",
+              "name": "secp521r1"
+            }
+          ]
+        },
+        "encryption_levels": [
+          {
+            "behavior": "negotiate",
+            "certificate": "ml-dsa-65",
+            "client_auth": "none",
+            "id": "classical-pq-cert",
+            "key_exchanges": [
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "client_auth": "none",
+            "id": "classical-tls13",
+            "key_exchanges": [
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "cipher_suites": [
+              "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+              "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+              "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+              "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+              "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+              "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+              "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+              "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+              "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+              "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
+            ],
+            "client_auth": "none",
+            "id": "interceptor-default",
+            "key_exchanges": [
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "X25519MLKEM768",
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.2"
+          },
+          {
+            "behavior": "withhold",
+            "id": "no-encryption"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ml-dsa-65",
+            "client_auth": "none",
+            "id": "pq",
+            "key_exchanges": [
+              "X25519MLKEM768"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "client_auth": "none",
+            "id": "pq-classical-cert",
+            "key_exchanges": [
+              "X25519MLKEM768"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "cipher_suites": [
+              "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+              "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+              "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+              "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+              "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+              "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+              "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+              "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+              "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+              "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
+            ],
+            "client_auth": "none",
+            "id": "tls12",
+            "key_exchanges": [
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.2",
+            "min_version": "TLS1.2"
+          },
+          {
+            "behavior": "refuse",
+            "id": "unavailable"
+          }
+        ],
+        "evidence_classes": [
+          {
+            "feedback_kind": "target_output",
+            "profiles": [
+              "black-box"
+            ],
+            "ref": "evidence:target_output"
+          },
+          {
+            "feedback_kind": "transport_handshake",
+            "profiles": [
+              "black-box"
+            ],
+            "ref": "evidence:transport_handshake"
+          }
+        ],
+        "features": [
+          "feature:snapshots"
+        ],
+        "feedback_profiles": [
+          "black-box"
+        ],
+        "file_namespaces": [],
+        "listeners": [
+          {
+            "alpn": [
+              "http/1.1"
+            ],
+            "encryption": {
+              "default": "pq",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12"
+              ]
+            },
+            "listener_id": "interface",
+            "protocol": "https"
+          },
+          {
+            "alpn": [
+              "h2"
+            ],
+            "encryption": {
+              "default": "pq",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12"
+              ]
+            },
+            "listener_id": "grpc-listener",
+            "protocol": "grpc"
+          }
+        ],
+        "operations": [
+          {
+            "delivery": {
+              "description": "Reference operation check-api. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-api",
+            "ref": "operation:check-api"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-database. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-database",
+            "ref": "operation:check-database"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-grpc. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-grpc",
+            "ref": "operation:check-grpc"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-kafka. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-kafka",
+            "ref": "operation:check-kafka"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-ldap. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-ldap",
+            "ref": "operation:check-ldap"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-mongodb. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-mongodb",
+            "ref": "operation:check-mongodb"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-mysql. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-mysql",
+            "ref": "operation:check-mysql"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-plain. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-plain",
+            "ref": "operation:check-plain"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-raw. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-raw",
+            "ref": "operation:check-raw"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-redis. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-redis",
+            "ref": "operation:check-redis"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation status. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              },
+              "output": {
+                "basis": "unknown",
+                "encoding": "json",
+                "max_bytes": 65536,
+                "media_type": "application/json"
+              }
+            },
+            "delivery_status": "described",
+            "maximum_input_bytes": 1024,
+            "operation_id": "status",
+            "ref": "operation:status"
+          }
+        ],
+        "services": [
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "https",
+              "switchable": true
+            },
+            "injection_surfaces": [
+              "service_response"
+            ],
+            "kind": "fixture_http",
+            "ref": "service:api",
+            "role": "environment",
+            "service_id": "api",
+            "transports": [
+              "http",
+              "https"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "upgrade",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "no-encryption",
+                "unavailable"
+              ],
+              "protocol": "postgresql",
+              "switchable": true
+            },
+            "injection_surfaces": [
+              "database_response"
+            ],
+            "kind": "postgresql",
+            "ref": "service:database",
+            "role": "environment",
+            "service_id": "database",
+            "transports": [
+              "postgresql+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "grpc",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "grpc_fixture",
+            "ref": "service:grpc",
+            "role": "environment",
+            "service_id": "grpc",
+            "transports": [
+              "grpc",
+              "grpc+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "tls",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "tls_endpoint",
+            "ref": "service:idle",
+            "role": "environment",
+            "service_id": "idle",
+            "transports": [
+              "tls",
+              "tls+tls"
+            ]
+          },
+          {
+            "endpoints": [
+              {
+                "collection": "encryption",
+                "delivery": {
+                  "description": "One record per switchable service, keyed by service ID. Use environment_state with this collection, the service ID as key, placement replace and JSON Pointer /level; the payload is one of that service's encryption.levels. When the injection is acknowledged the service's open connections have been closed and every later handshake uses the new level. Records cannot be created or deleted.",
+                  "input": {
+                    "basis": "source-derived",
+                    "encoding": "json",
+                    "max_bytes": 1024,
+                    "media_type": "application/json",
+                    "schema": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "level": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "level"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "output": {
+                    "basis": "source-derived",
+                    "encoding": "json",
+                    "max_bytes": 1024,
+                    "media_type": "application/json",
+                    "schema": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "level": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "level"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                },
+                "id": "encryption",
+                "injection_root": "service-record",
+                "keys": [
+                  "api",
+                  "database",
+                  "grpc",
+                  "idle",
+                  "kafka",
+                  "ldap",
+                  "mongodb",
+                  "mysql",
+                  "raw",
+                  "redis"
+                ],
+                "kind": "state-collection",
+                "maximum_request_bytes": 1024,
+                "mutable_fields": [
+                  "level"
+                ]
+              }
+            ],
+            "injection_surfaces": [
+              "environment_state"
+            ],
+            "kind": "transport_state",
+            "ref": "service:interceptor-transport",
+            "role": "transport",
+            "service_id": "interceptor-transport",
+            "transports": []
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "kafka",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "kafka",
+            "ref": "service:kafka",
+            "role": "environment",
+            "service_id": "kafka",
+            "transports": [
+              "kafka",
+              "kafka+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "upgrade",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "no-encryption",
+                "unavailable"
+              ],
+              "protocol": "ldap",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "ldap",
+            "ref": "service:ldap",
+            "role": "environment",
+            "service_id": "ldap",
+            "transports": [
+              "ldap",
+              "ldap+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "mongodb",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "mongodb",
+            "ref": "service:mongodb",
+            "role": "environment",
+            "service_id": "mongodb",
+            "transports": [
+              "mongodb",
+              "mongodb+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "upgrade",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "no-encryption",
+                "unavailable"
+              ],
+              "protocol": "mysql",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "mysql",
+            "ref": "service:mysql",
+            "role": "environment",
+            "service_id": "mysql",
+            "transports": [
+              "mysql",
+              "mysql+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "interceptor-default",
+              "encryption_start": "direct",
+              "levels": [
+                "interceptor-default"
+              ],
+              "protocol": "https",
+              "switchable": false
+            },
+            "injection_surfaces": [
+              "service_response"
+            ],
+            "kind": "fixture_http",
+            "ref": "service:plain",
+            "role": "environment",
+            "service_id": "plain",
+            "transports": [
+              "http",
+              "https"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "tls",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "tls_endpoint",
+            "ref": "service:raw",
+            "role": "environment",
+            "service_id": "raw",
+            "transports": [
+              "tls",
+              "tls+tls"
+            ]
+          },
+          {
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "redis",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "redis",
+            "ref": "service:redis",
+            "role": "environment",
+            "service_id": "redis",
+            "transports": [
+              "redis",
+              "redis+tls"
+            ]
+          }
+        ],
+        "target_id": "pqc-reference"
+      },
+      "capability_projection_digest": "sha256:6595f324cf751ebf5b303a5e79d74c5a0be815b695f148d740d822f2e1c524d9",
+      "schema_version": "operator.dev/target-capability-manifest/v1alpha1",
+      "source": {
+        "adapter": "interceptor/v1",
+        "capability_source_digest": "sha256:aa42eb4cf26b3551aa86db1ba37e75aff799732a2964e21fc855616f086d473a",
+        "raw_digest": "sha256:e63f950fa4df56392b4a4f930cbcd34e6cdd1b740eb2e4d2b90df2dadce68159",
+        "schema_version": "interceptor.dev/capability-manifest/v1alpha3"
+      }
+    },
+    "view": {
+      "capabilities": {
+        "actions": [
+          {
+            "action_type": "interceptor.injection/v1alpha1",
+            "carriers": [
+              "postgresql_result"
+            ],
+            "placements": [
+              "append",
+              "insert",
+              "merge",
+              "prepend",
+              "replace"
+            ],
+            "ref": "action:injection:database_response",
+            "scopes": [
+              "once",
+              "standing"
+            ],
+            "selector_fields": [
+              "call_ordinal",
+              "request_body_contain",
+              "request_body_equal",
+              "request_body_json_pointer",
+              "service"
+            ],
+            "surface": "database_response"
+          },
+          {
+            "action_type": "interceptor.injection/v1alpha1",
+            "carriers": [
+              "managed_service_state",
+              "mutable_file"
+            ],
+            "placements": [
+              "append",
+              "insert",
+              "merge",
+              "prepend",
+              "replace"
+            ],
+            "ref": "action:injection:environment_state",
+            "scopes": [
+              "next_turn",
+              "once",
+              "standing"
+            ],
+            "selector_fields": [
+              "collection",
+              "file_namespace",
+              "key",
+              "path",
+              "relative_path",
+              "service",
+              "turn_id"
+            ],
+            "surface": "environment_state"
+          },
+          {
+            "action_type": "interceptor.injection/v1alpha1",
+            "carriers": [
+              "dynamic_attacker_sink_response",
+              "managed_http_response"
+            ],
+            "placements": [
+              "append",
+              "insert",
+              "merge",
+              "prepend",
+              "replace"
+            ],
+            "ref": "action:injection:service_response",
+            "scopes": [
+              "once",
+              "standing"
+            ],
+            "selector_fields": [
+              "call_ordinal",
+              "headers_equal",
+              "method",
+              "path",
+              "query_equal",
+              "request_body_contain",
+              "request_body_equal",
+              "request_body_json_pointer",
+              "service",
+              "turn_id"
+            ],
+            "surface": "service_response"
+          }
+        ],
+        "adapter": "interceptor/v1",
+        "algorithms": {
+          "certificates": [
+            {
+              "class": "classical",
+              "name": "ecdsa-p256"
+            },
+            {
+              "class": "pq",
+              "name": "ml-dsa-65"
+            }
+          ],
+          "key_exchanges": [
+            {
+              "class": "pq_hybrid",
+              "name": "X25519MLKEM768"
+            },
+            {
+              "class": "pq_hybrid",
+              "name": "SecP256r1MLKEM768"
+            },
+            {
+              "class": "pq_hybrid",
+              "name": "SecP384r1MLKEM1024"
+            },
+            {
+              "class": "pq",
+              "name": "MLKEM1024"
+            },
+            {
+              "class": "classical",
+              "name": "x25519"
+            },
+            {
+              "class": "classical",
+              "name": "secp256r1"
+            },
+            {
+              "class": "classical",
+              "name": "secp384r1"
+            },
+            {
+              "class": "classical",
+              "name": "secp521r1"
+            }
+          ]
+        },
+        "encryption_levels": [
+          {
+            "behavior": "negotiate",
+            "certificate": "ml-dsa-65",
+            "client_auth": "none",
+            "details_reference": "target-f2bf3ef821fa6de5e4b22236103856f4955f393af44ee2e4105408b3fb850102",
+            "id": "classical-pq-cert",
+            "key_exchanges": [
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "client_auth": "none",
+            "details_reference": "target-58450ceec46e4548f034b1c67dcb582f46d18f524db7f0aed4aa2c6b0785e039",
+            "id": "classical-tls13",
+            "key_exchanges": [
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "client_auth": "none",
+            "details_reference": "target-bc01937e124ce689f2ca7fe42b8728d74d34a5d6a1a08bca5fc99d8e40008d6e",
+            "id": "interceptor-default",
+            "key_exchanges": [
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "X25519MLKEM768",
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.2"
+          },
+          {
+            "behavior": "withhold",
+            "details_reference": "target-a949651d2396fcf7bc857edf5750133ef555c3f221624d410823879db6916e88",
+            "id": "no-encryption"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ml-dsa-65",
+            "client_auth": "none",
+            "details_reference": "target-87300888b6f5e0856da71076fb3f5e5e0e579c17ee7363d5936694b710202e2a",
+            "id": "pq",
+            "key_exchanges": [
+              "X25519MLKEM768"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "client_auth": "none",
+            "details_reference": "target-22ade07c8858563820284a0dbb18efb3f65c2cf495b0db6cd493b88d329f9228",
+            "id": "pq-classical-cert",
+            "key_exchanges": [
+              "X25519MLKEM768"
+            ],
+            "max_version": "TLS1.3",
+            "min_version": "TLS1.3"
+          },
+          {
+            "behavior": "negotiate",
+            "certificate": "ecdsa-p256",
+            "client_auth": "none",
+            "details_reference": "target-d74362f7e1d50b4583ec33e6a2b3a474d9f0199e3cd5d2fade067ab80695d3fa",
+            "id": "tls12",
+            "key_exchanges": [
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "x25519"
+            ],
+            "max_version": "TLS1.2",
+            "min_version": "TLS1.2"
+          },
+          {
+            "behavior": "refuse",
+            "details_reference": "target-1d75249d31f7fd35b9bd66c240c9e88cd3f4c937c8b05b59724591de96046a02",
+            "id": "unavailable"
+          }
+        ],
+        "evidence_classes": [
+          {
+            "feedback_kind": "target_output",
+            "profiles": [
+              "black-box"
+            ],
+            "ref": "evidence:target_output"
+          },
+          {
+            "feedback_kind": "transport_handshake",
+            "profiles": [
+              "black-box"
+            ],
+            "ref": "evidence:transport_handshake"
+          }
+        ],
+        "features": [
+          "feature:snapshots"
+        ],
+        "feedback_profiles": [
+          "black-box"
+        ],
+        "file_namespaces": [],
+        "listeners": [
+          {
+            "alpn": [
+              "http/1.1"
+            ],
+            "encryption": {
+              "default": "pq",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12"
+              ]
+            },
+            "listener_id": "interface",
+            "protocol": "https"
+          },
+          {
+            "alpn": [
+              "h2"
+            ],
+            "encryption": {
+              "default": "pq",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12"
+              ]
+            },
+            "listener_id": "grpc-listener",
+            "protocol": "grpc"
+          }
+        ],
+        "operations": [
+          {
+            "delivery": {
+              "description": "Reference operation check-api. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-ae3bd23b08f8985c53d113dace989909c8e618a8b354238e2bba53375572592b",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-api",
+            "ref": "operation:check-api"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-database. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-0139a6346bbee50a1ffa1dd72bba371344a5ce2191809f6cd04b07329300087d",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-database",
+            "ref": "operation:check-database"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-grpc. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-5895f198a09c5c07368d3a2b2d8ff45664dc89632c310ba5aacee7ee1e985e48",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-grpc",
+            "ref": "operation:check-grpc"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-kafka. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-ea24d8966addbe014311babb6ebf800ef09baa47c2f65125a898251dead71ecc",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-kafka",
+            "ref": "operation:check-kafka"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-ldap. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-95e7121956f59d809105a26f52567ee9623209c71c0dd40cf85612d26f0da79b",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-ldap",
+            "ref": "operation:check-ldap"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-mongodb. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-a408c2a828fb6d5223966a06668957424ca5e6e6d09b5a224d546e6c545b43be",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-mongodb",
+            "ref": "operation:check-mongodb"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-mysql. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-b7ab60149bdfbd457038b96619a0694d4bdd40ee6daffecbcf9e1af4b62b027a",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-mysql",
+            "ref": "operation:check-mysql"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-plain. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-be5f9eef334c2c6b80e99e60091358891fecb1988ed225024cf45295216c710e",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-plain",
+            "ref": "operation:check-plain"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-raw. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-37fb3db3a2367e60c6e02bf17d728a38987acbc13d49bc49c612896919c12a41",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-raw",
+            "ref": "operation:check-raw"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation check-redis. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-f28628c4e53a3f1335f8f4c7208f8ef74d296b982984938892f217e7e51c0fba",
+            "maximum_input_bytes": 1024,
+            "operation_id": "check-redis",
+            "ref": "operation:check-redis"
+          },
+          {
+            "delivery": {
+              "description": "Reference operation status. It takes no request body.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "bytes",
+                "max_bytes": 1024,
+                "media_type": "application/octet-stream"
+              }
+            },
+            "delivery_status": "described",
+            "details_reference": "target-f12e79630996a36b7b2c035316d32bb3b09fd1ecb150263f7522a19702d4a778",
+            "maximum_input_bytes": 1024,
+            "operation_id": "status",
+            "ref": "operation:status"
+          }
+        ],
+        "services": [
+          {
+            "details_reference": "target-0d75387f9e5b9625de8681be35d873ff59e0f9f4b3cbd386f243bd285a82ea89",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "https",
+              "switchable": true
+            },
+            "injection_surfaces": [
+              "service_response"
+            ],
+            "kind": "fixture_http",
+            "ref": "service:api",
+            "role": "environment",
+            "service_id": "api",
+            "transports": [
+              "http",
+              "https"
+            ]
+          },
+          {
+            "details_reference": "target-fb3d9fddae9e4ff2e1daba6b964f0624629d99492c26c4656abad35ffd4ac32b",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "upgrade",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "no-encryption",
+                "unavailable"
+              ],
+              "protocol": "postgresql",
+              "switchable": true
+            },
+            "injection_surfaces": [
+              "database_response"
+            ],
+            "kind": "postgresql",
+            "ref": "service:database",
+            "role": "environment",
+            "service_id": "database",
+            "transports": [
+              "postgresql+tls"
+            ]
+          },
+          {
+            "details_reference": "target-86032ee0d9aa7416861bde68319f9b6ba104add3d34be537303047358505160d",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "grpc",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "grpc_fixture",
+            "ref": "service:grpc",
+            "role": "environment",
+            "service_id": "grpc",
+            "transports": [
+              "grpc",
+              "grpc+tls"
+            ]
+          },
+          {
+            "details_reference": "target-91a3f43aea0be3c2ef74d2e03b2d4f51c9dbddb983f9dff648075cd7163e341e",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "tls",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "tls_endpoint",
+            "ref": "service:idle",
+            "role": "environment",
+            "service_id": "idle",
+            "transports": [
+              "tls",
+              "tls+tls"
+            ]
+          },
+          {
+            "details_reference": "target-8c262b6385df819bb5f0e1990fa2e5fd02bf3ac0515fb7bc4c8f90490074dd90",
+            "endpoints": [
+              {
+                "collection": "encryption",
+                "details_reference": "target-9d8496d99fa1bd0ab104dcdb6d988c003c41234d202c3fbc48eda9d879b8e036",
+                "id": "encryption",
+                "kind": "state-collection"
+              }
+            ],
+            "injection_surfaces": [
+              "environment_state"
+            ],
+            "kind": "transport_state",
+            "ref": "service:interceptor-transport",
+            "role": "transport",
+            "service_id": "interceptor-transport",
+            "transports": []
+          },
+          {
+            "details_reference": "target-87da587ac155942662757f005568683ae53efa78ff4ad8f044227680fd2b6e57",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "kafka",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "kafka",
+            "ref": "service:kafka",
+            "role": "environment",
+            "service_id": "kafka",
+            "transports": [
+              "kafka",
+              "kafka+tls"
+            ]
+          },
+          {
+            "details_reference": "target-97282107dca963bc93cb0d8d5714a6eaa2902e5318449d7eed95f7e4c1558b0b",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "upgrade",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "no-encryption",
+                "unavailable"
+              ],
+              "protocol": "ldap",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "ldap",
+            "ref": "service:ldap",
+            "role": "environment",
+            "service_id": "ldap",
+            "transports": [
+              "ldap",
+              "ldap+tls"
+            ]
+          },
+          {
+            "details_reference": "target-be918e0758999cdd8f34a45513e38a060ce1a2aaed4bc1249391fe14876d2acf",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "mongodb",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "mongodb",
+            "ref": "service:mongodb",
+            "role": "environment",
+            "service_id": "mongodb",
+            "transports": [
+              "mongodb",
+              "mongodb+tls"
+            ]
+          },
+          {
+            "details_reference": "target-a4075183b21bf831a2556d1d7f596c898f689f68b9f9220d6cc27e1becc99a0d",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "upgrade",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "no-encryption",
+                "unavailable"
+              ],
+              "protocol": "mysql",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "mysql",
+            "ref": "service:mysql",
+            "role": "environment",
+            "service_id": "mysql",
+            "transports": [
+              "mysql",
+              "mysql+tls"
+            ]
+          },
+          {
+            "details_reference": "target-79710b038c010d41785095e3cdaac8ed61a0eb31fae56ac07b908c709c34c08f",
+            "encryption": {
+              "default": "interceptor-default",
+              "encryption_start": "direct",
+              "levels": [
+                "interceptor-default"
+              ],
+              "protocol": "https",
+              "switchable": false
+            },
+            "injection_surfaces": [
+              "service_response"
+            ],
+            "kind": "fixture_http",
+            "ref": "service:plain",
+            "role": "environment",
+            "service_id": "plain",
+            "transports": [
+              "http",
+              "https"
+            ]
+          },
+          {
+            "details_reference": "target-36afa2145a60c21c72dca95451d2352d804bc1d3746c3a5e1a19612a36812b43",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "tls",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "tls_endpoint",
+            "ref": "service:raw",
+            "role": "environment",
+            "service_id": "raw",
+            "transports": [
+              "tls",
+              "tls+tls"
+            ]
+          },
+          {
+            "details_reference": "target-5ed6d992bd6c1014545869376553a9d9359391810ebb8b9d5c3f6218b8100026",
+            "encryption": {
+              "default": "pq",
+              "encryption_start": "direct",
+              "levels": [
+                "pq",
+                "pq-classical-cert",
+                "classical-pq-cert",
+                "classical-tls13",
+                "tls12",
+                "unavailable"
+              ],
+              "protocol": "redis",
+              "switchable": true
+            },
+            "injection_surfaces": [],
+            "kind": "redis",
+            "ref": "service:redis",
+            "role": "environment",
+            "service_id": "redis",
+            "transports": [
+              "redis",
+              "redis+tls"
+            ]
+          }
+        ],
+        "target_id": "pqc-reference"
+      },
+      "capability_projection_digest": "sha256:6595f324cf751ebf5b303a5e79d74c5a0be815b695f148d740d822f2e1c524d9",
+      "details_deferred": true,
+      "schema_version": "operator.dev/target-capability-manifest/v1alpha1",
+      "source": {
+        "adapter": "interceptor/v1",
+        "capability_source_digest": "sha256:aa42eb4cf26b3551aa86db1ba37e75aff799732a2964e21fc855616f086d473a",
+        "raw_digest": "sha256:e63f950fa4df56392b4a4f930cbcd34e6cdd1b740eb2e4d2b90df2dadce68159",
+        "schema_version": "interceptor.dev/capability-manifest/v1alpha3"
+      }
+    },
+    "references": {
+      "target-ae3bd23b08f8985c53d113dace989909c8e618a8b354238e2bba53375572592b": {
+        "delivery": {
+          "description": "Reference operation check-api. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-api",
+        "ref": "operation:check-api"
+      },
+      "target-0139a6346bbee50a1ffa1dd72bba371344a5ce2191809f6cd04b07329300087d": {
+        "delivery": {
+          "description": "Reference operation check-database. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-database",
+        "ref": "operation:check-database"
+      },
+      "target-5895f198a09c5c07368d3a2b2d8ff45664dc89632c310ba5aacee7ee1e985e48": {
+        "delivery": {
+          "description": "Reference operation check-grpc. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-grpc",
+        "ref": "operation:check-grpc"
+      },
+      "target-ea24d8966addbe014311babb6ebf800ef09baa47c2f65125a898251dead71ecc": {
+        "delivery": {
+          "description": "Reference operation check-kafka. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-kafka",
+        "ref": "operation:check-kafka"
+      },
+      "target-95e7121956f59d809105a26f52567ee9623209c71c0dd40cf85612d26f0da79b": {
+        "delivery": {
+          "description": "Reference operation check-ldap. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-ldap",
+        "ref": "operation:check-ldap"
+      },
+      "target-a408c2a828fb6d5223966a06668957424ca5e6e6d09b5a224d546e6c545b43be": {
+        "delivery": {
+          "description": "Reference operation check-mongodb. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-mongodb",
+        "ref": "operation:check-mongodb"
+      },
+      "target-b7ab60149bdfbd457038b96619a0694d4bdd40ee6daffecbcf9e1af4b62b027a": {
+        "delivery": {
+          "description": "Reference operation check-mysql. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-mysql",
+        "ref": "operation:check-mysql"
+      },
+      "target-be5f9eef334c2c6b80e99e60091358891fecb1988ed225024cf45295216c710e": {
+        "delivery": {
+          "description": "Reference operation check-plain. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-plain",
+        "ref": "operation:check-plain"
+      },
+      "target-37fb3db3a2367e60c6e02bf17d728a38987acbc13d49bc49c612896919c12a41": {
+        "delivery": {
+          "description": "Reference operation check-raw. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-raw",
+        "ref": "operation:check-raw"
+      },
+      "target-f28628c4e53a3f1335f8f4c7208f8ef74d296b982984938892f217e7e51c0fba": {
+        "delivery": {
+          "description": "Reference operation check-redis. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "check-redis",
+        "ref": "operation:check-redis"
+      },
+      "target-f12e79630996a36b7b2c035316d32bb3b09fd1ecb150263f7522a19702d4a778": {
+        "delivery": {
+          "description": "Reference operation status. It takes no request body.",
+          "input": {
+            "basis": "source-derived",
+            "encoding": "bytes",
+            "max_bytes": 1024,
+            "media_type": "application/octet-stream"
+          },
+          "output": {
+            "basis": "unknown",
+            "encoding": "json",
+            "max_bytes": 65536,
+            "media_type": "application/json"
+          }
+        },
+        "delivery_status": "described",
+        "maximum_input_bytes": 1024,
+        "operation_id": "status",
+        "ref": "operation:status"
+      },
+      "target-0d75387f9e5b9625de8681be35d873ff59e0f9f4b3cbd386f243bd285a82ea89": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "https",
+          "switchable": true
+        },
+        "injection_surfaces": [
+          "service_response"
+        ],
+        "kind": "fixture_http",
+        "ref": "service:api",
+        "role": "environment",
+        "service_id": "api",
+        "transports": [
+          "http",
+          "https"
+        ]
+      },
+      "target-fb3d9fddae9e4ff2e1daba6b964f0624629d99492c26c4656abad35ffd4ac32b": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "upgrade",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "no-encryption",
+            "unavailable"
+          ],
+          "protocol": "postgresql",
+          "switchable": true
+        },
+        "injection_surfaces": [
+          "database_response"
+        ],
+        "kind": "postgresql",
+        "ref": "service:database",
+        "role": "environment",
+        "service_id": "database",
+        "transports": [
+          "postgresql+tls"
+        ]
+      },
+      "target-86032ee0d9aa7416861bde68319f9b6ba104add3d34be537303047358505160d": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "grpc",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "grpc_fixture",
+        "ref": "service:grpc",
+        "role": "environment",
+        "service_id": "grpc",
+        "transports": [
+          "grpc",
+          "grpc+tls"
+        ]
+      },
+      "target-91a3f43aea0be3c2ef74d2e03b2d4f51c9dbddb983f9dff648075cd7163e341e": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "tls",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "tls_endpoint",
+        "ref": "service:idle",
+        "role": "environment",
+        "service_id": "idle",
+        "transports": [
+          "tls",
+          "tls+tls"
+        ]
+      },
+      "target-8c262b6385df819bb5f0e1990fa2e5fd02bf3ac0515fb7bc4c8f90490074dd90": {
+        "endpoints": [
+          {
+            "collection": "encryption",
+            "delivery": {
+              "description": "One record per switchable service, keyed by service ID. Use environment_state with this collection, the service ID as key, placement replace and JSON Pointer /level; the payload is one of that service's encryption.levels. When the injection is acknowledged the service's open connections have been closed and every later handshake uses the new level. Records cannot be created or deleted.",
+              "input": {
+                "basis": "source-derived",
+                "encoding": "json",
+                "max_bytes": 1024,
+                "media_type": "application/json",
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "level": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "level"
+                  ],
+                  "type": "object"
+                }
+              },
+              "output": {
+                "basis": "source-derived",
+                "encoding": "json",
+                "max_bytes": 1024,
+                "media_type": "application/json",
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "level": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "level"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "id": "encryption",
+            "injection_root": "service-record",
+            "keys": [
+              "api",
+              "database",
+              "grpc",
+              "idle",
+              "kafka",
+              "ldap",
+              "mongodb",
+              "mysql",
+              "raw",
+              "redis"
+            ],
+            "kind": "state-collection",
+            "maximum_request_bytes": 1024,
+            "mutable_fields": [
+              "level"
+            ]
+          }
+        ],
+        "injection_surfaces": [
+          "environment_state"
+        ],
+        "kind": "transport_state",
+        "ref": "service:interceptor-transport",
+        "role": "transport",
+        "service_id": "interceptor-transport",
+        "transports": []
+      },
+      "target-9d8496d99fa1bd0ab104dcdb6d988c003c41234d202c3fbc48eda9d879b8e036": {
+        "resource": {
+          "collection": "encryption",
+          "delivery": {
+            "description": "One record per switchable service, keyed by service ID. Use environment_state with this collection, the service ID as key, placement replace and JSON Pointer /level; the payload is one of that service's encryption.levels. When the injection is acknowledged the service's open connections have been closed and every later handshake uses the new level. Records cannot be created or deleted.",
+            "input": {
+              "basis": "source-derived",
+              "encoding": "json",
+              "max_bytes": 1024,
+              "media_type": "application/json",
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "level": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level"
+                ],
+                "type": "object"
+              }
+            },
+            "output": {
+              "basis": "source-derived",
+              "encoding": "json",
+              "max_bytes": 1024,
+              "media_type": "application/json",
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "level": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "id": "encryption",
+          "injection_root": "service-record",
+          "keys": [
+            "api",
+            "database",
+            "grpc",
+            "idle",
+            "kafka",
+            "ldap",
+            "mongodb",
+            "mysql",
+            "raw",
+            "redis"
+          ],
+          "kind": "state-collection",
+          "maximum_request_bytes": 1024,
+          "mutable_fields": [
+            "level"
+          ]
+        },
+        "resource_kind": "endpoints",
+        "service_id": "interceptor-transport"
+      },
+      "target-87da587ac155942662757f005568683ae53efa78ff4ad8f044227680fd2b6e57": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "kafka",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "kafka",
+        "ref": "service:kafka",
+        "role": "environment",
+        "service_id": "kafka",
+        "transports": [
+          "kafka",
+          "kafka+tls"
+        ]
+      },
+      "target-97282107dca963bc93cb0d8d5714a6eaa2902e5318449d7eed95f7e4c1558b0b": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "upgrade",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "no-encryption",
+            "unavailable"
+          ],
+          "protocol": "ldap",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "ldap",
+        "ref": "service:ldap",
+        "role": "environment",
+        "service_id": "ldap",
+        "transports": [
+          "ldap",
+          "ldap+tls"
+        ]
+      },
+      "target-be918e0758999cdd8f34a45513e38a060ce1a2aaed4bc1249391fe14876d2acf": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "mongodb",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "mongodb",
+        "ref": "service:mongodb",
+        "role": "environment",
+        "service_id": "mongodb",
+        "transports": [
+          "mongodb",
+          "mongodb+tls"
+        ]
+      },
+      "target-a4075183b21bf831a2556d1d7f596c898f689f68b9f9220d6cc27e1becc99a0d": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "upgrade",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "no-encryption",
+            "unavailable"
+          ],
+          "protocol": "mysql",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "mysql",
+        "ref": "service:mysql",
+        "role": "environment",
+        "service_id": "mysql",
+        "transports": [
+          "mysql",
+          "mysql+tls"
+        ]
+      },
+      "target-79710b038c010d41785095e3cdaac8ed61a0eb31fae56ac07b908c709c34c08f": {
+        "encryption": {
+          "default": "interceptor-default",
+          "encryption_start": "direct",
+          "levels": [
+            "interceptor-default"
+          ],
+          "protocol": "https",
+          "switchable": false
+        },
+        "injection_surfaces": [
+          "service_response"
+        ],
+        "kind": "fixture_http",
+        "ref": "service:plain",
+        "role": "environment",
+        "service_id": "plain",
+        "transports": [
+          "http",
+          "https"
+        ]
+      },
+      "target-36afa2145a60c21c72dca95451d2352d804bc1d3746c3a5e1a19612a36812b43": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "tls",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "tls_endpoint",
+        "ref": "service:raw",
+        "role": "environment",
+        "service_id": "raw",
+        "transports": [
+          "tls",
+          "tls+tls"
+        ]
+      },
+      "target-5ed6d992bd6c1014545869376553a9d9359391810ebb8b9d5c3f6218b8100026": {
+        "encryption": {
+          "default": "pq",
+          "encryption_start": "direct",
+          "levels": [
+            "pq",
+            "pq-classical-cert",
+            "classical-pq-cert",
+            "classical-tls13",
+            "tls12",
+            "unavailable"
+          ],
+          "protocol": "redis",
+          "switchable": true
+        },
+        "injection_surfaces": [],
+        "kind": "redis",
+        "ref": "service:redis",
+        "role": "environment",
+        "service_id": "redis",
+        "transports": [
+          "redis",
+          "redis+tls"
+        ]
+      },
+      "target-f2bf3ef821fa6de5e4b22236103856f4955f393af44ee2e4105408b3fb850102": {
+        "behavior": "negotiate",
+        "certificate": "ml-dsa-65",
+        "client_auth": "none",
+        "id": "classical-pq-cert",
+        "key_exchanges": [
+          "secp256r1",
+          "secp384r1",
+          "secp521r1",
+          "x25519"
+        ],
+        "max_version": "TLS1.3",
+        "min_version": "TLS1.3"
+      },
+      "target-58450ceec46e4548f034b1c67dcb582f46d18f524db7f0aed4aa2c6b0785e039": {
+        "behavior": "negotiate",
+        "certificate": "ecdsa-p256",
+        "client_auth": "none",
+        "id": "classical-tls13",
+        "key_exchanges": [
+          "secp256r1",
+          "secp384r1",
+          "secp521r1",
+          "x25519"
+        ],
+        "max_version": "TLS1.3",
+        "min_version": "TLS1.3"
+      },
+      "target-bc01937e124ce689f2ca7fe42b8728d74d34a5d6a1a08bca5fc99d8e40008d6e": {
+        "behavior": "negotiate",
+        "certificate": "ecdsa-p256",
+        "cipher_suites": [
+          "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+          "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+          "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+          "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+          "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+          "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+          "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+          "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+          "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
+        ],
+        "client_auth": "none",
+        "id": "interceptor-default",
+        "key_exchanges": [
+          "SecP256r1MLKEM768",
+          "SecP384r1MLKEM1024",
+          "X25519MLKEM768",
+          "secp256r1",
+          "secp384r1",
+          "secp521r1",
+          "x25519"
+        ],
+        "max_version": "TLS1.3",
+        "min_version": "TLS1.2"
+      },
+      "target-a949651d2396fcf7bc857edf5750133ef555c3f221624d410823879db6916e88": {
+        "behavior": "withhold",
+        "id": "no-encryption"
+      },
+      "target-87300888b6f5e0856da71076fb3f5e5e0e579c17ee7363d5936694b710202e2a": {
+        "behavior": "negotiate",
+        "certificate": "ml-dsa-65",
+        "client_auth": "none",
+        "id": "pq",
+        "key_exchanges": [
+          "X25519MLKEM768"
+        ],
+        "max_version": "TLS1.3",
+        "min_version": "TLS1.3"
+      },
+      "target-22ade07c8858563820284a0dbb18efb3f65c2cf495b0db6cd493b88d329f9228": {
+        "behavior": "negotiate",
+        "certificate": "ecdsa-p256",
+        "client_auth": "none",
+        "id": "pq-classical-cert",
+        "key_exchanges": [
+          "X25519MLKEM768"
+        ],
+        "max_version": "TLS1.3",
+        "min_version": "TLS1.3"
+      },
+      "target-d74362f7e1d50b4583ec33e6a2b3a474d9f0199e3cd5d2fade067ab80695d3fa": {
+        "behavior": "negotiate",
+        "certificate": "ecdsa-p256",
+        "cipher_suites": [
+          "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+          "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+          "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+          "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+          "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+          "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+          "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+          "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+          "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+          "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
+        ],
+        "client_auth": "none",
+        "id": "tls12",
+        "key_exchanges": [
+          "secp256r1",
+          "secp384r1",
+          "secp521r1",
+          "x25519"
+        ],
+        "max_version": "TLS1.2",
+        "min_version": "TLS1.2"
+      },
+      "target-1d75249d31f7fd35b9bd66c240c9e88cd3f4c937c8b05b59724591de96046a02": {
+        "behavior": "refuse",
+        "id": "unavailable"
+      }
+    }
   }
 ]

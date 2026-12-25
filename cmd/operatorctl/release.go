@@ -16,7 +16,6 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/gatewayrelease"
 	"github.com/intrusiveai/operator_sandbox/internal/hostrelease"
-	"github.com/intrusiveai/operator_sandbox/internal/imagerelease"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 	"github.com/intrusiveai/operator_sandbox/schemas"
 )
@@ -110,11 +109,10 @@ func gatewayRelease(action string, args []string, stdout, stderr io.Writer) int 
 	f := flag.NewFlagSet("release "+action, flag.ContinueOnError)
 	f.SetOutput(stderr)
 	output := f.String("output", "", "new output file")
-	prompt := f.String("harness-prompt", "", "Attack Harness system prompt file, as shipped in its image at "+imagerelease.PromptPath)
 	harness := f.String("harness-version", "", "Attack Harness release version, such as v0.1.6-candidate.1.1")
 	campaign := action == "gateway-campaign-sample"
-	if f.Parse(args) != nil || f.NArg() != 0 || *output == "" || campaign != (*prompt != "") || campaign != (*harness != "") {
-		fmt.Fprintln(stderr, "usage: operatorctl release gateway-compatibility --output FILE\n       operatorctl release gateway-sample --output FILE\n       operatorctl release gateway-campaign-sample --harness-prompt FILE --harness-version VERSION --output FILE")
+	if f.Parse(args) != nil || f.NArg() != 0 || *output == "" || campaign != (*harness != "") {
+		fmt.Fprintln(stderr, "usage: operatorctl release gateway-compatibility --output FILE\n       operatorctl release gateway-sample --output FILE\n       operatorctl release gateway-campaign-sample --harness-version VERSION --output FILE")
 		return 2
 	}
 	p, err := contracts.LoadProtocol(schemas.Files)
@@ -126,11 +124,7 @@ func gatewayRelease(action string, args []string, stdout, stderr io.Writer) int 
 	case action == "gateway-sample":
 		raw, err = gatewayrelease.Sample()
 	default:
-		var text []byte
-		text, err = os.ReadFile(*prompt)
-		if err == nil {
-			raw, err = gatewayrelease.CampaignSample(p, "v"+operatorVersion, *harness, text)
-		}
+		raw, err = gatewayrelease.CampaignSample(p, "v"+operatorVersion, *harness)
 	}
 	if err == nil {
 		err = writeNew(*output, raw)

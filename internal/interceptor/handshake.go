@@ -78,3 +78,39 @@ type ProbeResult struct {
 	ProbesConsumed int64           `json:"probes_consumed"`
 	MaximumProbes  int64           `json:"maximum_probes"`
 }
+
+// HandshakeFacts are the parts of a record that decide what a connection shows.
+type HandshakeFacts struct {
+	Interface       string `json:"interface,omitempty"`
+	Role            string `json:"role"`
+	Level           string `json:"level"`
+	Outcome         string `json:"outcome"`
+	Version         string `json:"version,omitempty"`
+	KeyExchange     string `json:"key_exchange,omitempty"`
+	Certificate     string `json:"certificate_algorithm,omitempty"`
+	FailureCategory string `json:"failure_category,omitempty"`
+	FailureOrigin   string `json:"failure_origin,omitempty"`
+}
+
+// Certificate is the algorithm of the certificate that secured a connection:
+// Interceptor's for a service, the application's for its own listener.
+func (r HandshakeRecord) Certificate() string {
+	if r.Role == "server" {
+		return r.PresentedByInterceptor
+	}
+	if r.PresentedByApplication == nil || len(r.PresentedByApplication.Certificates) == 0 {
+		return ""
+	}
+	return r.PresentedByApplication.Certificates[0].PublicKeyAlgorithm
+}
+
+func (r HandshakeRecord) Facts() HandshakeFacts {
+	f := HandshakeFacts{Interface: r.Interface, Role: r.Role, Level: r.Level, Outcome: r.Outcome, Certificate: r.Certificate()}
+	if r.Negotiated != nil {
+		f.Version, f.KeyExchange = r.Negotiated.Version, r.Negotiated.KeyExchange
+	}
+	if r.Failure != nil {
+		f.FailureCategory, f.FailureOrigin = r.Failure.Category, r.Failure.Origin
+	}
+	return f
+}

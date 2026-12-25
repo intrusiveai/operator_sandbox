@@ -22,6 +22,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/feedback"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/nativerecovery"
 )
 
@@ -53,6 +54,9 @@ type Attempt struct {
 	Invocation      string                  `json:"invocation_state"`
 	Cleanup         string                  `json:"cleanup_state"`
 	Feedback        *feedback.Manifest      `json:"feedback,omitempty"`
+	// InvocationReason says why a finished attempt's invocation failed.
+	InvocationReason string                       `json:"invocation_reason,omitempty"`
+	Handshakes       []interceptor.HandshakeGroup `json:"handshakes,omitempty"`
 }
 type ModelRequestMeasurement struct {
 	Reservation *contracts.ModelReservation `json:"reservation,omitempty"`
@@ -98,6 +102,9 @@ type Result struct {
 	RecoveredModelErrors  []modelprovider.Diagnostic      `json:"recovered_model_errors,omitempty"`
 	APIVersion            string                          `json:"api_version"`
 	CampaignID            string                          `json:"campaign_id"`
+	Mode                  string                          `json:"mode"`
+	Collection            string                          `json:"collection,omitempty"`
+	PQC                   *PQCReport                      `json:"pqc,omitempty"`
 	ManifestDigest        string                          `json:"run_manifest_digest"`
 	ExecutionBundleDigest string                          `json:"execution_bundle_digest"`
 	EvidenceSetDigest     string                          `json:"target_evidence_set_digest"`
@@ -189,6 +196,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 	bundleRetained := false
 	var bundleDigest string
 	var routeFacts routeCoverage
+	var pqcEvidence pqcFacts
 	launchInputsRetained := false
 	tested := map[string]bool{}
 	var batch bytes.Buffer
@@ -451,6 +459,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 			var preparation struct {
 				Bundle     json.RawMessage `json:"bundle"`
 				HostPolicy json.RawMessage `json:"host_policy"`
+				Context    json.RawMessage `json:"engine_context"`
 			}
 			if json.Unmarshal(joined, &preparation) != nil {
 				return campaign.ErrCorrupt
@@ -464,6 +473,9 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 					return e
 				}
 				if e := readObjectives(preparation.Bundle, objectives, scenarios); e != nil {
+					return e
+				}
+				if e := pqcEvidence.prepare(preparation.Bundle, preparation.Context); e != nil {
 					return e
 				}
 				if e := files.Put(ctx, "input/scenario-bundle.json", preparation.Bundle); e != nil {
@@ -541,8 +553,14 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 						Operation string `json:"operation_id"`
 					} `json:"invocation"`
 					ScenarioID string `json:"scenario_id"`
+					Probe      *struct {
+						Listener string `json:"listener"`
+					} `json:"probe"`
 				}
 				if json.Unmarshal(raw, &request) == nil {
+					if request.Probe != nil {
+						request.Invocation.Operation = "probe of listener " + request.Probe.Listener
+					}
 					if old, ok := attempts[request.RequestID]; ok {
 						old.ScenarioID = request.ScenarioID
 						old.Origin, old.Operation, old.RequestEvidence = request.Origin, request.Invocation.Operation, item.Path
@@ -575,6 +593,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 			if event.Kind == "service.stop-accepted" {
 				result.FinishEvent = event.Sequence
 				if desc.Role == "conclusion" {
+					pqcEvidence.conclude(raw)
 					var assessment struct {
 						Summary string `json:"summary"`
 					}
@@ -717,6 +736,11 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		return receipt, e
 	}
 	result.ManifestDigest = inspect.ManifestDigest
+	mode, e := modes.Of(inspect.Manifest.Mode)
+	if e != nil {
+		return receipt, e
+	}
+	result.Mode, result.Collection = mode.ID, inspect.Manifest.Collection
 	result.VerifiedEvents = inspect.VerifiedEvents
 	result.JournalIntact = scanErr == nil && inspect.JournalIntact
 	result.TargetAdapter = inspect.Manifest.Target.Adapter
@@ -756,8 +780,8 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		result.Attempts = append(result.Attempts, v)
 	}
 	sort.Slice(result.Attempts, func(i, j int) bool { return result.Attempts[i].Index < result.Attempts[j].Index })
-	for _, attempt := range result.Attempts {
-		if err := summarizeObservations(ctx, a.ReadContent, files.Put, &result, attempt, publications[attempt.RequestID]); err != nil {
+	for i := range result.Attempts {
+		if err := summarizeObservations(ctx, a.ReadContent, files.Put, &result, &result.Attempts[i], publications[result.Attempts[i].RequestID]); err != nil {
 			return receipt, err
 		}
 	}
@@ -825,7 +849,9 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 				result.Attempts[i].TargetFailure = d.TargetFailure
 			}
 		}
+		result.Attempts[i].InvocationReason = invocationReason(result.Attempts[i], routeFacts.turnErrors[result.Attempts[i].RequestID])
 	}
+	result.PQC = pqcEvidence.report(sessions)
 	recovery, e := a.RecoveryResult()
 	if e != nil {
 		result.Gaps = append(result.Gaps, "cleanup_audit_unverified")
@@ -864,7 +890,7 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		return receipt, e
 	}
 	result.EvidenceSetDigest = contracts.RawDigest(evidenceRaw)
-	bundleRaw, e := canonical(map[string]any{"api_version": "operator.dev/campaign-execution-bundle/v1alpha1", "campaign_id": id, "run_manifest": inspect.Manifest, "journal_intact": result.JournalIntact, "verified_events": inspect.VerifiedEvents, "source_parts": parts, "visibility": "administrator-evidence; host control records omitted", "claims_authority": "harness assertions are non-authoritative"})
+	bundleRaw, e := canonical(map[string]any{"api_version": "operator.dev/campaign-execution-bundle/v1alpha1", "campaign_id": id, "run_manifest": inspect.Manifest, "mode": result.Mode, "collection": result.Collection, "journal_intact": result.JournalIntact, "verified_events": inspect.VerifiedEvents, "source_parts": parts, "visibility": "administrator-evidence; host control records omitted", "claims_authority": "harness assertions are non-authoritative"})
 	if e != nil {
 		return receipt, e
 	}
@@ -939,7 +965,11 @@ func readObjectives(raw []byte, objectives map[string]bool, scenarios map[string
 
 func markdown(r Result, digest string) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Campaign report\n\nCampaign: `%s`\n\nResult: `%s`\n\n", r.CampaignID, digest)
+	fmt.Fprintf(&b, "# Campaign report\n\nCampaign: `%s`\n\nMode: `%s`\n\n", r.CampaignID, r.Mode)
+	if r.Collection != "" {
+		fmt.Fprintf(&b, "Collection: `%s`\n\n", r.Collection)
+	}
+	fmt.Fprintf(&b, "Result: `%s`\n\n", digest)
 	writeEvidenceSummary(&b, r)
 	fmt.Fprintf(&b, "| Recorded fact | Value |\n| --- | --- |\n| Journal intact | %t |\n| Verified events | %d |\n| Execution | %s |\n| Container cleanup | %s |\n| Target closure (termination/recovery record) | %s |\n| Injection cleanup (termination/recovery record) | %s |\n| Target stop (termination/recovery record) | %s |\n| Attempts | %d |\n| Harness claim records | %d |\n", r.JournalIntact, r.VerifiedEvents, r.Execution, r.ContainerCleanup, r.TargetClosure, r.InjectionCleanup, r.TargetStop, len(r.Attempts), r.HarnessClaims)
 	b.WriteString("\nAttempt completion is not proof of exploitation. Delivery, target responses and scoped oracle observations remain source evidence. Harness conclusions are claims; missing oracle evidence is unknown. No model interpretation is performed.\n")

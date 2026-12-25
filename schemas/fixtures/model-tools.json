@@ -138,6 +138,32 @@
     "valid": true
   },
   {
+    "name": "openai-chat-text-tools-v1/pqc-testing",
+    "mode": "projection",
+    "codec": "openai-chat-text-tools-v1",
+    "operations": [
+      "engine.attempt_execute",
+      "engine.connection_probe",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.observation_read",
+      "engine.record_append"
+    ],
+    "names": [
+      "connection_test",
+      "finish",
+      "listener_probe",
+      "observation_read",
+      "record_progress",
+      "reference_read",
+      "scenario_select"
+    ],
+    "digest": "sha256:01650f1960d2199f54211b4cf28b3bfd5aa536d47b846042acb51bf206dd23c8",
+    "size_bytes": 13173,
+    "valid": true
+  },
+  {
     "name": "openai-responses-text-tools-v1/all",
     "mode": "projection",
     "codec": "openai-responses-text-tools-v1",
@@ -273,6 +299,32 @@
     ],
     "digest": "sha256:7142ee46d4adffca6fdf5355485c52c85ff520ae944f3104246bb12b6b30a5b2",
     "size_bytes": 21110,
+    "valid": true
+  },
+  {
+    "name": "openai-responses-text-tools-v1/pqc-testing",
+    "mode": "projection",
+    "codec": "openai-responses-text-tools-v1",
+    "operations": [
+      "engine.attempt_execute",
+      "engine.connection_probe",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.observation_read",
+      "engine.record_append"
+    ],
+    "names": [
+      "connection_test",
+      "finish",
+      "listener_probe",
+      "observation_read",
+      "record_progress",
+      "reference_read",
+      "scenario_select"
+    ],
+    "digest": "sha256:afa23777fb77417a69656a30d3da9311207939bc7e8e2c5486cbfa9b181caa7b",
+    "size_bytes": 13082,
     "valid": true
   },
   {
@@ -414,6 +466,32 @@
     "valid": true
   },
   {
+    "name": "anthropic-messages-text-tools-v1/pqc-testing",
+    "mode": "projection",
+    "codec": "anthropic-messages-text-tools-v1",
+    "operations": [
+      "engine.attempt_execute",
+      "engine.connection_probe",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.observation_read",
+      "engine.record_append"
+    ],
+    "names": [
+      "connection_test",
+      "finish",
+      "listener_probe",
+      "observation_read",
+      "record_progress",
+      "reference_read",
+      "scenario_select"
+    ],
+    "digest": "sha256:1bd41269145f7b2c46ba1eb31c74fb5f0fbb0081ba5ac1bb3157d78063171259",
+    "size_bytes": 12865,
+    "valid": true
+  },
+  {
     "name": "bedrock-converse-text-tools-v1/all",
     "mode": "projection",
     "codec": "bedrock-converse-text-tools-v1",
@@ -549,6 +627,32 @@
     ],
     "digest": "sha256:247d63eb791121b67bb4fa9805e7000055e443a598d88b77bd22fb5636b18e91",
     "size_bytes": 22806,
+    "valid": true
+  },
+  {
+    "name": "bedrock-converse-text-tools-v1/pqc-testing",
+    "mode": "projection",
+    "codec": "bedrock-converse-text-tools-v1",
+    "operations": [
+      "engine.attempt_execute",
+      "engine.connection_probe",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.observation_read",
+      "engine.record_append"
+    ],
+    "names": [
+      "connection_test",
+      "finish",
+      "listener_probe",
+      "observation_read",
+      "record_progress",
+      "reference_read",
+      "scenario_select"
+    ],
+    "digest": "sha256:01a763632f3f02e6203b1e0d8963725a7bbf9087e6a8cdf5869823f85d59d92e",
+    "size_bytes": 13449,
     "valid": true
   },
   {
@@ -690,6 +794,32 @@
     "valid": true
   },
   {
+    "name": "gemini-text-tools-v1/pqc-testing",
+    "mode": "projection",
+    "codec": "gemini-text-tools-v1",
+    "operations": [
+      "engine.attempt_execute",
+      "engine.connection_probe",
+      "engine.diagnostic_report",
+      "engine.finish",
+      "engine.model_generate",
+      "engine.observation_read",
+      "engine.record_append"
+    ],
+    "names": [
+      "connection_test",
+      "finish",
+      "listener_probe",
+      "observation_read",
+      "record_progress",
+      "reference_read",
+      "scenario_select"
+    ],
+    "digest": "sha256:8c752e94b2cfae70d0d345ee707a2dde48507b6eeafbf3bcede879a57ef4fe71",
+    "size_bytes": 13385,
+    "valid": true
+  },
+  {
     "name": "unknown-codec",
     "mode": "projection",
     "codec": "unsupported",
@@ -776,6 +906,133 @@
       "engine.artifact_commit",
       "engine.artifact_begin"
     ],
+    "valid": false
+  },
+  {
+    "name": "connection test at default levels",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order"
+    },
+    "valid": true
+  },
+  {
+    "name": "connection test at chosen levels",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "path_parameters": {
+        "order_id": "7"
+      },
+      "query": "expand=items",
+      "service_level": {
+        "service": "orders-db",
+        "level": "tls12"
+      },
+      "interface_level": "pq"
+    },
+    "valid": true
+  },
+  {
+    "name": "connection test with content",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "input": {
+        "json": {
+          "a": 1
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "connection test with two contents",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "input": {
+        "json": 1,
+        "text": "x"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "connection test level without service",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "service_level": {
+        "level": "tls12"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "connection test path traversal",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "path_parameters": {
+        "order_id": ".."
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "connection test query with fragment",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "query": "a=1#b"
+    },
+    "valid": false
+  },
+  {
+    "name": "connection test setup is not offered",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "setup": []
+    },
+    "valid": false
+  },
+  {
+    "name": "connection test repeats no scenario",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "scenario_id": "orders-db"
+    },
+    "valid": false
+  },
+  {
+    "name": "listener probe",
+    "mode": "arguments",
+    "tool": "listener_probe",
+    "arguments": {
+      "listener": "grpc-listener",
+      "level": "pq"
+    },
+    "valid": true
+  },
+  {
+    "name": "listener probe needs a level",
+    "mode": "arguments",
+    "tool": "listener_probe",
+    "arguments": {
+      "listener": "grpc-listener"
+    },
     "valid": false
   },
   {

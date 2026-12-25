@@ -177,6 +177,34 @@ func TestFrozenSkillSetSelectorIsExclusiveAndSaved(t *testing.T) {
 	}
 }
 
+func TestCollectionIsFrozenWithTheStart(t *testing.T) {
+	dir, paths, deps, calls := startFixture(t)
+	ctx := context.Background()
+	for _, invalid := range []string{"", "two words", "-leading", "../up", strings.Repeat("a", 129)} {
+		code, _, diag := invokeStart(t, ctx, "prepare", []string{"--service", "--run", dir, "--collection", invalid}, paths, deps)
+		if code != 2 || !strings.Contains(diag, "--collection must be") {
+			t.Fatal(invalid, code, diag)
+		}
+	}
+	code, prepared, diag := invokeStart(t, ctx, "prepare", []string{"--service", "--run", dir, "--collection", "payments-api"}, paths, deps)
+	if code != 0 || prepared.Collection != "payments-api" {
+		t.Fatal(code, prepared, diag)
+	}
+	code, _, _ = invokeStart(t, ctx, "start", []string{"--service", "--run", dir, "--collection", "other"}, paths, deps)
+	if code != 1 || *calls != 0 {
+		t.Fatal("a saved start changed its collection", code, *calls)
+	}
+	code, started, diag := invokeStart(t, ctx, "start", []string{"--service", "--run", dir}, paths, deps)
+	if code != 0 || started.Collection != "payments-api" || started.StartRequestID != prepared.StartRequestID {
+		t.Fatal(code, started, diag)
+	}
+	// A new campaign belongs only to the collection its own command names.
+	code, next, diag := invokeStart(t, ctx, "prepare", []string{"--service", "--run", dir, "--new-campaign"}, paths, deps)
+	if code != 0 || next.Collection != "" {
+		t.Fatal(code, next, diag)
+	}
+}
+
 func TestForegroundOwnsWorkerLifetimeAndNeverReplays(t *testing.T) {
 	for _, cancelRun := range []bool{false, true} {
 		t.Run(map[bool]string{false: "finished", true: "cancelled"}[cancelRun], func(t *testing.T) {

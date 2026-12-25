@@ -41,6 +41,7 @@ there is no coercion or implicit schema upgrade.
 | `coverage` | Object with required `objective_refs` and `completion_guidance`. Account for every declared objective exactly once in `objective_refs`. |
 | `context` | Optional bounded descriptive string for target purpose, environment and relevant known facts. |
 | `requested_limits` | Optional positive finite bounds defined below. |
+| `pqc` | Optional. Makes the campaign a post-quantum connection test. See "Post-quantum connection tests" below. |
 | `metadata` | Optional bounded descriptive provenance entries, each with `namespace`, `key`, `value` (strings). Rich structured provenance uses inventoried artifacts. No executable selectors or implicit dependency fetching. |
 
 Requested limit fields are optional and closed: `attempt_admissions`,
@@ -108,6 +109,29 @@ An objectives-only bundle needs no placeholder scenario. Its attempts use
 `origin: exploratory` and objective/hypothesis associations in the existing
 strategy/coverage records. Scenario-origin attempts name a supplied `scenario_id`;
 no new objective field is added to the existing EngineAttemptRequest wire schema.
+
+### Post-quantum connection tests
+
+A bundle with a top-level `pqc` object runs in `pqc-testing` mode. The object has
+optional `accepted_key_exchanges` and `accepted_certificate_algorithms` (algorithm IDs
+from the target's capability export) and optional `not_tested`, a list of `interface` and
+`reason`. Without accepted key exchanges, every algorithm whose class is `pq` or
+`pq_hybrid` is accepted. Without accepted certificate algorithms, certificates are
+reported but not judged.
+
+Every scenario then has its own `pqc` object with required `interface` (one service, or
+one of the application's listeners), `requirement` (`compatible` or `enforced`) and
+`levels` (the declared level IDs to test). Interfaces MUST be unique. A scenario outside
+such a bundle MUST NOT have one.
+
+Admission MUST reject an unknown interface, level or algorithm. It MUST reject a scenario
+that requires `enforced` without every downgrade level that applies, and name the missing
+level or say that the environment declares none:
+
+1. a level that allows TLS 1.3 but no accepted key exchange;
+2. a level whose highest version is TLS 1.2 or lower;
+3. a level that withholds encryption, only where the service's `encryption_start` is
+   `upgrade`.
 
 ### Supporting artifacts
 

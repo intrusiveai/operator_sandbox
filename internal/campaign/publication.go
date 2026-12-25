@@ -4,8 +4,10 @@ package campaign
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/feedback"
@@ -261,6 +263,28 @@ func (a *Attempts) Publication(id string) (PublicationIndex, error) {
 		return PublicationIndex{}, ErrInvalid
 	}
 	return a.readPublicationLocked(r)
+}
+
+// Publications lists every published attempt in the order it was submitted.
+func (a *Attempts) Publications() ([]PublicationIndex, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	records := []SavedAttempt{}
+	for _, r := range a.records {
+		if r.Result != nil && r.Publication != nil {
+			records = append(records, r)
+		}
+	}
+	slices.SortFunc(records, func(x, y SavedAttempt) int { return cmp.Compare(x.Index, y.Index) })
+	out := []PublicationIndex{}
+	for _, r := range records {
+		p, err := a.readPublicationLocked(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // FindPublication resolves only adopted same-campaign receipts. It deliberately

@@ -52,6 +52,7 @@ type SessionStopEvidence struct {
 type ProvenanceReceipt struct {
 	SessionStopped *SessionStopEvidence `json:"session_stopped,omitempty"`
 	Database       *DatabaseEvidence    `json:"database,omitempty"`
+	Transport      *TransportEvidence   `json:"transport,omitempty"`
 	Identity       EvidenceIdentity     `json:"identity"`
 	Transfer       EvidenceReceipt      `json:"transfer"`
 	BundleDigest   string               `json:"bundle_digest"`
@@ -82,6 +83,11 @@ func (v *VerifiedEvidence) Receipt() ProvenanceReceipt {
 		copy.Events = slices.Clone(copy.Events)
 		copy.Oracles = slices.Clone(copy.Oracles)
 		r.Database = &copy
+	}
+	if r.Transport != nil {
+		copy := *r.Transport
+		copy.Handshakes = slices.Clone(copy.Handshakes)
+		r.Transport = &copy
 	}
 	return r
 }
@@ -223,7 +229,7 @@ func (a *EvidenceArchive) VerifyProvenance(ctx context.Context, id EvidenceIdent
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	return &VerifiedEvidence{a, ProvenanceReceipt{v.stopped, v.database, id, receipt, wantDigest, v.eventHashes[len(v.eventHashes)-1], v.stateHashes[len(v.stateHashes)-1], len(v.eventHashes) - 1, len(v.stateHashes) - 1, state, gaps}}, nil
+	return &VerifiedEvidence{a, ProvenanceReceipt{v.stopped, v.database, v.transport, id, receipt, wantDigest, v.eventHashes[len(v.eventHashes)-1], v.stateHashes[len(v.stateHashes)-1], len(v.eventHashes) - 1, len(v.stateHashes) - 1, state, gaps}}, nil
 }
 func nativeHash(v any) string {
 	raw, err := json.Marshal(v)

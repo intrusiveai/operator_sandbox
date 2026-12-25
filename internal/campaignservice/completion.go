@@ -353,6 +353,9 @@ func (s *Service) acceptFinish(q stateRequest) (stateReply, error) {
 		if err = s.checkConclusionReferences(conclusion); err != nil {
 			return s.rejectConclusion(q, err)
 		}
+		if err = s.checkPQCResults(conclusion); err != nil {
+			return s.rejectConclusion(q, err)
+		}
 		content = marshal(conclusion)
 		if _, uploaded := body["artifact_receipt"]; !uploaded {
 			if _, err = s.retainContent(q.ID, "conclusion", draft, "application/json", "raw"); err != nil {

@@ -176,6 +176,10 @@ func response(t *testing.T, status int, revision uint64, body any) interceptor.R
 	}
 	return r
 }
+func dockerFor(w *campaign.Writer) campaign.DockerBinding {
+	m := w.Manifest()
+	return campaign.DockerBinding{APIVersion: campaign.BindingVersion, CampaignID: m.CampaignID, LaunchID: m.LaunchID, ContainerID: m.ContainerID, RunManifestDigest: w.ManifestDigest(), Endpoint: "unix:///saved/docker.sock", DaemonID: "daemon-1", DockerContainerID: strings.Repeat("b", 64), ImageDigest: m.ImageDigest, Labels: m.DockerLabels()}
+}
 func executionSetup(t *testing.T, raw []byte, p *Plan, unadmitted ...bool) (*Execution, *campaign.Writer, *campaign.Attempts, *nativePeer) {
 	t.Helper()
 	root := t.TempDir()
@@ -210,7 +214,7 @@ func executionSetup(t *testing.T, raw []byte, p *Plan, unadmitted ...bool) (*Exe
 			t.Fatal(err)
 		}
 	}
-	docker := campaign.DockerBinding{APIVersion: campaign.BindingVersion, CampaignID: m.CampaignID, LaunchID: m.LaunchID, ContainerID: m.ContainerID, RunManifestDigest: w.ManifestDigest(), Endpoint: "unix:///saved/docker.sock", DaemonID: "daemon-1", DockerContainerID: strings.Repeat("b", 64), ImageDigest: m.ImageDigest, Labels: m.DockerLabels()}
+	docker := dockerFor(w)
 	if err = w.SaveDockerBinding(docker); err != nil {
 		t.Fatal(err)
 	}

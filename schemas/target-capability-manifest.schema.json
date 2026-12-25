@@ -100,6 +100,26 @@
               },
               "delivery": {
                 "$ref": "#/$defs/delivery"
+              },
+              "path_parameters": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                  "not": {
+                    "pattern": "[\\r\\n]"
+                  }
+                },
+                "maxItems": 32,
+                "minItems": 1,
+                "uniqueItems": true,
+                "description": "Path parameters an invocation must supply."
+              },
+              "query": {
+                "const": true,
+                "description": "Present when the operation accepts a query string."
               }
             },
             "required": [
@@ -339,7 +359,8 @@
                 "enum": [
                   "environment",
                   "identity",
-                  "attacker"
+                  "attacker",
+                  "transport"
                 ]
               },
               "transports": {
@@ -726,6 +747,9 @@
                     }
                   ]
                 }
+              },
+              "encryption": {
+                "$ref": "#/$defs/encryption"
               }
             },
             "required": [
@@ -807,7 +831,8 @@
                   "target_output",
                   "operation_error",
                   "injection_delivery",
-                  "oracle_outcome"
+                  "oracle_outcome",
+                  "transport_handshake"
                 ]
               },
               "profiles": {
@@ -855,6 +880,222 @@
           "maxItems": 3,
           "minItems": 1,
           "uniqueItems": true
+        },
+        "listeners": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "listener_id",
+              "protocol",
+              "alpn",
+              "encryption"
+            ],
+            "properties": {
+              "listener_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "protocol": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "alpn": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                }
+              },
+              "encryption": {
+                "$ref": "#/$defs/encryption"
+              }
+            }
+          },
+          "description": "The application's own TLS listeners. The listener named interface is reached by invoking an operation; every listener can be probed."
+        },
+        "encryption_levels": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "behavior"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "behavior": {
+                "enum": [
+                  "negotiate",
+                  "withhold",
+                  "refuse"
+                ],
+                "description": "negotiate performs a handshake that permits exactly what is listed; withhold offers no encryption; refuse aborts every handshake after recording the offer."
+              },
+              "min_version": {
+                "enum": [
+                  "TLS1.0",
+                  "TLS1.1",
+                  "TLS1.2",
+                  "TLS1.3"
+                ]
+              },
+              "max_version": {
+                "enum": [
+                  "TLS1.0",
+                  "TLS1.1",
+                  "TLS1.2",
+                  "TLS1.3"
+                ]
+              },
+              "key_exchanges": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                  "not": {
+                    "pattern": "[\\r\\n]"
+                  }
+                },
+                "maxItems": 64,
+                "minItems": 0,
+                "uniqueItems": true
+              },
+              "cipher_suites": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                  "not": {
+                    "pattern": "[\\r\\n]"
+                  }
+                },
+                "maxItems": 256,
+                "minItems": 0,
+                "uniqueItems": true
+              },
+              "certificate": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                },
+                "description": "Certificate algorithm Interceptor presents."
+              },
+              "client_auth": {
+                "enum": [
+                  "none",
+                  "request",
+                  "require"
+                ]
+              }
+            }
+          }
+        },
+        "algorithms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key_exchanges",
+            "certificates"
+          ],
+          "properties": {
+            "key_exchanges": {
+              "type": "array",
+              "maxItems": 256,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "class"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  "class": {
+                    "enum": [
+                      "classical",
+                      "pq_hybrid",
+                      "pq"
+                    ]
+                  }
+                }
+              }
+            },
+            "certificates": {
+              "type": "array",
+              "maxItems": 256,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "class"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  "class": {
+                    "enum": [
+                      "classical",
+                      "pq_hybrid",
+                      "pq"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "description": "Family of each algorithm the levels can use. A class is a label, not a result."
         }
       },
       "required": [
@@ -1009,6 +1250,62 @@
         "input",
         "output"
       ]
+    },
+    "encryption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "levels",
+        "default"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
+        },
+        "encryption_start": {
+          "enum": [
+            "direct",
+            "upgrade"
+          ],
+          "description": "Whether the protocol starts encrypted or starts unencrypted and then upgrades."
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            }
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Declared encryption levels this interface may use; each is defined once in encryption_levels."
+        },
+        "default": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          },
+          "description": "Level in effect unless a test selects another."
+        },
+        "switchable": {
+          "type": "boolean",
+          "description": "Whether a test can change the level."
+        }
+      }
     }
   },
   "allOf": [

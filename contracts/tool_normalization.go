@@ -25,6 +25,9 @@ type ToolResolution struct {
 	CallID       string                  `json:"call_id"`
 	Resources    map[string]ToolResource `json:"resources"`
 	DatabaseKeys map[string][]string     `json:"database_keys,omitempty"`
+	// ScenarioID is the scenario the model is working on. Connection tests
+	// always belong to it, so the model does not repeat it.
+	ScenarioID string `json:"scenario_id,omitempty"`
 }
 type ToolNormalization struct {
 	Arguments             map[string]any    `json:"arguments"`
@@ -39,6 +42,10 @@ func NativeTool(name string) string {
 		return "record_append"
 	case "finish_artifact", "finish_unavailable":
 		return "finish"
+	case "connection_test":
+		return "attempt_execute"
+	case "listener_probe":
+		return "connection_probe"
 	}
 	return name
 }
@@ -412,6 +419,39 @@ func (n *toolNormalizer) entry(kind string, a map[string]any, mp, hp string) map
 	}
 	return out
 }
+
+// scenario attributes a connection test to the scenario being worked on.
+func (n *toolNormalizer) scenario() string {
+	if !validModelIdentity(n.ctx.ScenarioID) || len(n.ctx.ScenarioID) == 0 || len(n.ctx.ScenarioID) > 128 {
+		n.fail("scenario_required", "", "Select a scenario with scenario_select first. No connection was made.")
+	}
+	return n.ctx.ScenarioID
+}
+
+func (n *toolNormalizer) connectionTest(a map[string]any) map[string]any {
+	out := copyFields(a, "operation_id", "path_parameters", "query", "service_level", "interface_level")
+	out["origin"], out["scenario_id"] = "scenario", n.scenario()
+	if input, ok := a["input"].(map[string]any); ok {
+		out["input"] = n.content(input, "/input", "/input")
+	} else {
+		out["input"] = map[string]any{"encoding": "base64", "data": "", "media_type": "application/octet-stream"}
+	}
+	return out
+}
+
+// pqcResult resolves one interface's result and the inspected records behind it.
+func (n *toolNormalizer) pqcResult(a map[string]any, mp, hp string) map[string]any {
+	out := copyFields(a, "scenario_id", "interface", "result", "certificate_result", "summary")
+	for k := range out {
+		n.paths[hp+"/"+k] = mp + "/" + k
+	}
+	out["observation_refs"], _ = n.observations(a, mp, hp, true, true)
+	out["missing_levels"] = listField(a, "missing_levels")
+	n.paths[hp] = mp
+	n.paths[hp+"/observation_refs"] = mp + "/observations"
+	return out
+}
+
 func (n *toolNormalizer) normalize(name string, a map[string]any) map[string]any {
 	switch name {
 	case "attempt_execute":
@@ -521,6 +561,14 @@ func (n *toolNormalizer) normalize(name string, a map[string]any) map[string]any
 				entries = append(entries, n.entry(coll, v.(map[string]any), mp, "/assessment"+mp))
 			}
 			assessment[coll] = entries
+		}
+		if results, ok := a["pqc_results"].([]any); ok {
+			entries := []any{}
+			for i, v := range results {
+				mp := fmt.Sprintf("/pqc_results/%d", i)
+				entries = append(entries, n.pqcResult(v.(map[string]any), mp, "/assessment"+mp))
+			}
+			assessment["pqc_results"] = entries
 		}
 		parents := map[string]string{}
 		for _, v := range assessment["hypotheses"].([]any) {
@@ -696,7 +744,16 @@ func (p *Protocol) NormalizeToolArguments(name string, raw []byte, ctx ToolResol
 	n := toolNormalizer{ctx: ctx, paths: map[string]string{}, selections: []map[string]any{}, locals: map[string][2]string{}}
 	modelName := name
 	name = NativeTool(name)
-	result := n.normalize(name, nativeToolArguments(modelName, args))
+	var result map[string]any
+	switch modelName {
+	case "connection_test":
+		result = n.connectionTest(args)
+	case "listener_probe":
+		result = copyFields(args, "listener", "level")
+		result["scenario_id"] = n.scenario()
+	default:
+		result = n.normalize(name, nativeToolArguments(modelName, args))
+	}
 	if modelName == "record_progress" {
 		for host := range n.paths {
 			if strings.HasPrefix(host, "/record/assessment/") {

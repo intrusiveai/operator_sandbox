@@ -74,6 +74,16 @@ Reports MUST distinguish:
   emergency termination observations as independent facts. A termination record
   MUST NOT imply current Docker state or container removal.
 
+Results MUST name the campaign's [mode and collection](MODES.md). For a PQC
+campaign, `result-manifest.json` MUST hold a `pqc` object with, per interface, the
+customer's requirement, the Harness's result labelled as its assessment, whether the
+requirement is met according to that assessment, and the grouped handshakes of the most
+complete verified archive. An `enforced` assessment MUST be flagged as a conflict when
+that archive holds a weak connection, a transport `coverage_gap` or a truncated summary,
+or is missing, incomplete or not verified. The object MUST name the accepted algorithms,
+their source and the interfaces that were not tested. Operator MUST NOT state a PQC
+result as its own.
+
 The aggregate oracle verdict MUST remain `unknown`; the deterministic summarizer
 MUST NOT convert text, model conclusions, archive completeness or a successful
 invocation into a demonstrated exploit. Scoped oracle observations and predicate
@@ -84,6 +94,10 @@ scenario provenance, state and dispatch flag. Objective references MUST come fro
 the accepted ScenarioBundle. Rejected/non-dispatched attempts MUST NOT satisfy
 scenario/objective coverage. Exploratory attempts MUST NOT fabricate objective
 coverage. Coverage means recorded attempt coverage, not objective achievement.
+An attempt whose invocation failed after a refused handshake or an encryption-level
+switch is a finished attempt. Its row MUST say that the invocation failed and why,
+from the published handshake record or the native turn error, and MUST NOT call the
+attempt a failure.
 Unattempted scenario/objective IDs and operation IDs MUST be explicit. Injection
 route entries MUST bind canonical policy-route digests and surface names, with
 `not-attempted` or `arm-attempted` state derived from retained native step dispatch;

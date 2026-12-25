@@ -93,6 +93,62 @@
         "exploratory"
       ],
       "description": "Required explicit intent. Scenario requires a submitted scenario_id; exploratory forbids scenario_id. Never infer origin."
+    },
+    "path_parameters": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "not": {
+          "pattern": "[\\r\\n]"
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "not": {
+          "enum": [
+            ".",
+            ".."
+          ]
+        }
+      },
+      "description": "Values for the path parameters the operation declares. Only in pqc-testing."
+    },
+    "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "pattern": "^[^?#\\x00-\\x20\\x7f][^#\\x00-\\x20\\x7f]*$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      },
+      "description": "Raw query string without a leading question mark, for an operation that accepts one. Only in pqc-testing."
+    },
+    "service_level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "service",
+        "level"
+      ],
+      "properties": {
+        "service": {
+          "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
+        },
+        "level": {
+          "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id"
+        }
+      },
+      "description": "Run this simulated service at one of its declared encryption levels for this attempt. Operator returns it to its default afterwards. Only in pqc-testing; forbids pre_actions."
+    },
+    "interface_level": {
+      "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id",
+      "description": "Call the application's own HTTPS interface at one of its declared encryption levels. Only in pqc-testing."
     }
   },
   "required": [
@@ -927,6 +983,34 @@
         "not": {
           "required": [
             "scenario_id"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "service_level"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "pre_actions"
+              ],
+              "properties": {
+                "pre_actions": {
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "required": [
+                "injection_input"
+              ]
+            }
           ]
         }
       }

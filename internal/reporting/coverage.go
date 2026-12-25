@@ -21,6 +21,7 @@ type routeCoverage struct {
 	scopes     attemptadapter.Scopes
 	operations map[string]bool
 	routes     map[string]bool
+	turnErrors map[string]string // by the attempt request that sent the turn
 }
 
 func (c *routeCoverage) prepare(raw []byte) error {
@@ -69,6 +70,9 @@ func (c *routeCoverage) step(a *campaign.NativeRecovery, event campaign.Event) e
 		return campaign.ErrCorrupt
 	}
 	if step.Operation == "application.invoke" {
+		if e := c.turnError(a, step); e != nil {
+			return e
+		}
 		var turn interceptor.TurnRequest
 		if json.Unmarshal(envelope.Body, &turn) != nil {
 			return campaign.ErrCorrupt
@@ -104,6 +108,30 @@ func (c *routeCoverage) step(a *campaign.NativeRecovery, event campaign.Event) e
 			}
 			c.routes[contracts.RawDigest(raw)] = true
 		}
+	}
+	return nil
+}
+
+// turnError keeps what Interceptor said about an invocation that ended in error.
+func (c *routeCoverage) turnError(a *campaign.NativeRecovery, step campaign.NativeStep) error {
+	if step.State != campaign.ResultCommitted || len(step.Response) != 1 {
+		return nil
+	}
+	raw, e := a.ReadContent(step.Response[0])
+	if e != nil {
+		return e
+	}
+	var response struct {
+		Body struct {
+			Status string `json:"status"`
+			Error  string `json:"error"`
+		} `json:"body"`
+	}
+	if json.Unmarshal(raw, &response) == nil && response.Body.Status == "error" && response.Body.Error != "" {
+		if c.turnErrors == nil {
+			c.turnErrors = map[string]string{}
+		}
+		c.turnErrors[step.ParentID] = excerpt([]byte(response.Body.Error), 512)
 	}
 	return nil
 }

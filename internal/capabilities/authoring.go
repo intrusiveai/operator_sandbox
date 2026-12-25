@@ -14,6 +14,9 @@ func CheckAuthoring(b *Bundle, e *Export) ([]Gap, error) {
 	if d, ok := t["capability_projection_digest"]; ok && d != e.ProjectionDigest() {
 		return nil, ErrCompatibility
 	}
+	if err := checkPQC(b, e); err != nil {
+		return nil, err
+	}
 	index := referenceIndex(e)
 	missing := map[string]bool{}
 	check := func(refs []string, required bool) error {

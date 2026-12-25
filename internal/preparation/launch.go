@@ -33,6 +33,7 @@ type LaunchConfig struct {
 	PromptMode            string
 	Replacement           []byte
 	Appends               [][]byte
+	Collection            string // The customer's label; recorded, never sent to the Harness.
 }
 
 // Launch is freshly prepared in memory. It does not authorize execution, persist
@@ -81,7 +82,7 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 	if err != nil || skillSet["loader_digest"] != c.Embedded.LoaderDigest() {
 		return nil, ErrPreparation
 	}
-	prompt, provenance, err := contracts.ComposePrompt(c.PromptMode, c.Embedded.DefaultPrompt(), c.Replacement, c.Appends)
+	prompt, provenance, err := contracts.ComposePrompt(c.PromptMode, t.mode.Prompt(), c.Replacement, c.Appends)
 	if err != nil {
 		return nil, err
 	}
@@ -100,20 +101,7 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 	if err != nil {
 		return nil, err
 	}
-	operations := []string{}
-	for _, op := range t.protocol.Operations() {
-		if !t.AllowsOperationFeatures(op.Name) || t.profile.HTTP() != nil && op.Name == "engine.injection_delete" {
-			continue
-		}
-		operations = append(operations, op.Name)
-	}
-	surfaces := []string{}
-	for _, ref := range t.policy.CapabilityPolicy().SelectableActionRefs {
-		if strings.HasPrefix(ref, "action:injection:") {
-			surfaces = append(surfaces, strings.TrimPrefix(ref, "action:injection:"))
-		}
-	}
-	sort.Strings(surfaces)
+	operations, surfaces := t.operations, t.injectionSurfaces()
 	tools, err := t.protocol.ModelToolsSelected(c.Model.Settings().Codec, operations, surfaces)
 	if err != nil {
 		return nil, err
@@ -196,7 +184,7 @@ func (t *Target) BuildLaunch(c LaunchConfig) (*Launch, error) {
 		transport = "spool"
 	}
 	m := campaign.RunManifest{
-		APIVersion: campaign.ManifestVersion, CampaignID: t.live.CampaignID(), LaunchID: c.LaunchID, ContainerID: c.ContainerID, InitialRevision: int64(t.live.Binding().RunRevision), CreatedAt: c.CreatedAt.UTC().Format(time.RFC3339Nano),
+		APIVersion: campaign.ManifestVersion, CampaignID: t.live.CampaignID(), Mode: t.mode.ID, Collection: c.Collection, LaunchID: c.LaunchID, ContainerID: c.ContainerID, InitialRevision: int64(t.live.Binding().RunRevision), CreatedAt: c.CreatedAt.UTC().Format(time.RFC3339Nano),
 		HostPlatform: c.Image.Image.HostPlatform, ImagePlatform: c.Image.Image.ImagePlatform, Transport: transport, RuntimeProfile: release.RuntimeProfile, ImageDigest: c.Image.Image.ImageID, ReleaseRecordDigest: c.Image.Release.Digest(),
 		Contract:            campaign.ContractPin{Version: pin.Version, Digest: pin.Digest, CatalogDigest: reg["catalog_digest"], OperationsDigest: reg["operations_digest"]},
 		EngineContextDigest: contracts.RawDigest(context), InputTreeDigest: contracts.RawDigest(tree), SkillSetDigest: contracts.RawDigest(set), ScenarioBundleDigest: bundleDigest, HostPolicyDigest: hostPolicyDigest, ModelProfileDigest: c.Model.Digest(), Target: t.Binding(), RemainingLimits: remaining, HarnessLimits: harness, Retention: c.Retention,

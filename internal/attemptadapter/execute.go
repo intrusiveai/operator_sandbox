@@ -46,6 +46,7 @@ type stepAdapter struct {
 	source  feedback.Source
 	entry   *interceptor.FeedbackEntry
 	turn    interceptor.Turn
+	probe   interceptor.HandshakeRecord
 }
 
 func (p *Plan) NewExecution(attempts *campaign.Attempts, guard *nativeexec.Guard) (*Execution, error) {
@@ -106,12 +107,11 @@ func (a *stepAdapter) Interpret(p interceptor.PreparedOperation, r interceptor.R
 		var actual interceptor.ArtifactDescriptor
 		valid = (r.Status == 200 || r.Status == 201) && decode(&actual) && actual == expected.Descriptor
 	case "attempt.register":
-		var actual interceptor.AttemptContext
-		valid = r.Status == 201 && decode(&actual) && reflect.DeepEqual(actual, a.plan.context) && actual.Digest == interceptor.AttemptContextDigest(actual)
+		var actual, expected interceptor.AttemptContext
+		_ = json.Unmarshal(a.command.Body, &expected)
+		valid = r.Status == 201 && decode(&actual) && reflect.DeepEqual(actual, expected) && actual.Digest == interceptor.AttemptContextDigest(actual)
 	case "injection.arm":
-		var actual, expected struct {
-			Definition interceptor.Definition `json:"definition"`
-		}
+		var actual, expected armRequest
 		_ = json.Unmarshal(a.command.Body, &expected)
 		valid = r.Status == 201 && decode(&actual) && reflect.DeepEqual(actual, expected)
 	case "application.invoke":
@@ -120,7 +120,7 @@ func (a *stepAdapter) Interpret(p interceptor.PreparedOperation, r interceptor.R
 		if valid && actual.OutputDigest != "" && contracts.RawDigest(actual.Body) != actual.OutputDigest {
 			valid = false
 		}
-		if valid && actual.Status == "error" {
+		if valid && actual.Status == "error" && !a.plan.finishedTest(actual) {
 			f := a.nativeFailure(p, r, "target_turn_failed")
 			f.TurnID = actual.ID
 			f.SetDetail(actual.Error)
@@ -131,9 +131,20 @@ func (a *stepAdapter) Interpret(p interceptor.PreparedOperation, r interceptor.R
 			a.failure = f
 			return nativeexec.Failed, nil
 		}
+	case "connection.probe":
+		var actual interceptor.ProbeResult
+		want := a.plan.request.Probe
+		valid = r.Status == 200 && decode(&actual) && actual.Record.Interface == want.Listener && actual.Record.Level == want.Level && actual.Record.Role == "client" && actual.Record.Operation == a.command.Operation && actual.Record.OperationID == q.OperationID
+		if valid {
+			a.probe = actual.Record
+		}
 	case "observation.read":
+		state := "SUCCEEDED"
+		if a.turn.Status == "error" {
+			state = "FAILED"
+		}
 		view, err := feedback.VerifyView(r.Body, a.source, a.plan.policy)
-		valid = r.Status == 200 && r.SessionRevision == a.source.SessionRevision && err == nil && view.Operation.State == "SUCCEEDED" && view.Operation.ResponseCode == a.turn.Code && reflect.DeepEqual(view.Operation.ExitCode, a.turn.ExitCode)
+		valid = r.Status == 200 && r.SessionRevision == a.source.SessionRevision && err == nil && view.Operation.State == state && view.Operation.ResponseCode == a.turn.Code && reflect.DeepEqual(view.Operation.ExitCode, a.turn.ExitCode)
 	case "observation.content.read":
 		var actual interceptor.FeedbackChunk
 		var query interceptor.FeedbackReadRequest
@@ -243,7 +254,11 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 		if native := time.Now().Add(interceptor.MaxOperationTimeout); native.Before(deadline) {
 			deadline = native
 		}
-		q := interceptor.OperationRequest{RequestID: id, OperationID: id, Operation: c.Operation, CampaignID: p.context.CampaignID, SessionID: p.binding.SessionID, WorkerInstanceID: p.binding.WorkerInstanceID, RunRevision: p.binding.RunRevision, ExpectedSessionRevision: revision, AttemptID: p.request.AttemptID, AttemptContextDigest: p.context.Digest, Deadline: deadline}
+		owner := attemptRef{p.request.AttemptID, p.context.Digest}
+		if c.Attempt != nil {
+			owner = *c.Attempt
+		}
+		q := interceptor.OperationRequest{RequestID: id, OperationID: id, Operation: c.Operation, CampaignID: p.context.CampaignID, SessionID: p.binding.SessionID, WorkerInstanceID: p.binding.WorkerInstanceID, RunRevision: p.binding.RunRevision, ExpectedSessionRevision: revision, AttemptID: owner.ID, AttemptContextDigest: owner.ContextDigest, Deadline: deadline}
 		prepared, err := interceptor.PrepareOperation(q, c.Body)
 		if err != nil {
 			return interceptor.Response{}, err
@@ -252,7 +267,7 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 		r, err := e.executor.Execute(ctx, p.request.RequestID, prepared)
 		lastOutcome = r.Step.Outcome
 		if r.Boundary != "" && r.Step.ID != "" && context.Cause(ctx) != context.DeadlineExceeded && time.Now().Before(p.deadline) {
-			f := campaign.TargetFailure{NativeOperation: c.Operation, Operation: p.request.Invocation.OperationID, AttemptID: p.request.AttemptID, StepID: r.Step.ID, Category: r.Boundary, Omission: "not_provided"}
+			f := campaign.TargetFailure{NativeOperation: c.Operation, Operation: p.target(), AttemptID: p.request.AttemptID, StepID: r.Step.ID, Category: r.Boundary, Omission: "not_provided"}
 			if r.Native != nil {
 				f.HTTPStatus = r.Native.Status
 				f.ResponseDigest = contracts.RawDigest(r.Native.Bytes())
@@ -271,7 +286,7 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 		}
 		if r.Failure != nil && time.Now().Before(p.deadline) {
 			if result.Failure == nil {
-				result.Failure = &campaign.TargetFailure{NativeOperation: c.Operation, Operation: p.request.Invocation.OperationID, AttemptID: p.request.AttemptID, StepID: r.Step.ID, Category: "unknown_boundary_failure", Omission: "not_provided"}
+				result.Failure = &campaign.TargetFailure{NativeOperation: c.Operation, Operation: p.target(), AttemptID: p.request.AttemptID, StepID: r.Step.ID, Category: "unknown_boundary_failure", Omission: "not_provided"}
 			}
 			result.Failure.Integration = r.Failure
 		}
@@ -298,7 +313,7 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 	for _, cmd := range p.commands {
 		r, err := send(cmd)
 		if err != nil {
-			if cmd.Operation == "application.invoke" {
+			if cmd.Operation == "application.invoke" || cmd.Operation == "connection.probe" {
 				invocation = "unknown"
 				if lastOutcome == string(nativeexec.Failed) {
 					invocation = "failed"
@@ -310,9 +325,7 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 			return result, err
 		}
 		if cmd.Operation == "injection.arm" {
-			var response struct {
-				Definition interceptor.Definition `json:"definition"`
-			}
+			var response armRequest
 			_ = json.Unmarshal(r.Body, &response)
 			d := response.Definition
 			result.Injections = append(result.Injections, InjectionHandle{CampaignID: p.context.CampaignID, SessionID: p.binding.SessionID, AttemptID: p.request.AttemptID, ReceiptID: receiptID, ActionID: p.actions[d.ID], InjectionID: d.ID})
@@ -321,6 +334,15 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 		if cmd.Operation == "application.invoke" {
 			invocation = "succeeded"
 			_ = json.Unmarshal(r.Body, &turn)
+			if turn.Status == "error" {
+				invocation = "failed"
+			}
+		}
+		if cmd.Operation == "connection.probe" {
+			invocation = "succeeded"
+			if e.adapter.probe.Outcome != "completed" {
+				invocation = "failed"
+			}
 		}
 	}
 	stage = "observation"
@@ -331,9 +353,18 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 	var observation []byte
 	content := map[string][]byte{}
 	remaining := p.feedbackBytes
+	if p.request.Probe != nil {
+		source.TurnID = opaque("probe", p.context.CampaignID, p.request.AttemptID)
+		var err error
+		result.Receipt, err = feedback.Probe(p.catalog, p.policy, source, receiptID, e.adapter.probe, p.feedbackBytes)
+		if err == nil {
+			observationState = "complete"
+		}
+		return result, err
+	}
 	if p.policy.Collect() {
 		body, _ := json.Marshal(map[string]string{"turn_id": turn.ID})
-		r, err := send(command{"observation.read", body})
+		r, err := send(command{Operation: "observation.read", Body: body})
 		if err != nil {
 			return result, err
 		}
@@ -358,7 +389,7 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 					return result, err
 				}
 				body, _ := json.Marshal(query)
-				r, err := send(command{"observation.content.read", body})
+				r, err := send(command{Operation: "observation.content.read", Body: body})
 				if err != nil {
 					return result, err
 				}
@@ -388,7 +419,7 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 	observationState = "complete"
 	if p.request.Cleanup.Delete && len(p.cleanup) > 0 {
 		stage = "cleanup"
-		for i, cmd := range p.cleanup {
+		for _, cmd := range p.cleanup {
 			if _, err = send(cmd); err != nil {
 				cleanup = "unknown"
 				if lastOutcome == string(nativeexec.Failed) || lastOutcome == string(nativeexec.NotDispatched) {
@@ -396,7 +427,18 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 				}
 				return result, err
 			}
-			result.Injections[i].Deleted = true
+			if cmd.Operation != "injection.delete" {
+				continue
+			}
+			var deleted struct {
+				ID string `json:"injection_id"`
+			}
+			_ = json.Unmarshal(cmd.Body, &deleted)
+			for i := range result.Injections {
+				if result.Injections[i].InjectionID == deleted.ID {
+					result.Injections[i].Deleted = true
+				}
+			}
 		}
 		cleanup = "completed"
 	}
@@ -404,5 +446,5 @@ func (e *Execution) Run(ctx context.Context) (result Result, runErr error) {
 }
 
 func (a *stepAdapter) nativeFailure(p interceptor.PreparedOperation, r interceptor.Response, category string) *campaign.TargetFailure {
-	return &campaign.TargetFailure{NativeOperation: p.Request().Operation, Operation: a.plan.request.Invocation.OperationID, AttemptID: p.Request().AttemptID, HTTPStatus: r.Status, Category: category, Omission: "not_provided"}
+	return &campaign.TargetFailure{NativeOperation: p.Request().Operation, Operation: a.plan.target(), AttemptID: a.plan.request.AttemptID, HTTPStatus: r.Status, Category: category, Omission: "not_provided"}
 }

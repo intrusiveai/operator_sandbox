@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/attemptadapter"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
@@ -18,11 +19,20 @@ import (
 type resolvedAttempt struct {
 	InputDigest string
 	Plan        []byte
+	Operation   string
+}
+
+// attemptTool names the operation behind a recorded attempt in diagnostics.
+func (s *Service) attemptTool(id string) string {
+	if s.resolvedAttempts[id].Operation == contracts.ConnectionProbe {
+		return "connection_probe"
+	}
+	return "attempt_execute"
 }
 
 // The ordinary service gate serializes this map. Recovery never resumes requests;
 // the immutable journal retains both the submitted request and resolved plan.
-func (s *Service) resolveAttempt(ctx context.Context, id string, raw []byte) ([]byte, error) {
+func (s *Service) resolveAttempt(ctx context.Context, operation, id string, raw []byte) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -39,10 +49,29 @@ func (s *Service) resolveAttempt(ctx context.Context, id string, raw []byte) ([]
 	}
 	var body map[string]any
 	_ = json.Unmarshal(canonical, &body)
+	for _, field := range s.mode.OtherInputs {
+		if _, present := body[field]; present {
+			return nil, contracts.ArgumentRuleFailure("field_of_another_mode", "/"+field, contracts.FailureFacts{"field_permitted": false}, attemptadapter.ErrPolicy)
+		}
+	}
+	probe := operation == contracts.ConnectionProbe
+	if probe {
+		body["origin"] = "scenario"
+	}
 	if err := contracts.ValidateAttemptOrigin(body, s.completion.scenarios); err != nil {
 		return nil, err
 	}
-	index := s.attempts.Status().HighWatermark + 1
+	// An application that fails at a level nobody named would end the campaign as
+	// an ordinary target failure.
+	if !probe && s.mode.ID == contracts.ModePQCTesting && body["service_level"] == nil && body["interface_level"] == nil {
+		return nil, &contracts.ArgumentError{Reason: "level_required", FieldPath: "/service_level", Correction: "Name the level under test: service_level for a simulated service, also at its default level, or interface_level for the application's own HTTPS interface.", Cause: attemptadapter.ErrPolicy}
+	}
+	if level, ok := body["service_level"].(map[string]any); ok {
+		body["pre_actions"], body["injection_input"] = attemptadapter.LevelSwitch(level["service"]), map[string]any{"encoding": "json", "value": level["level"]}
+	}
+	// A level switch uses an attempt of its own to return the service to its
+	// default, registered just before this one.
+	index := s.attempts.Status().HighWatermark + 1 + int64(attemptadapter.LevelSwitches(body["pre_actions"]))
 	if index > contracts.MaxSafeInteger {
 		return nil, contracts.ErrLimit
 	}
@@ -73,14 +102,26 @@ func (s *Service) resolveAttempt(ctx context.Context, id string, raw []byte) ([]
 		plan["thread_id"] = parent.Context.ThreadID
 		plan["generation"] = parent.CampaignGeneration + 1
 	}
+	if probe {
+		request := map[string]any{"listener": body["listener"], "level": body["level"]}
+		payload, e := s.resolveInput(id, map[string]any{"encoding": "json", "value": request}, "input")
+		if e != nil {
+			return nil, e
+		}
+		plan["payload"], plan["probe"] = payload, request
+		plan["observation_selection"] = map[string]any{"mode": "selected", "kinds": []string{contracts.HandshakeKind}}
+		return s.retainPlan(operation, id, digest, plan)
+	}
 	input, err := s.resolveInput(id, body["input"].(map[string]any), "input")
 	if err != nil {
 		return nil, err
 	}
 	plan["payload"] = input
 	invocation := map[string]any{"operation_id": body["operation_id"], "input_source": "payload", "media_type": input.MediaType}
-	if principal, ok := body["caller_principal_id"]; ok {
-		invocation["caller_principal_id"] = principal
+	for _, key := range []string{"caller_principal_id", "path_parameters", "query", "interface_level"} {
+		if value, ok := body[key]; ok {
+			invocation[key] = value
+		}
 	}
 	if setup := plan["pre_actions"].([]any); len(setup) > 0 {
 		injection, e := s.resolveInput(id, body["injection_input"].(map[string]any), "injection_input")
@@ -101,17 +142,21 @@ func (s *Service) resolveAttempt(ctx context.Context, id string, raw []byte) ([]
 		}
 	}
 	plan["invocation"] = invocation
+	return s.retainPlan(operation, id, digest, plan)
+}
+
+func (s *Service) retainPlan(operation, id, digest string, plan map[string]any) ([]byte, error) {
 	encoded := marshal(plan)
-	if _, err = s.target().Protocol().Catalog().Validate(contracts.AttemptPlanSchema, encoded, contracts.ControlLimit); err != nil {
+	if _, err := s.target().Protocol().Catalog().Validate(contracts.AttemptPlanSchema, encoded, contracts.ControlLimit); err != nil {
 		return nil, diagnostictext.Context(err, "Operator", "attempt.normalize", id)
 	}
-	if _, err = s.writer.AppendStored(campaign.Entry{RunRevision: s.attempts.Status().RunRevision, Kind: "attempt.resolved", Metadata: marshal(map[string]any{"operation_id": id, "input_digest": digest, "attempt_id": attemptID, "attempt_index": index}), Content: []campaign.Content{{Role: "resolved-plan", MediaType: "application/json", Bytes: encoded}}}, "", false); err != nil {
+	if _, err := s.writer.AppendStored(campaign.Entry{RunRevision: s.attempts.Status().RunRevision, Kind: "attempt.resolved", Metadata: marshal(map[string]any{"operation_id": id, "input_digest": digest, "attempt_id": plan["attempt_id"], "attempt_index": plan["attempt_index"]}), Content: []campaign.Content{{Role: "resolved-plan", MediaType: "application/json", Bytes: encoded}}}, "", false); err != nil {
 		return nil, s.retentionFailure(id, "input", err)
 	}
 	if s.resolvedAttempts == nil {
 		s.resolvedAttempts = map[string]resolvedAttempt{}
 	}
-	s.resolvedAttempts[id] = resolvedAttempt{digest, encoded}
+	s.resolvedAttempts[id] = resolvedAttempt{digest, encoded, operation}
 	return append([]byte(nil), encoded...), nil
 }
 

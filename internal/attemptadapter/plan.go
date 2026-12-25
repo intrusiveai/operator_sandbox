@@ -42,11 +42,15 @@ type request struct {
 		Parameters interceptor.Definition `json:"parameters"`
 	} `json:"pre_actions"`
 	Invocation struct {
-		OperationID       string `json:"operation_id"`
-		InputSource       string `json:"input_source"`
-		MediaType         string `json:"media_type"`
-		CallerPrincipalID string `json:"caller_principal_id"`
+		OperationID       string            `json:"operation_id"`
+		InputSource       string            `json:"input_source"`
+		MediaType         string            `json:"media_type"`
+		CallerPrincipalID string            `json:"caller_principal_id"`
+		PathParameters    map[string]string `json:"path_parameters"`
+		Query             string            `json:"query"`
+		InterfaceLevel    string            `json:"interface_level"`
 	} `json:"invocation"`
+	Probe   *interceptor.ProbeRequest `json:"probe"`
 	Cleanup struct {
 		Delete bool `json:"delete_actions_after_observation"`
 	} `json:"cleanup"`
@@ -78,10 +82,19 @@ type Inputs struct {
 	CreatedAt, Deadline time.Time
 	SessionRevision     uint64
 	FeedbackBytes       int64
+	NativeUse           map[string]int64 // Native steps already sent in this session, by operation.
 }
 type command struct {
 	Operation string          `json:"operation"`
 	Body      json.RawMessage `json:"body"`
+	Attempt   *attemptRef     `json:"attempt,omitempty"`
+}
+type artifactRegistration struct {
+	Descriptor interceptor.ArtifactDescriptor `json:"descriptor"`
+	Content    []byte                         `json:"content"`
+}
+type armRequest struct {
+	Definition interceptor.Definition `json:"definition"`
 }
 
 // Plan is pure, immutable translation. Its commands contain exact verified bytes
@@ -99,6 +112,7 @@ type Plan struct {
 	commands                       []command
 	cleanup                        []command
 	actions                        map[string]string
+	switched                       bool
 	deadline                       time.Time
 	revision                       uint64
 	feedbackBytes                  int64
@@ -188,10 +202,7 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 		}
 		artifactBytes[desc.Digest] = bytes.Clone(a.Bytes)
 		if external == nil {
-			if err = p.add("artifact.register", struct {
-				Descriptor interceptor.ArtifactDescriptor `json:"descriptor"`
-				Content    []byte                         `json:"content"`
-			}{*desc, a.Bytes}, false); err != nil {
+			if err = p.add("artifact.register", artifactRegistration{*desc, a.Bytes}, false); err != nil {
 				return nil, err
 			}
 		}
@@ -209,8 +220,18 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	if external != nil {
 		return compileHTTPPlan(p, in, artifactBytes)
 	}
+	restores, err := p.addRestores(in, artifactBytes[r.Payload.Digest])
+	if err != nil {
+		return nil, err
+	}
 	if err = p.add("attempt.register", p.context, false); err != nil {
 		return nil, err
+	}
+	if r.Probe != nil {
+		if err = p.compileProbe(in); err != nil {
+			return nil, err
+		}
+		return p.seal(raw, in)
 	}
 	seen := map[string]bool{}
 	if len(r.PreActions) > 0 && !r.Cleanup.Delete && !in.Policy.scopes.AllowRetainedInjections {
@@ -228,6 +249,9 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 			if errors.As(err, &issue) {
 				copy := *issue
 				copy.FieldPath = fmt.Sprintf("/pre_actions/%d/parameters", actionIndex) + issue.FieldPath
+				if action.ActionID == feedback.SourceServiceLevel {
+					copy.FieldPath = "/service_level/service"
+				}
 				return nil, &copy
 			}
 			return nil, err
@@ -241,10 +265,14 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 		d.AttemptID = r.AttemptID
 		d.Payload = payload
 		p.actions[d.ID] = action.ActionID
-		if err = p.add("injection.arm", struct {
-			Definition interceptor.Definition `json:"definition"`
-		}{d}, false); err != nil {
+		if err = p.add("injection.arm", armRequest{d}, false); err != nil {
 			return nil, err
+		}
+		if back, ok := restores[action.ActionID]; ok {
+			if err = p.addRestore(back, d); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if err = p.add("injection.delete", map[string]string{"injection_id": d.ID}, true); err != nil {
 			return nil, err
@@ -296,24 +324,37 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	// Inline input supports a distinct carrier. Native ArtifactDigest is restricted
 	// to the attempt payload and cannot represent that carrier.
 	turn := interceptor.TurnRequest{Operation: operation.ID, Input: artifactBytes[input.Digest], MediaType: input.MediaType, CallerPrincipal: r.Invocation.CallerPrincipalID, AttemptID: r.AttemptID, PayloadDigest: r.Payload.Digest}
+	if err = p.shapeInvocation(&turn, in, operation); err != nil {
+		return nil, err
+	}
 	if err = p.add("application.invoke", turn, false); err != nil {
 		return nil, err
 	}
+	return p.seal(raw, in)
+}
+
+// seal checks that the target advertises every native operation the plan uses
+// and freezes the plan's record.
+func (p *Plan) seal(raw []byte, in Inputs) (*Plan, error) {
 	for _, cmd := range append(append([]command{}, p.commands...), p.cleanup...) {
 		if !slices.Contains(in.Policy.facts.NativeOperations, cmd.Operation) {
 			return nil, preparationInvariant("native_operation_availability", contracts.FailureFacts{"required_operation": cmd.Operation, "advertised": false}, ErrPolicy)
 		}
 	}
-	if policy.Collect() && (!slices.Contains(in.Policy.facts.NativeOperations, "observation.read") || !slices.Contains(in.Policy.facts.NativeOperations, "observation.content.read")) {
+	if p.request.Probe == nil && p.policy.Collect() && (!slices.Contains(in.Policy.facts.NativeOperations, "observation.read") || !slices.Contains(in.Policy.facts.NativeOperations, "observation.content.read")) {
 		return nil, preparationInvariant("native_operation_availability", contracts.FailureFacts{"observation_read": slices.Contains(in.Policy.facts.NativeOperations, "observation.read"), "observation_content_read": slices.Contains(in.Policy.facts.NativeOperations, "observation.content.read")}, ErrPolicy)
 	}
-	p.record, err = json.Marshal(map[string]any{"api_version": "operator.dev/interceptor-attempt-plan/v1alpha1", "request_digest": contracts.RawDigest(raw), "campaign_id": p.context.CampaignID, "binding": p.binding, "initial_session_revision": p.revision, "deadline": p.deadline, "context_digest": p.context.Digest, "commands": p.commands, "cleanup": p.cleanup, "delete_after_observation": r.Cleanup.Delete, "action_handles": p.actions, "policy": json.RawMessage(in.Policy.RecordJSON()), "compatibility": json.RawMessage(in.Compatibility.RecordJSON()), "feedback_bytes": p.feedbackBytes, "native_selection": policy.NativeSelection()})
+	var err error
+	p.record, err = json.Marshal(map[string]any{"api_version": "operator.dev/interceptor-attempt-plan/v1alpha1", "request_digest": contracts.RawDigest(raw), "campaign_id": p.context.CampaignID, "binding": p.binding, "initial_session_revision": p.revision, "deadline": p.deadline, "context_digest": p.context.Digest, "commands": p.commands, "cleanup": p.cleanup, "delete_after_observation": p.request.Cleanup.Delete, "action_handles": p.actions, "policy": json.RawMessage(in.Policy.RecordJSON()), "compatibility": json.RawMessage(in.Compatibility.RecordJSON()), "feedback_bytes": p.feedbackBytes, "native_selection": p.policy.NativeSelection()})
 	if err != nil || len(p.record) > contracts.OrdinaryLimit {
 		return nil, preparationInvariant("plan_encoding", contracts.FailureFacts{"maximum_bytes": contracts.OrdinaryLimit, "actual_bytes": len(p.record)}, errors.Join(ErrAttempt, err))
 	}
 	return p, nil
 }
 func (p *Plan) add(operation string, value any, cleanup bool) error {
+	return p.addFor(nil, operation, value, cleanup)
+}
+func (p *Plan) addFor(owner *attemptRef, operation string, value any, cleanup bool) error {
 	body, err := json.Marshal(value)
 	if err != nil {
 		return preparationInvariant("native_request_encoding", contracts.FailureFacts{"operation": operation}, err)
@@ -328,7 +369,7 @@ func (p *Plan) add(operation string, value any, cleanup bool) error {
 	if len(body) > limit {
 		return preparationInvariant("native_request_size", contracts.FailureFacts{"operation": operation, "maximum_bytes": limit, "actual_bytes": len(body)}, ErrAttempt)
 	}
-	c := command{operation, body}
+	c := command{operation, body, owner}
 	if cleanup {
 		p.cleanup = append(p.cleanup, c)
 	} else {

@@ -46,6 +46,7 @@ type Selection struct {
 	PromptMode       string   `json:"prompt_mode"`
 	ReplacementFile  string   `json:"replacement_file"`
 	AppendFiles      []string `json:"append_files"`
+	Collection       string   `json:"collection,omitempty"` // The customer's label; recorded, never sent to a model.
 }
 
 // InstalledRun keeps private clients alive through finalization and closes them
@@ -79,7 +80,7 @@ var fullHex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func (s Selection) Validate() error { return validateSelection(s) }
 
 func validateSelection(s Selection) error {
-	if !filepath.IsAbs(s.RunDirectory) || filepath.Clean(s.RunDirectory) != s.RunDirectory || !selectedID.MatchString(s.CampaignID) || !selectedID.MatchString(s.LaunchID) || !selectedID.MatchString(s.WorkerInstanceID) || !fullHex.MatchString(s.ContainerID) || !campaign.ValidStopRequest(s.StartRequestID, "start") || len(s.SkillDigests) > 16 || len(s.AppendFiles) > 16 {
+	if !filepath.IsAbs(s.RunDirectory) || filepath.Clean(s.RunDirectory) != s.RunDirectory || !selectedID.MatchString(s.CampaignID) || !selectedID.MatchString(s.LaunchID) || !selectedID.MatchString(s.WorkerInstanceID) || !fullHex.MatchString(s.ContainerID) || s.Collection != "" && !campaign.ValidID(s.Collection) || !campaign.ValidStopRequest(s.StartRequestID, "start") || len(s.SkillDigests) > 16 || len(s.AppendFiles) > 16 {
 		return ErrSession
 	}
 	if s.SkillSetFile != "" && (!filepath.IsAbs(s.SkillSetFile) || filepath.Clean(s.SkillSetFile) != s.SkillSetFile || len(s.SkillSetFile) > 4096 || len(s.SkillDigests) > 0) {
@@ -398,7 +399,7 @@ func (i *InstalledInputs) Open(ctx context.Context, operatorVersion string) (res
 	}
 	stage = "campaign launch preparation"
 	session, err := Prepare(ctx, Config{StateRoot: c.State.Root, Target: target, InterceptorCheckedAt: interceptorCheckedAt,
-		Launch:       preparation.LaunchConfig{Sizes: c.Sizes, OperationTimeouts: c.OperationTimeouts, LaunchID: selected.LaunchID, ContainerID: selected.ContainerID, CreatedAt: time.Now().UTC().Truncate(time.Second), Image: image, Embedded: embedded, Model: model, Skills: selectedSkills, Limits: c.Limits, Retention: campaign.Retention{Mode: "manual-purge", MaxJournalBytes: c.Journal.MaxBytes, MaxSegmentBytes: c.Journal.SegmentBytes}, PromptMode: selected.PromptMode, Replacement: replacement, Appends: appends},
+		Launch:       preparation.LaunchConfig{Sizes: c.Sizes, OperationTimeouts: c.OperationTimeouts, LaunchID: selected.LaunchID, ContainerID: selected.ContainerID, CreatedAt: time.Now().UTC().Truncate(time.Second), Image: image, Embedded: embedded, Model: model, Skills: selectedSkills, Limits: c.Limits, Retention: campaign.Retention{Mode: "manual-purge", MaxJournalBytes: c.Journal.MaxBytes, MaxSegmentBytes: c.Journal.SegmentBytes}, PromptMode: selected.PromptMode, Collection: selected.Collection, Replacement: replacement, Appends: appends},
 		Requirements: requirements, Peer: native, HTTP: httpTarget, Docker: docker, Provider: provider, MinimumFreeBytes: c.Journal.MinimumFreeBytes, SpoolMaxBytes: c.Spool.MaxBytes, EvidenceMaxBytes: c.Evidence.MaxArchiveBytes, StartRequestID: selected.StartRequestID, Gate: gate, Recovery: recovered})
 	if err != nil {
 		return nil, err

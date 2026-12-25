@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -184,6 +185,10 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 	refIDs, used, bound := map[any]bool{}, map[any]bool{}, map[any]bool{}
 	total := int64(len(raw)) + number(scenario["size_bytes"]) + number(provenance["effective"].(map[string]any)["size_bytes"])
 	var contextRefs map[string][]byte
+	operations := []string{}
+	for _, op := range c["operations"].([]any) {
+		operations = append(operations, op.(string))
+	}
 	for _, value := range refs {
 		e := value.(map[string]any)
 		id := e["entry_id"]
@@ -197,7 +202,7 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 			}
 			content := contextRefs[id.(string)]
 			if strings.HasPrefix(id.(string), "tool-guide:") {
-				content, err = p.ToolGuidance(strings.TrimPrefix(id.(string), "tool-guide:"))
+				content, err = p.ToolGuidance(strings.TrimPrefix(id.(string), "tool-guide:"), operations...)
 				if err != nil {
 					return nil, err
 				}
@@ -241,17 +246,11 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 		return nil, err
 	}
 	feedback := c["feedback"].(map[string]any)
-	kinds := []string{"target_output", "operation_error", "injection_delivery", "oracle_outcome"}
-	maximum := []int{1, 3, 4}[profileRank(feedback["profile"])]
-	index := 0
-	for _, value := range feedback["allowed_kinds"].([]any) {
-		for index < maximum && kinds[index] != value {
-			index++
-		}
-		if index == maximum {
-			return nil, ErrProtocol
-		}
-		index++
+	if !orderedKinds(feedback["allowed_kinds"].([]any), FeedbackKinds(feedback["profile"].(string))) {
+		return nil, ErrProtocol
+	}
+	if slices.Contains(c["operations"].([]any), any(ConnectionProbe)) != (c["mode"] == ModePQCTesting) {
+		return nil, ErrProtocol
 	}
 	target := c["target"].(map[string]any)["capabilities"].(map[string]any)
 	for _, group := range []string{"operations", "actions", "services", "file_namespaces", "evidence_classes"} {
@@ -293,6 +292,9 @@ func (p *Protocol) ValidateLaunchContent(messages [][]byte, tree, set []byte, sk
 		return err
 	}
 	b := value.(map[string]any)
+	if _, pqc := b["pqc"]; pqc != (c["mode"] == ModePQCTesting) {
+		return ErrProtocol
+	}
 	if err := ValidatePrompt(prompt); err != nil {
 		return err
 	}

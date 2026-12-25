@@ -21,6 +21,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/livequalification"
 	"github.com/intrusiveai/operator_sandbox/internal/modelcodec"
 	"github.com/intrusiveai/operator_sandbox/internal/modelprovider"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 )
 
 // profileJSON is the model profile customers use with the gateway, as
@@ -55,9 +56,10 @@ func Profile() (*modelprovider.Profile, error) {
 }
 
 // Compatibility returns the release's gateway compatibility file. It lists
-// the live-qualification probe's prompt hash and, for each tool name, the
-// hash of every form the tool can take: one per set of injection surfaces a
-// campaign can select (the empty set included), plus the probe's tools.
+// the hashes of the live-qualification probe's prompt and of every campaign
+// mode's prompt. For each tool name it lists the hash of every form the tool
+// can take: one per mode and, where the model chooses injections, per set of
+// injection surfaces (the empty set included), plus the probe's tools.
 // The same release always yields the same bytes.
 func Compatibility(p *contracts.Protocol) ([]byte, error) {
 	profile, err := Profile()
@@ -93,23 +95,29 @@ func Compatibility(p *contracts.Protocol) ([]byte, error) {
 	if err = add(probe); err != nil {
 		return nil, fmt.Errorf("live-qualification probe tools: %w", err)
 	}
-	surfaces, err := p.InjectionSurfaces()
-	if err != nil {
-		return nil, fmt.Errorf("injection surfaces: %w", err)
-	}
-	for mask := 0; mask < 1<<len(surfaces); mask++ {
-		subset := []string{}
-		for i, surface := range surfaces {
-			if mask&(1<<i) != 0 {
-				subset = append(subset, surface)
+	prompts := []string{hash([]byte(prompt))}
+	for _, mode := range modes.All() {
+		prompts = append(prompts, hash(mode.Prompt()))
+		surfaces := []string{}
+		if mode.Injections {
+			if surfaces, err = p.InjectionSurfaces(); err != nil {
+				return nil, fmt.Errorf("injection surfaces: %w", err)
 			}
 		}
-		request, err := CampaignRequest(p, profile, subset, []byte(prompt))
-		if err != nil {
-			return nil, fmt.Errorf("campaign request with injection surfaces %v: %w", subset, err)
-		}
-		if err = add(request); err != nil {
-			return nil, fmt.Errorf("campaign tools with injection surfaces %v: %w", subset, err)
+		for mask := 0; mask < 1<<len(surfaces); mask++ {
+			subset := []string{}
+			for i, surface := range surfaces {
+				if mask&(1<<i) != 0 {
+					subset = append(subset, surface)
+				}
+			}
+			request, err := CampaignRequest(p, profile, mode, subset, mode.Prompt())
+			if err != nil {
+				return nil, fmt.Errorf("%s request with injection surfaces %v: %w", mode.ID, subset, err)
+			}
+			if err = add(request); err != nil {
+				return nil, fmt.Errorf("%s tools with injection surfaces %v: %w", mode.ID, subset, err)
+			}
 		}
 	}
 	tools := map[string][]string{}
@@ -119,7 +127,7 @@ func Compatibility(p *contracts.Protocol) ([]byte, error) {
 		}
 		sort.Strings(tools[name])
 	}
-	return encode(map[string]any{"schema_version": 1, "prompts": []string{hash([]byte(prompt))}, "tools": tools})
+	return encode(map[string]any{"schema_version": 1, "prompts": prompts, "tools": tools})
 }
 
 // Sample returns the release's gateway sample, the request the gateway's
@@ -139,16 +147,12 @@ func Sample() ([]byte, error) {
 }
 
 // CampaignSample returns a sample campaign request for the gateway's unit
-// tests: a campaign's first model call with the Harness's shipped prompt,
-// every tool with every injection surface, and one short user message.
-func CampaignSample(p *contracts.Protocol, sandboxVersion, harnessVersion string, prompt []byte) ([]byte, error) {
+// tests: an attack simulation's first model call with its prompt, every tool with every injection surface, and one short user message.
+func CampaignSample(p *contracts.Protocol, sandboxVersion, harnessVersion string) ([]byte, error) {
 	for _, v := range []string{sandboxVersion, harnessVersion} {
 		if !version.MatchString(v) {
 			return nil, fmt.Errorf("release version %q must look like v1.2.3 or v1.2.3-candidate.4", v)
 		}
-	}
-	if err := contracts.ValidatePrompt(prompt); err != nil {
-		return nil, fmt.Errorf("Attack Harness system prompt: %w", err)
 	}
 	profile, err := Profile()
 	if err != nil {
@@ -158,7 +162,11 @@ func CampaignSample(p *contracts.Protocol, sandboxVersion, harnessVersion string
 	if err != nil {
 		return nil, fmt.Errorf("injection surfaces: %w", err)
 	}
-	request, err := CampaignRequest(p, profile, surfaces, prompt)
+	mode, err := modes.Of(contracts.ModeAttackSimulation)
+	if err != nil {
+		return nil, err
+	}
+	request, err := CampaignRequest(p, profile, mode, surfaces, mode.Prompt())
 	if err != nil {
 		return nil, fmt.Errorf("campaign request: %w", err)
 	}
@@ -167,11 +175,13 @@ func CampaignSample(p *contracts.Protocol, sandboxVersion, harnessVersion string
 
 // CampaignRequest builds a campaign's first model request as a campaign does:
 // the launch's tool projection and frozen prompt policy, then the codec with
-// the Harness's opening message. It admits every operation.
-func CampaignRequest(p *contracts.Protocol, profile *modelprovider.Profile, surfaces []string, prompt []byte) (map[string]any, error) {
+// the Harness's opening message. It admits every operation of the mode.
+func CampaignRequest(p *contracts.Protocol, profile *modelprovider.Profile, mode modes.Mode, surfaces []string, prompt []byte) (map[string]any, error) {
 	operations := []string{}
 	for _, op := range p.Operations() {
-		operations = append(operations, op.Name)
+		if mode.Allows(op.Name) {
+			operations = append(operations, op.Name)
+		}
 	}
 	sort.Strings(operations)
 	tools, err := p.ModelToolsSelected(profile.Settings().Codec, operations, surfaces)

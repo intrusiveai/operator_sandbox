@@ -132,7 +132,7 @@ func validNative(n *nativeManifest) bool {
 	if !allowed(n.Target.Interface, "http", "command", "stdio", "repl", "code") || len(n.FeedbackProfiles) == 0 || !uniqueIDs(n.FeedbackProfiles) || !subset(n.FeedbackProfiles, "black-box", "diagnostic", "oracle-assisted") {
 		return false
 	}
-	if n.Feedback.ViewVersion != "interceptor.dev/observation-view/v1alpha2" || !subset(n.Feedback.SelectionModes, "all-permitted", "selected") || !subset(n.Feedback.Kinds, nativeFeedbackKinds...) || n.Feedback.MaximumChunkBytes < 1 || n.Feedback.MaximumChunkBytes > 262144 || n.Feedback.MaximumEntries < 1 || n.Feedback.MaximumEntries > 64 {
+	if n.Feedback.ViewVersion != "interceptor.dev/observation-view/v1alpha2" || !subset(n.Feedback.SelectionModes, "all-permitted", "selected") || !subset(n.Feedback.Kinds, contracts.FeedbackKinds("oracle-assisted")...) || n.Feedback.MaximumChunkBytes < 1 || n.Feedback.MaximumChunkBytes > 262144 || n.Feedback.MaximumEntries < 1 || n.Feedback.MaximumEntries > 64 {
 		return false
 	}
 	if !subset(n.CrossVMOperations, "application.invoke", "artifact.read", "artifact.register", "attempt.register", "capabilities.read", "connection.probe", "injection.arm", "injection.delete", "observation.content.read", "observation.read", "operation.status", "session.owner", "session.status", "session.stop", "snapshot.create") {
@@ -224,10 +224,6 @@ func validNative(n *nativeManifest) bool {
 	}
 	return n.Limits.MaximumAttempts > 0 && n.Limits.MaximumArtifacts > 0 && n.Limits.MaximumArtifactBytes > 0 && n.Limits.MaximumInvocations > 0 && n.Limits.MaximumSnapshots >= 0
 }
-
-// nativeFeedbackKinds is every kind Interceptor may advertise. Operator passes
-// on only those in profileKinds; the rest are accepted here and not projected.
-var nativeFeedbackKinds = append(append([]string{}, profileKinds["oracle-assisted"]...), "transport_handshake")
 
 var nativeTransports = func() []string {
 	result := []string{"http", "https", "postgresql+tls"}

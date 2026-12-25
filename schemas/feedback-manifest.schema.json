@@ -30,8 +30,8 @@
     },
     "categories": {
       "type": "array",
-      "minItems": 4,
-      "maxItems": 4,
+      "minItems": 5,
+      "maxItems": 5,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -45,7 +45,8 @@
               "target_output",
               "operation_error",
               "injection_delivery",
-              "oracle_outcome"
+              "oracle_outcome",
+              "transport_handshake"
             ]
           },
           "state": {
@@ -96,7 +97,8 @@
               "target_output",
               "operation_error",
               "injection_delivery",
-              "oracle_outcome"
+              "oracle_outcome",
+              "transport_handshake"
             ]
           },
           "visibility": {

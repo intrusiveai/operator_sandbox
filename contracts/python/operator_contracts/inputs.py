@@ -1,6 +1,7 @@
 """Immutable launch inputs and exact prompt composition; no filesystem access."""
 import hashlib
 from .validation import ContractError, ORDINARY_LIMIT
+from .pqc import CONNECTION_PROBE, FEEDBACK_KINDS, MODE_PQC_TESTING
 from .startup import require, inventory_paths, check_skill_set, check_admission
 from .schema_ids import ENGINE_CONTEXT_SCHEMA, PROMPT_PROVENANCE_SCHEMA, SCENARIO_BUNDLE_SCHEMA
 
@@ -8,8 +9,9 @@ PROMPT_LIMIT = 131072
 ENGINE_CONTEXT_LIMIT = 64 << 20
 # Unicode White_Space, fixed explicitly rather than Python's broader isspace().
 WHITESPACE = frozenset('\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')
-KINDS = ('target_output', 'operation_error', 'injection_delivery', 'oracle_outcome')
-PROFILES = ('black-box', 'diagnostic', 'oracle-assisted')
+
+
+PROFILES = tuple(FEEDBACK_KINDS)  # Least to most privileged.
 
 
 def descriptor(raw):
@@ -78,7 +80,7 @@ def validate_engine_context(protocol, raw):
             from .canonical import _canonical_value, raw_digest
             if not context_refs: _,context_refs=compact_target_context(protocol,_canonical_value(c['target'],ORDINARY_LIMIT))
             content=context_refs.get(e['entry_id'])
-            if e['entry_id'].startswith('tool-guide:'):content=tool_guidance(protocol,e['entry_id'].removeprefix('tool-guide:'))
+            if e['entry_id'].startswith('tool-guide:'):content=tool_guidance(protocol,e['entry_id'].removeprefix('tool-guide:'),c['operations'])
             require(content is not None and e['entry_id'] not in ids)
             require(e['digest']==raw_digest(content) and e['size_bytes']==len(content) and e['media_type']=='application/json' and e['path']=='context/'+raw_digest(content)[7:]+'.json')
             generated_ids.add(e['entry_id'])
@@ -97,9 +99,9 @@ def validate_engine_context(protocol, raw):
     require(sum(e['size_bytes'] for e in c['references']) + c['scenario_bundle']['size_bytes'] + c['prompt']['provenance']['effective']['size_bytes'] + len(raw) <= 64 << 20)
     # Skill metadata semantics are shared with the manifest validator.
     check_skill_set(c['skills'])
-    maximum = (1, 3, 4)[PROFILES.index(c['feedback']['profile'])]
     kinds = c['feedback']['allowed_kinds']
-    require(kinds == [k for k in KINDS[:maximum] if k in kinds])
+    require(kinds == [k for k in FEEDBACK_KINDS[c['feedback']['profile']] if k in kinds])
+    require((CONNECTION_PROBE in c['operations']) == (c['mode'] == MODE_PQC_TESTING))
     target = c['target']['capabilities']
     for group in ('operations', 'actions', 'services', 'file_namespaces', 'evidence_classes'):
         refs = [item['ref'] for item in target[group]]
@@ -117,6 +119,7 @@ def validate_launch_content(protocol, messages, tree, skill_set, skills, context
     protocol.validate_startup_inputs(messages, tree, skill_set, skills)
     c = validate_engine_context(protocol, context)
     b = protocol._catalog.validate(SCENARIO_BUNDLE_SCHEMA, bundle, 4 << 20)
+    require(('pqc' in b) == (c['mode'] == MODE_PQC_TESTING))
     validate_prompt(prompt)
     bootstrap = protocol.validate_control('host', messages[0])
     admission = protocol.validate_control('host', messages[4])['body']

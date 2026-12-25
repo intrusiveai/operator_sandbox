@@ -115,6 +115,7 @@ func TestProductionLaunchInputsForEveryCodec(t *testing.T) {
 			c := launchConfig(t, target, codec)
 			c.PromptMode = "extension"
 			c.Appends = [][]byte{[]byte("Keep evidence distinctions explicit.")}
+			c.Collection = "customer-label"
 			launch, err := target.BuildLaunch(c)
 			if err != nil {
 				t.Fatal(err)
@@ -122,9 +123,22 @@ func TestProductionLaunchInputsForEveryCodec(t *testing.T) {
 			if len(launch.Inputs.Messages) != 0 {
 				t.Fatal("fabricated guest bootstrap")
 			}
-			expected := append(c.Embedded.DefaultPrompt(), []byte("\n\nKeep evidence distinctions explicit.")...)
+			expected := append(target.Mode().Prompt(), []byte("\n\nKeep evidence distinctions explicit.")...)
 			if !bytes.Equal(launch.Inputs.Prompt, expected) {
 				t.Fatal("prompt altered")
+			}
+			// The run record holds the collection; nothing the Harness or a model gets does.
+			if launch.Manifest.Collection != "customer-label" || launch.Manifest.Mode != contracts.ModeAttackSimulation {
+				t.Fatal(launch.Manifest.Mode, launch.Manifest.Collection)
+			}
+			delivered := [][]byte{encode(launch.Inputs), launch.Inputs.EngineContext, launch.Inputs.Prompt, launch.ModelTools, launch.ModelPolicy}
+			for _, content := range launch.Contents {
+				delivered = append(delivered, content)
+			}
+			for _, content := range delivered {
+				if bytes.Contains(content, []byte("customer-label")) {
+					t.Fatal("collection left the run record")
+				}
 			}
 			for _, private := range []string{"private-provider.example", "host-only-key"} {
 				if bytes.Contains(launch.Inputs.EngineContext, []byte(private)) {

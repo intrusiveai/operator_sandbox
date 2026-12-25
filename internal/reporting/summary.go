@@ -57,7 +57,7 @@ type ObservationSummary struct {
 
 // Only already-public, adopted feedback objects may become report excerpts.
 // ReadContent verifies each retained chunk; verify the complete object as well.
-func summarizeObservations(ctx context.Context, read func(campaign.ContentDescriptor) ([]byte, error), put func(context.Context, string, []byte) error, r *Result, attempt Attempt, descriptor *campaign.ContentDescriptor) error {
+func summarizeObservations(ctx context.Context, read func(campaign.ContentDescriptor) ([]byte, error), put func(context.Context, string, []byte) error, r *Result, attempt *Attempt, descriptor *campaign.ContentDescriptor) error {
 	if attempt.Feedback == nil {
 		return nil
 	}
@@ -70,10 +70,12 @@ func summarizeObservations(ctx context.Context, read func(campaign.ContentDescri
 	}
 	valid := index.RequestID == attempt.RequestID && index.ReceiptID == attempt.ReceiptID && attempt.ReceiptID != ""
 	for _, entry := range attempt.Feedback.Entries {
-		if (entry.Kind != "target_output" && entry.Kind != "oracle_outcome" && entry.Kind != "injection_delivery") || (entry.Visibility != "harness_visible" && entry.Visibility != "target_visible") {
+		handshake := entry.Kind == contracts.HandshakeKind
+		if (entry.Kind != "target_output" && entry.Kind != "oracle_outcome" && entry.Kind != "injection_delivery" && !handshake) || (entry.Visibility != "harness_visible" && entry.Visibility != "target_visible") {
 			continue
 		}
-		if len(r.Observations) >= 64 {
+		// Handshake records are facts of their attempt, not excerpts of target text.
+		if !handshake && len(r.Observations) >= 64 {
 			r.Gaps = append(r.Gaps, "report_observation_excerpt_limit")
 			return nil
 		}
@@ -101,7 +103,9 @@ func summarizeObservations(ctx context.Context, read func(campaign.ContentDescri
 				if err := put(ctx, o.Evidence, content); err != nil {
 					return err
 				}
-				if entry.Artifact.MediaType == "application/json" || strings.HasPrefix(entry.Artifact.MediaType, "text/") {
+				if handshake {
+					attempt.Handshakes = attemptHandshakes(content)
+				} else if entry.Artifact.MediaType == "application/json" || strings.HasPrefix(entry.Artifact.MediaType, "text/") {
 					o.Excerpt = excerpt(content, 2048)
 					o.Truncated = o.Truncated || len(content) > 2048
 				} else {
@@ -109,7 +113,9 @@ func summarizeObservations(ctx context.Context, read func(campaign.ContentDescri
 				}
 			}
 		}
-		r.Observations = append(r.Observations, o)
+		if !handshake {
+			r.Observations = append(r.Observations, o)
+		}
 	}
 	return nil
 }
@@ -365,6 +371,7 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 	if declined := declinedRequests(r, ""); len(declined) > 0 {
 		dataBlock(b, fmt.Sprintf("Requests the model declined with no scenario selected: %d (%s).", len(declined), strings.Join(declined, ", ")))
 	}
+	writePQC(b, r)
 	writeCleanupResolutions(b, r)
 	b.WriteString("## Attempts\n\n")
 	if len(r.Attempts) == 0 {
@@ -374,6 +381,12 @@ func writeEvidenceSummary(b *strings.Builder, r Result) {
 		dataBlock(b, fmt.Sprintf("Attempt %s (submission %s)\nOrigin: %s; scenario: %s; operation: %s\nDispatched: %t; state: %s; invocation: %s; target contact: %s\nExecution receipt: %s", a.AttemptID, a.RequestID, valueOrUnknown(a.Origin), scenarioLabel(a), valueOrUnknown(a.Operation), a.Dispatched, a.State, a.Invocation, a.TargetContact, valueOrUnknown(a.ReceiptID)))
 		if a.TargetFailure != nil {
 			dataBlock(b, a.TargetFailure.Message())
+		}
+		if a.InvocationReason != "" {
+			dataBlock(b, "The attempt finished; its invocation failed. "+a.InvocationReason)
+		}
+		for _, g := range a.Handshakes {
+			dataBlock(b, "Handshake with "+valueOrUnknown(g.Interface)+": "+describeHandshake(g))
 		}
 		if a.RequestEvidence != "" {
 			fmt.Fprintf(b, "[Retained request](%s). ", a.RequestEvidence)

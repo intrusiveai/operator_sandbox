@@ -25,7 +25,8 @@ changed for that campaign. `prepare --service` reserves a service-backed start;
 omitted mode in older saved requests MUST retain its original service semantics.
 Both modes MUST use the same claim, validation, execution, cleanup and reporting code.
 
-Both commands accept repeatable `--skill DIGEST` or exclusive `--skill-set FILE`,
+Both commands accept `--collection ID`, a name of the customer's own that
+[groups campaigns](MODES.md#collections). They accept repeatable `--skill DIGEST` or exclusive `--skill-set FILE`,
 plus `--system-prompt FILE` or
 repeatable `--system-prompt-append FILE`. Replacement and extension are exclusive.
 When the model profile points at the [INTRUSIVE.AI model gateway](MODEL_PROVIDERS.md#intrusiveai-model-gateway),

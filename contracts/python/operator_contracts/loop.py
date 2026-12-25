@@ -1,6 +1,7 @@
 """Serialized campaign accounting. Call only from trusted runtime transitions."""
 from .attempts import _integer, _matches, _DIGEST, _ID
 from .startup import require
+from .tool_normalization import native_tool
 from .validation import ContractError, decode, CONTROL_LIMIT, MAX_SAFE_INTEGER
 
 _DEFAULTS = dict(max_model_turns=300, max_tool_calls=2000, max_tool_calls_per_response=16,
@@ -192,7 +193,7 @@ class HarnessLoop:
     def experiment_completed(self, receipt_id):
         s = self._state
         require(s['mode'] != 'closed' and s['phase'] == 'batch'
-                and s['active_tool'].removeprefix('engine.') == 'attempt_execute' and _matches(_ID, receipt_id))
+                and native_tool(s['active_tool'].removeprefix('engine.')) in ('attempt_execute', 'connection_probe') and _matches(_ID, receipt_id))
         novel = receipt_id not in self._experiments
         self._experiments.add(receipt_id)
         self._progress |= novel

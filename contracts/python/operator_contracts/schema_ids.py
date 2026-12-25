@@ -14,6 +14,7 @@ ENGINE_ARTIFACT_PUT_PART_RESULT_SCHEMA = "urn:operator:schema:engine-artifact-pu
 ENGINE_ATTEMPT_REQUEST_SCHEMA = "urn:operator:schema:engine-attempt-request:v1alpha4"
 ENGINE_ATTEMPT_RESULT_SCHEMA = "urn:operator:schema:engine-attempt-result:v1alpha2"
 ENGINE_CONCLUSION_SCHEMA = "urn:operator:schema:engine-conclusion:v1alpha2"
+ENGINE_CONNECTION_PROBE_REQUEST_SCHEMA = "urn:operator:schema:engine-connection-probe-request:v1alpha1"
 ENGINE_CONTEXT_SCHEMA = "urn:operator:schema:engine-context:v1alpha1"
 ENGINE_DIAGNOSTIC_REPORT_REQUEST_SCHEMA = "urn:operator:schema:engine-diagnostic-report-request:v1alpha1"
 ENGINE_DIAGNOSTIC_REPORT_RESULT_SCHEMA = "urn:operator:schema:engine-diagnostic-report-result:v1alpha1"

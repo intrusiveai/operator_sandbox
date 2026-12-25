@@ -52,7 +52,7 @@ func TestCombinedRunReusesStartAndPreservesUncertainReceipt(t *testing.T) {
 	for _, uncertain := range []bool{false, true} {
 		t.Run(fmt.Sprint(uncertain), func(t *testing.T) {
 			paths, args := runFixture(t)
-			args = append(args, "--service")
+			args = append(args, "--service", "--collection", "nightly")
 			calls := 0
 			deps := startDependencies{freeze: func(_ context.Context, file string, p hostconfig.Paths, s hostrun.Selection) (startrequest.Request, error) {
 				return startrequest.Request{APIVersion: startrequest.Version, ConfigurationFile: file, StateRoot: p.StateRoot, DockerEndpoint: p.DockerEndpoint, InputsFingerprint: contracts.RawDigest([]byte("inputs")), Selection: s}, nil
@@ -77,6 +77,7 @@ func TestCombinedRunReusesStartAndPreservesUncertainReceipt(t *testing.T) {
 				m := savedManifest(t)
 				m.CampaignID = saved.Request.Selection.CampaignID
 				m.LaunchID = saved.Request.Selection.LaunchID
+				m.Collection = saved.Request.Selection.Collection
 				w, e := campaign.Create(root, m)
 				if e != nil {
 					return e
@@ -101,7 +102,7 @@ func TestCombinedRunReusesStartAndPreservesUncertainReceipt(t *testing.T) {
 			if uncertain {
 				want = 1
 			}
-			if code != want || receipt.Start == nil || receipt.Start.StartRequestID == "" || receipt.Submission == nil || calls != 1 {
+			if code != want || receipt.Start == nil || receipt.Start.StartRequestID == "" || receipt.Start.Collection != "nightly" || receipt.Submission == nil || calls != 1 {
 				t.Fatal(code, receipt, diagnostic.String())
 			}
 			if uncertain {
@@ -112,7 +113,7 @@ func TestCombinedRunReusesStartAndPreservesUncertainReceipt(t *testing.T) {
 				}
 				owner.Close()
 			} else {
-				if receipt.Observation == nil || receipt.Status != "execution_closed" {
+				if receipt.Observation == nil || receipt.Status != "execution_closed" || receipt.Observation.Collection != "nightly" || receipt.Observation.Mode != contracts.ModeAttackSimulation {
 					t.Fatal(receipt)
 				}
 				out.Reset()

@@ -132,6 +132,17 @@ summarized input, omitted ranges, coverage overflow and evidence gaps. Input-ent
 references may also specify byte ranges. Claim uncertainty references resolve
 within the conclusion.
 
+`pqc_results` is required in `pqc-testing` mode and forbidden in every other. It holds
+exactly one entry per scenario: `scenario_id`, `interface`, `result` (`not-compatible`,
+`compatible`, `enforced` or `inconclusive`), `summary`, `observation_refs` to the
+handshake records the result rests on, `missing_levels`, and `certificate_result` only
+when the bundle lists accepted certificate algorithms. At finish the host MUST check that
+every cited record exists and belongs to that interface, and that every level in the
+bundle was recorded or is listed as missing. It MUST refuse `enforced` unless the
+campaign's records contain a strong connection, every downgrade test that applies and no
+weak connection, and MUST name what is missing. Each refusal is correctable. The host MUST
+NOT correct, choose or replace a result.
+
 Bounds: 1 MiB encoded; 8,192-character summary; 100 objectives, hypotheses, claims,
 coverage entries and uncertainties each; 256 top-level record references. Claim
 statements, entry summaries and gap descriptions allow 4,096 characters; each claim

@@ -98,12 +98,12 @@ func (t *Target) addContextReferences() error {
 	if err != nil {
 		return err
 	}
-	guides, err := t.protocol.ToolGuideNames()
+	guides, err := t.protocol.ToolGuideNames(t.operations...)
 	if err != nil {
 		return err
 	}
 	for _, guide := range guides {
-		raw, err := t.protocol.ToolGuidance(guide)
+		raw, err := t.protocol.ToolGuidance(guide, t.operations...)
 		if err != nil {
 			return err
 		}

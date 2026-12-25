@@ -9,8 +9,12 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parent
-KINDS = ["target_output", "operation_error", "injection_delivery", "oracle_outcome"]
-PROFILES = {"black-box": KINDS[:1], "diagnostic": KINDS[:3], "oracle-assisted": KINDS}
+KINDS = ["target_output", "operation_error", "injection_delivery", "oracle_outcome", "transport_handshake"]
+PROFILES = {
+    "black-box": [KINDS[0], KINDS[4]],
+    "diagnostic": [*KINDS[:3], KINDS[4]],
+    "oracle-assisted": KINDS,
+}
 ORDER = list(PROFILES)
 
 

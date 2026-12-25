@@ -7,10 +7,12 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"path/filepath"
 	"time"
 
+	"github.com/intrusiveai/operator_sandbox/internal/campaign"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/submission"
 	"github.com/intrusiveai/operator_sandbox/internal/workerjob"
@@ -44,6 +46,7 @@ func combinedRunWith(ctx context.Context, args []string, stdout, stderr io.Write
 	fresh := f.Bool("new-campaign", false, "explicitly select a fresh campaign")
 	prompt := f.String("system-prompt", "", "replacement prompt")
 	skillSet := f.String("skill-set", "", "frozen SkillSetManifest file")
+	collection := f.String("collection", "", "your own ID for grouping related campaigns")
 	var skills, appends stringsFlag
 	f.Var(&skills, "skill", "installed skill digest (repeatable)")
 	f.Var(&appends, "system-prompt-append", "prompt extension (repeatable)")
@@ -59,6 +62,10 @@ func combinedRunWith(ctx context.Context, args []string, stdout, stderr io.Write
 		}
 	})
 	if empty {
+		return 2
+	}
+	if *collection != "" && !campaign.ValidID(*collection) {
+		fmt.Fprintln(stderr, invalidCollection)
 		return 2
 	}
 	directory, err := filepath.Abs(*output)
@@ -95,6 +102,9 @@ func combinedRunWith(ctx context.Context, args []string, stdout, stderr io.Write
 	}
 	if *fresh {
 		startArgs = append(startArgs, "--new-campaign")
+	}
+	if *collection != "" {
+		startArgs = append(startArgs, "--collection", *collection)
 	}
 	if *prompt != "" {
 		startArgs = append(startArgs, "--system-prompt", *prompt)

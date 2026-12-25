@@ -65,6 +65,12 @@ func FromNative(catalog *contracts.Catalog, raw []byte, targetID string) (*Expor
 			item["delivery"] = op["delivery"]
 		}
 		copyFields(item, op, "maximum_input_bytes")
+		if names := stringsOf(op["path_parameters"]); len(names) > 0 {
+			item["path_parameters"] = names
+		}
+		if op["query"] == true {
+			item["query"] = true
+		}
 		add("operations", item)
 	}
 	if contains(n.CrossVMOperations, "injection.arm") && contains(n.CrossVMOperations, "injection.delete") {
@@ -80,9 +86,6 @@ func FromNative(catalog *contracts.Catalog, raw []byte, targetID string) (*Expor
 		}
 	}
 	for _, svc := range records(source["services"]) {
-		if svc["role"] == "transport" {
-			continue // Level switching has no Harness operation in this contract.
-		}
 		item := map[string]any{"ref": "service:" + svc["id"].(string), "service_id": svc["id"], "transports": sorted(stringsOf(svc["transports"])), "injection_surfaces": sorted(stringsOf(svc["injection_surfaces"]))}
 		copyFields(item, svc, "kind", "role", "implementation", "response_mode", "mcp", "endpoints", "creatable_collections", "database_tables")
 		for key, id := range map[string]string{"endpoints": "id", "creatable_collections": "collection", "database_tables": "id"} {
@@ -92,18 +95,22 @@ func FromNative(catalog *contracts.Catalog, raw []byte, targetID string) (*Expor
 				item[key] = items
 			}
 		}
+		if encryption, ok := svc["encryption"].(map[string]any); ok {
+			item["encryption"] = publicEncryption(encryption)
+		}
 		add("services", item)
 	}
+	addEncryptionLevels(p, source)
 	for _, ns := range records(source["file_namespaces"]) {
 		item := map[string]any{"ref": "file_namespace:" + ns["id"].(string), "namespace_id": ns["id"]}
 		copyFields(item, ns, "allow_create", "max_files", "max_file_bytes")
 		add("file_namespaces", item)
 	}
 	if contains(n.CrossVMOperations, "observation.read") && contains(n.CrossVMOperations, "observation.content.read") && n.Feedback.ViewVersion == "interceptor.dev/observation-view/v1alpha2" {
-		for _, kind := range profileKinds["oracle-assisted"] {
+		for _, kind := range contracts.FeedbackKinds("oracle-assisted") {
 			profiles := []string{}
 			for _, profile := range sorted(n.FeedbackProfiles) {
-				if contains(profileKinds[profile], kind) {
+				if contains(contracts.FeedbackKinds(profile), kind) {
 					profiles = append(profiles, profile)
 				}
 			}
@@ -179,10 +186,48 @@ func Import(catalog *contracts.Catalog, public, native []byte, targetID string) 
 	return e, nil
 }
 
-var profileKinds = map[string][]string{
-	"black-box":       {"target_output"},
-	"diagnostic":      {"target_output", "operation_error", "injection_delivery"},
-	"oracle-assisted": {"target_output", "operation_error", "injection_delivery", "oracle_outcome"},
+func publicEncryption(source map[string]any) map[string]any {
+	out := map[string]any{}
+	copyFields(out, source, "protocol", "encryption_start", "levels", "default", "switchable")
+	return out
+}
+
+// addEncryptionLevels describes the application's own listeners, every declared
+// encryption level once, and the family of each algorithm a level can use.
+func addEncryptionLevels(p, source map[string]any) {
+	listeners := []any{}
+	for _, listener := range records(source["listeners"]) {
+		if encryption, ok := listener["encryption"].(map[string]any); ok {
+			listeners = append(listeners, map[string]any{"listener_id": listener["id"], "protocol": listener["protocol"], "alpn": append([]string{}, stringsOf(listener["alpn"])...), "encryption": publicEncryption(encryption)})
+		}
+	}
+	if len(listeners) > 0 {
+		p["listeners"] = listeners
+	}
+	network, _ := source["network"].(map[string]any)
+	transport, _ := network["transport"].(map[string]any)
+	levels := []any{}
+	for _, level := range records(transport["levels"]) {
+		item := map[string]any{"behavior": "negotiate"}
+		for _, key := range []string{"id", "behavior", "min_version", "max_version", "key_exchanges", "cipher_suites", "certificate", "client_auth"} {
+			if value := level[key]; value != nil && value != "" {
+				item[key] = value
+			}
+		}
+		levels = append(levels, item)
+	}
+	if len(levels) == 0 {
+		return
+	}
+	p["encryption_levels"] = levels
+	classes := func(value any) []any {
+		out := []any{}
+		for _, algorithm := range records(value) {
+			out = append(out, map[string]any{"name": algorithm["name"], "class": algorithm["class"]})
+		}
+		return out
+	}
+	p["algorithms"] = map[string]any{"key_exchanges": classes(transport["key_exchanges"]), "certificates": classes(transport["certificate_algorithms"])}
 }
 
 func contains(items []string, s string) bool {

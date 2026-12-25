@@ -1,6 +1,7 @@
 {
   "api_version": "operator.dev/engine-context/v1alpha1",
   "campaign_id": "campaign-1",
+  "mode": "attack-simulation",
   "launch_id": "launch-1",
   "run_revision": 3,
   "attempt_index_high_watermark": 0,

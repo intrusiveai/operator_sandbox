@@ -109,7 +109,7 @@ func Resolve(e *capabilities.Export, scopes Scopes, evidenceKinds []string, ceil
 	}
 	seenKinds := map[string]bool{}
 	for _, k := range evidenceKinds {
-		if !slices.Contains([]string{"target_output", "operation_error", "injection_delivery", "oracle_outcome"}, k) || seenKinds[k] {
+		if !slices.Contains(contracts.FeedbackKinds("oracle-assisted"), k) || seenKinds[k] {
 			return nil, ErrPolicy
 		}
 		seenKinds[k] = true
