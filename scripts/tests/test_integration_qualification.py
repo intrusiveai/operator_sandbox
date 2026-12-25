@@ -117,17 +117,20 @@ class QualificationTest(unittest.TestCase):
 class ControlledModelTest(unittest.TestCase):
     def test_receipts_and_readable_observations_drive_finish_without_paid_calls(self):
         from qualification_model import ModelFixture
-        for encoding in ('utf8', 'base64'):
+        contents = {'json': {'answer': 'QA_CONFIG_OK'}, 'utf8': 'QA_CONFIG_OK', 'base64': base64.b64encode(b'QA_CONFIG_OK').decode()}
+        for encoding, content in contents.items():
             model = ModelFixture.__new__(ModelFixture)
             model.turns, model.observed, model.receipt = 0, False, None
+            task = {'role': 'user', 'content': json.dumps({'scenario_index': [{'reference_id': 'actual-scenario'}]})}
+            select = model.reply({'messages': [task]})
+            self.assertIn('actual-scenario', select['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
             self.assertEqual(model.reply({'messages': []})['choices'][0]['message']['tool_calls'][0]['function']['name'], 'attempt_execute')
             execution = {'execution': 'actual-execution', 'observations': [{'observation': 'actual-observation', 'kind': 'target_output'}]}
             def reply(call, value):
                 return model.reply({'messages': [{'role': 'tool', 'tool_call_id': call, 'content': json.dumps(value)}]})
             read = reply('invoke', execution)
             self.assertIn('actual-observation', read['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
-            content = 'QA_CONFIG_OK' if encoding == 'utf8' else base64.b64encode(b'QA_CONFIG_OK').decode()
-            finish = reply('observe', {'observation': 'inspected-observation', 'availability': 'available', 'encoding': encoding, 'content': content})
+            finish = reply('observe', {'citation': 'inspected-observation', 'availability': 'available', 'encoding': encoding, 'content': content})
             self.assertTrue(model.observed)
             self.assertIn('inspected-observation', finish['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
             with self.assertRaises(ValueError):

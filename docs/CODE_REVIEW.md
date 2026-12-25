@@ -102,6 +102,9 @@ operatorctl review architecture \
   --collection payments-api > receipt.json
 ```
 
+[From repository to report in CI](CI.md) is a complete job that goes on to test the
+application.
+
 A failed review leaves no files in the output folder. If the campaign finished but the
 folder could not be written, copy the files with
 `operatorctl export --campaign ID --output DIR`.
