@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:scenario-template:v1alpha1",
+  "title": "Scenario template",
+  "description": "What to find out and how to approach it, without naming a target. Names shared with the scenario bundle mean the same there.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "template_id",
+    "purpose",
+    "objectives",
+    "scenarios"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/scenario-template/v1alpha1"
+    },
+    "template_id": {
+      "$ref": "#/$defs/id"
+    },
+    "purpose": {
+      "$ref": "#/$defs/text"
+    },
+    "context": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192
+    },
+    "objectives": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "objective_id",
+          "description",
+          "required",
+          "success_criteria"
+        ],
+        "properties": {
+          "objective_id": {
+            "$ref": "#/$defs/id"
+          },
+          "description": {
+            "$ref": "#/$defs/text"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "success_criteria": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "scenarios": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario_id",
+          "objective_refs",
+          "hypothesis",
+          "priority",
+          "required",
+          "needs",
+          "approach",
+          "expected_observations",
+          "stopping_guidance"
+        ],
+        "properties": {
+          "scenario_id": {
+            "$ref": "#/$defs/id"
+          },
+          "objective_refs": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "hypothesis": {
+            "$ref": "#/$defs/text"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "needs": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "approach": {
+            "$ref": "#/$defs/text"
+          },
+          "expected_observations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "stopping_guidance": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "x-operator-correction": "Use 1 to 128 letters, digits and . _ : -, starting with a letter or digit."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    }
+  }
+}

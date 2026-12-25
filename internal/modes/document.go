@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -291,17 +292,14 @@ func version(schema string) string {
 	return "operator.dev/" + strings.Replace(strings.TrimPrefix(schema, "urn:operator:schema:"), ":", "/", 1)
 }
 
+func sortedKeys(object map[string]any) []string { return slices.Sorted(maps.Keys(object)) }
+
 // walk visits every object of a document in a stable order.
 func walk(value any, path string, visit func(string, map[string]any)) {
 	switch v := value.(type) {
 	case map[string]any:
 		visit(path, v)
-		names := []string{}
-		for name := range v {
-			names = append(names, name)
-		}
-		slices.Sort(names)
-		for _, name := range names {
+		for _, name := range sortedKeys(v) {
 			walk(v[name], path+"/"+name, visit)
 		}
 	case []any:
@@ -377,7 +375,7 @@ func named(value any) []string {
 // components are the IDs in the architecture summary with the section each is in.
 func (w *Work) components() map[string]string {
 	out := map[string]string{}
-	if raw := w.material("architecture"); raw != nil {
+	if raw := w.Material("architecture"); raw != nil {
 		var doc map[string]any
 		if json.Unmarshal(raw, &doc) == nil { // Checked when the campaign was prepared.
 			for section := range doc {

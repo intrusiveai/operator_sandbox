@@ -398,3 +398,27 @@ func TestArtifactInventoryAndImmutableResults(t *testing.T) {
 		t.Fatal("required objective with omitted artifact accepted")
 	}
 }
+
+func TestGeneratedBundleIsComparedWithItsEnvironment(t *testing.T) {
+	c := catalogForTest(t)
+	e := mustExport(t, c, fixture(t, "interceptor-export.json"))
+	bundle := fixture(t, "submitted-bundle.json")
+	check := func(edit func(map[string]any)) error {
+		var value map[string]any
+		if err := json.Unmarshal(bundle, &value); err != nil {
+			t.Fatal(err)
+		}
+		edit(value)
+		raw, _ := json.Marshal(value)
+		return CheckGenerated(c, raw, e.PublicJSON(), e.NativeJSON(), e.TargetID())
+	}
+	if err := check(func(map[string]any) {}); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(func(b map[string]any) { b["target_requirements"].(map[string]any)["target_id"] = "other" }); !errors.Is(err, ErrCompatibility) {
+		t.Fatal(err)
+	}
+	if err := check(func(b map[string]any) { delete(b, "objectives") }); err == nil {
+		t.Fatal("an incomplete bundle was accepted")
+	}
+}

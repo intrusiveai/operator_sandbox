@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:scenario-matches:v1alpha1",
+  "title": "How an environment meets a scenario template",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenarios",
+    "evidence_classes",
+    "limitations"
+  ],
+  "properties": {
+    "scenarios": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario_id",
+          "needs",
+          "surfaces",
+          "action_refs",
+          "variations",
+          "combinations",
+          "evidence_criteria",
+          "coverage_obligations"
+        ],
+        "properties": {
+          "scenario_id": {
+            "$ref": "#/$defs/id"
+          },
+          "needs": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "need",
+                "capability_refs",
+                "explanation"
+              ],
+              "properties": {
+                "need": {
+                  "$ref": "#/$defs/text"
+                },
+                "capability_refs": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^(operation|action|service|file_namespace|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "x-operator-correction": "Use a ref from the capabilities document, such as service:orders."
+                  },
+                  "uniqueItems": true
+                },
+                "explanation": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            },
+            "uniqueItems": true
+          },
+          "surfaces": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "action_refs": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^(action):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "x-operator-correction": "Use a ref from the capabilities document, such as action:injection:service_response."
+            },
+            "uniqueItems": true
+          },
+          "variations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "combinations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "evidence_criteria": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "coverage_obligations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "evidence_classes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^(evidence):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "x-operator-correction": "Use a ref from the capabilities document, such as evidence:target_output."
+      },
+      "uniqueItems": true
+    },
+    "limitations": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/text"
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "x-operator-correction": "Use 1 to 128 letters, digits and . _ : -, starting with a letter or digit."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    }
+  }
+}

@@ -13,7 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
+	"github.com/intrusiveai/operator_sandbox/internal/reporting"
 )
 
 const applicationImage = "payments-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -69,6 +72,92 @@ func (b *blueprintFixture) run(change ...string) (code int, receipt taskReceipt,
 	code = generateCommandWith(context.Background(), list, &out, &diagnostic, b.paths, b.deps)
 	_ = json.Unmarshal(out.Bytes(), &receipt)
 	return code, receipt, out.String(), diagnostic.String()
+}
+
+// environment is an administrator's environment directory for the delivery example.
+func environment(t *testing.T, paths hostconfig.Paths) string {
+	t.Helper()
+	env := t.TempDir()
+	profile := filepath.Join(env, "target-profile.json")
+	if err := os.WriteFile(profile, []byte(adminTarget), 0600); err != nil {
+		t.Fatal(err)
+	}
+	native, _ := filepath.Abs("../../schemas/fixtures/capability-chain/interceptor-export.json")
+	var out, stderr bytes.Buffer
+	if code := runWithDefaults(context.Background(), []string{"capabilities", "export", "--native", native, "--target-profile", profile, "--output", filepath.Join(env, "capabilities.json")}, &out, &stderr, paths); code != 0 {
+		t.Fatal(stderr.String())
+	}
+	return env
+}
+
+func (r *reviewFixture) generate(args ...string) (code int, receipt taskReceipt, stdout, stderr string) {
+	var out, diagnostic bytes.Buffer
+	code = generateCommandWith(context.Background(), append([]string{r.task, "--output", r.output}, args...), &out, &diagnostic, r.paths, r.deps)
+	_ = json.Unmarshal(out.Bytes(), &receipt)
+	return code, receipt, out.String(), diagnostic.String()
+}
+
+func TestGenerateTemplateNeedsOnlyADescription(t *testing.T) {
+	r := newReview(t)
+	r.task = "scenario-template"
+	intent := filepath.Join(t.TempDir(), "intent.md")
+	if err := os.WriteFile(intent, []byte("Can a customer read the orders of another?\nPassword: never shown\nTest key "+"AKIA"+"Z7QK3MPL5XWT2RVB\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, receipt, _, stderr := r.generate("--intent", intent)
+	if code != 0 || len(receipt.Inputs) != 1 || receipt.Inputs[0].Role != "intent" || receipt.Inputs[0].Digest != contracts.RawDigest(readFile(t, intent)) || len(receipt.Masked) != 1 || receipt.Masked[0].Path != "intent" {
+		t.Fatal(code, receipt, stderr)
+	}
+	kept := string(readFile(t, filepath.Join(saved(t, r.paths.StateRoot)[0], "material-intent")))
+	if strings.Contains(kept, "Z7QK3MPL5XWT2RVB") || !strings.Contains(kept, "Password: never shown") {
+		t.Fatal(kept)
+	}
+	for _, args := range [][]string{{}, {"--intent", filepath.Join(r.source, "none")}, {"--intent", filepath.Join(r.source, "logo.png")}, {"--intent", intent, "--source", r.source}} {
+		r.output = filepath.Join(t.TempDir(), "again")
+		if code, _, stdout, stderr := r.generate(args...); code != 2 || stdout != "" || stderr == "" {
+			t.Fatal(args, code, stderr)
+		}
+	}
+	if r.started != 1 {
+		t.Fatal(r.started)
+	}
+}
+
+func TestGenerateBundleUsesThePublicExport(t *testing.T) {
+	r := newReview(t)
+	r.task = "scenario-bundle"
+	env := environment(t, r.paths)
+	template, _ := filepath.Abs("../../internal/modes/guides/scenario-template.json")
+	code, receipt, _, stderr := r.generate("--template", template, "--environment", env)
+	if code != 0 || len(receipt.Inputs) != 2 || receipt.Inputs[0].Role != "template" || receipt.Inputs[1].Role != "capabilities" || receipt.Inputs[1].Name != "delivery-example" || receipt.Inputs[1].Digest != contracts.RawDigest(readFile(t, filepath.Join(env, "capabilities.json"))) {
+		t.Fatal(code, receipt.Inputs, stderr)
+	}
+	r.output = filepath.Join(t.TempDir(), "again")
+	other := filepath.Join(t.TempDir(), "template.json")
+	if err := os.WriteFile(other, bytes.Replace(readFile(t, template), []byte("a tool that"), []byte("service:x that"), 1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		args []string
+		says string
+	}{
+		"no target":          {[]string{"--template", template}, "usage: operatorctl generate scenario-bundle"},
+		"two targets":        {[]string{"--template", template, "--environment", env, "--capabilities", env}, "usage: operatorctl generate scenario-bundle"},
+		"no template":        {[]string{"--environment", env}, "usage: operatorctl generate scenario-bundle"},
+		"template of target": {[]string{"--template", other, "--environment", env}, "say what is needed in plain words"},
+		"not a threat model": {[]string{"--template", template, "--environment", env, "--threat-model", template}, "operatorctl review threat-model"},
+		"not an environment": {[]string{"--template", template, "--environment", r.source}, "cannot load target profile"},
+	} {
+		if code, _, stdout, stderr := r.generate(c.args...); code != 2 || stdout != "" || !strings.Contains(stderr, c.says) {
+			t.Fatal(name, code, stderr)
+		}
+	}
+	// A need that nothing meets is the campaign's own answer, and the command fails.
+	r.outcome.Files, r.outcome.Stopped, r.outcome.Outcome = []reporting.Output{}, "Required scenario x cannot be tested", modes.Outcome{Failure: "Required scenario x cannot be tested", Gaps: []string{}, Needs: []modes.Need{{Scenario: "x", Need: "a tool", Capabilities: []string{}, Explanation: "None."}}}
+	code, receipt, stdout, stderr := r.generate("--template", template, "--environment", env)
+	if code != 1 || receipt.Status != "failed" || receipt.Failure != r.outcome.Stopped || len(receipt.Needs) != 1 || !strings.Contains(stderr, r.outcome.Stopped) {
+		t.Fatal(code, stdout, stderr)
+	}
 }
 
 func TestGenerateBlueprintSaysWhatItWasMadeFrom(t *testing.T) {

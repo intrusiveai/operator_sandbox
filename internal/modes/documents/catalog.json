@@ -4,5 +4,7 @@
   "urn:operator:schema:blueprint-dependencies:v1alpha1": "blueprint-dependencies.schema.json",
   "urn:operator:schema:review-threat-model:v1alpha1": "threat-model.schema.json",
   "urn:operator:schema:review-cryptography:v1alpha1": "cryptography.schema.json",
-  "urn:operator:schema:review-vulnerability:v1alpha1": "vulnerability.schema.json"
+  "urn:operator:schema:review-vulnerability:v1alpha1": "vulnerability.schema.json",
+  "urn:operator:schema:scenario-template:v1alpha1": "scenario-template.schema.json",
+  "urn:operator:schema:scenario-matches:v1alpha1": "scenario-matches.schema.json"
 }

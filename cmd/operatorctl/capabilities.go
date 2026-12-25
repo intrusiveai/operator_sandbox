@@ -64,6 +64,32 @@ func (s targetFlags) resolve() (profile, public string, err error) {
 	return
 }
 
+// loadExport verifies the selected environment's public capability export against the
+// installed contract and, where one is selected, its target profile.
+func (s targetFlags) loadExport(ctx context.Context, config hostconfig.Config) (*contracts.Catalog, *capabilities.Export, error) {
+	installed, err := contractstore.LoadRuntime(ctx, config.Contract.Directory, contracts.PackageIdentity{Version: config.Contract.Version, Digest: config.Contract.Digest})
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot verify installed contract: %w", err)
+	}
+	profileFile, public, err := s.resolve()
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid target selection: %w", err)
+	}
+	if profileFile == "" {
+		profileFile = config.Target.ProfileFile
+	}
+	profile, err := targetprofile.LoadWithLimit(profileFile, config.Target.MaxOperationTimeoutMS)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot load target profile: %w", err)
+	}
+	catalog := installed.Protocol().Catalog()
+	export, err := capabilities.LoadExport(ctx, catalog, public, profile.Settings().TargetID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot load the environment's capability export: %w", err)
+	}
+	return catalog, export, nil
+}
+
 func exportCapabilities(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {
 	f := flag.NewFlagSet("capabilities export", flag.ContinueOnError)
 	f.SetOutput(stderr)

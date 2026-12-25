@@ -47,6 +47,25 @@ var all = []Mode{
 	{ID: contracts.ModeArtifactGeneration, operations: slices.Concat(withFiles, contracts.SourceOperations)},
 }
 
+// Outcome is what a task's records and receipt say beside its files.
+type Outcome struct {
+	// Failure says why correct work ended without files.
+	Failure string `json:"failure,omitempty"`
+	// Verification names the check that generated files passed. It is never "tested".
+	Verification string       `json:"verification,omitempty"`
+	Dependencies []Dependency `json:"dependencies,omitempty"`
+	Needs        []Need       `json:"needs,omitempty"`
+	Gaps         []string     `json:"gaps"`
+}
+
+// Need says what in an environment meets one need of a scenario template.
+type Need struct {
+	Scenario     string   `json:"scenario_id"`
+	Need         string   `json:"need"`
+	Capabilities []string `json:"capability_refs"` // Empty when nothing meets it.
+	Explanation  string   `json:"explanation"`
+}
+
 // Dependency says what became of one thing the application depends on.
 type Dependency struct {
 	ID      string `json:"id"`

@@ -765,6 +765,9 @@ func Generate(ctx context.Context, root, id, output string) (Receipt, error) {
 		result.TargetClosure, result.InjectionCleanup, result.TargetStop = "not-applicable", "not-needed", "not-applicable"
 		if task.accepted {
 			result.Outputs, result.OutputGaps = task.files, task.result.Gaps
+			if task.result.Failure != "" {
+				result.OutputGaps = append(result.OutputGaps, task.result.Failure)
+			}
 			for _, f := range task.files {
 				if e := files.Put(ctx, f.Path, f.Content); e != nil {
 					return receipt, e

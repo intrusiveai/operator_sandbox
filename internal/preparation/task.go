@@ -10,6 +10,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/campaign"
+	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
 )
 
@@ -30,6 +31,11 @@ func BuildTask(ctx context.Context, p *contracts.Protocol, campaignID string, wo
 		return nil, err
 	}
 	t := &Target{protocol: p, mode: mode, work: work, campaignID: campaignID, references: &referenceSet{entries: []map[string]any{}, contents: map[string][]byte{}}}
+	if native := work.Material(modes.CapabilitySource); native != nil {
+		work.CheckBundle = func(bundle []byte, targetID string) error {
+			return capabilities.CheckGenerated(p.Catalog(), bundle, work.Material("capabilities"), native, targetID)
+		}
+	}
 	for _, op := range p.Operations() {
 		if work.Task.Allows(op.Name) {
 			t.operations = append(t.operations, op.Name)

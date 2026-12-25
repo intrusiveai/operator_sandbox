@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
@@ -21,6 +22,8 @@ import (
 type Material struct {
 	ID, About, Type string
 	Content         []byte
+	// Private material is for Operator's own checks. The model never gets it.
+	Private bool
 }
 
 // guide is one of Operator's own instructions, read on demand.
@@ -33,7 +36,7 @@ var materialID = regexp.MustCompile(`^[a-z][a-z-]{0,63}$`)
 // References are the documents that the brief names, in its order: the task's
 // material, then Operator's guides.
 func (w *Work) References() ([]Material, error) {
-	out := append([]Material{}, w.Materials...)
+	out := w.shown()
 	for _, g := range w.Task.guides {
 		raw, err := guideText(g.file)
 		if err != nil {
@@ -42,6 +45,10 @@ func (w *Work) References() ([]Material, error) {
 		out = append(out, Material{ID: g.id, About: g.about, Type: "text/markdown", Content: raw})
 	}
 	return out, nil
+}
+
+func (w *Work) shown() []Material {
+	return slices.DeleteFunc(slices.Clone(w.Materials), func(m Material) bool { return m.Private })
 }
 
 // guideText reads one guide. A folder is shown as one text that names each file.
@@ -68,7 +75,7 @@ func (w *Work) describeReferences(b *strings.Builder) {
 		return
 	}
 	b.WriteString("\n## Documents\n\nRead them with reference_read. Long ones continue at the offset each reply names.\n\n")
-	for _, m := range w.Materials {
+	for _, m := range w.shown() {
 		fmt.Fprintf(b, "- %s: %s (%d bytes)\n", m.ID, m.About, len(m.Content))
 	}
 	for _, g := range w.Task.guides {
@@ -76,7 +83,8 @@ func (w *Work) describeReferences(b *strings.Builder) {
 	}
 }
 
-func (w *Work) material(id string) []byte {
+// Material returns the content of one of the task's documents, or nothing.
+func (w *Work) Material(id string) []byte {
 	for _, m := range w.Materials {
 		if m.ID == id {
 			return m.Content
@@ -91,46 +99,54 @@ const architectureSchema = "urn:operator:schema:review-architecture:v1alpha1"
 // describe the source that this task reads, so that its file IDs and line numbers
 // still mean the same.
 func ArchitectureMaterial(raw []byte, copied *source.Copy) (Material, error) {
-	catalog, err := documents()
+	shown, doc, err := reviewed(raw, architectureSchema, "architecture summary", "architecture")
 	if err != nil {
 		return Material{}, err
 	}
-	value, err := catalog.Validate(architectureSchema, raw, documentLimit)
-	if err != nil {
-		text := "it does not have the format of architecture.json"
-		var issue *contracts.ArgumentError
-		if errors.As(err, &issue) {
-			text += ": " + issue.FieldPath + " " + issue.Correction
-		}
-		return Material{}, diagnostictext.New("cannot use the architecture summary: " + text + ". Create one with: operatorctl review architecture")
-	}
-	doc := value.(map[string]any)
 	made := doc["source"].(map[string]any)["digest"].(string)
 	if now := copied.Index().Digest; made != now {
 		return Material{}, diagnostictext.New(fmt.Sprintf("the architecture summary was made from different source: it names %s, and --source is %s. Use the same source with the same --include and --exclude options, or review it again.", made, now))
 	}
-	delete(doc, "coverage") // Lists files, not architecture.
-	fields, err := outline(architectureSchema)
-	if err != nil {
-		return Material{}, err
-	}
-	shown, err := indented(fields, doc)
-	if err != nil {
-		return Material{}, err
-	}
 	return Material{ID: "architecture", About: "The application's architecture summary. Its sources use the file IDs below.", Type: "application/json", Content: shown}, nil
+}
+
+// reviewed reads a document that a review wrote. What is shown to a later task leaves
+// out the coverage section, which lists files.
+func reviewed(raw []byte, schema, what, task string) (shown []byte, doc map[string]any, err error) {
+	catalog, err := documents()
+	if err != nil {
+		return nil, nil, err
+	}
+	value, err := catalog.Validate(schema, raw, documentLimit)
+	if err != nil {
+		text := "it does not have the format of " + task + ".json"
+		var issue *contracts.ArgumentError
+		if errors.As(err, &issue) {
+			text += ": " + issue.FieldPath + " " + issue.Correction
+		}
+		return nil, nil, diagnostictext.New(fmt.Sprintf("cannot use the %s: %s. Create one with: operatorctl review %s", what, text, task))
+	}
+	doc = value.(map[string]any)
+	delete(doc, "coverage")
+	fields, err := outline(schema)
+	if err != nil {
+		return nil, nil, err
+	}
+	shown, err = indented(fields, doc)
+	return shown, doc, err
 }
 
 // materialRecord identifies saved material. The content is in a file beside it.
 type materialRecord struct {
-	ID     string `json:"id"`
-	About  string `json:"about"`
-	Type   string `json:"type"`
-	Digest string `json:"digest"`
+	ID      string `json:"id"`
+	About   string `json:"about"`
+	Type    string `json:"type"`
+	Private bool   `json:"private,omitempty"`
+	Digest  string `json:"digest"`
 }
 
 func (m Material) record() materialRecord {
-	return materialRecord{ID: m.ID, About: m.About, Type: m.Type, Digest: contracts.RawDigest(m.Content)}
+	return materialRecord{ID: m.ID, About: m.About, Type: m.Type, Private: m.Private, Digest: contracts.RawDigest(m.Content)}
 }
 
 func materialFile(id string) string { return "material-" + id }

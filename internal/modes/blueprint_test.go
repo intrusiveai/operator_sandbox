@@ -263,7 +263,7 @@ func TestSavedMaterialIsCheckedWhenRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded, err := LoadWork(ctx, directory, interceptorProgram(t))
-	if err != nil || loaded.Digest() != w.Digest() || string(loaded.material("image")) != string(w.material("image")) {
+	if err != nil || loaded.Digest() != w.Digest() || string(loaded.Material("image")) != string(w.Material("image")) {
 		t.Fatal(err)
 	}
 	if _, err = LoadWork(ctx, directory, "/nonexistent"); err == nil || !strings.Contains(err.Error(), "interceptor.executable") {
