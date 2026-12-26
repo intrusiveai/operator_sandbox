@@ -22,6 +22,7 @@ for codec in codecs:
         name=b['properties']['name']['const'];names.append(name);parameters=b.get('x-operator-provider-parameters',b['properties']['arguments']);description=b['description']
         if codec in codecs[:3]:parameters=b.get('x-operator-object-root-parameters',parameters)
         parameters=deepcopy(parameters)
+        if 'engine.attempt_execute' not in enabled:description=b.get('x-operator-without-target',{}).get('description',description)
         for field,rule in b.get('x-operator-conditional-properties',{}).items():
             if rule['required_operation'] in enabled:parameters['properties'][field]=rule['schema'];parameters['required'].append(field)
         if name=='attempt_execute' and 'engine.injection_delete' not in enabled:

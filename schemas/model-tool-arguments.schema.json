@@ -10819,6 +10819,9 @@
           "reference"
         ]
       },
+      "x-operator-without-target": {
+        "description": "Read reference bytes; offset defaults to 0, max_bytes to 4096. Follow returned continuation. Read tool-guide:<tool_name> for detailed arguments and examples."
+      },
       "description": "Read reference bytes; offset defaults to 0, max_bytes to 4096. Follow returned continuation. Use scenario_select for scenario activation. Read tool-guide:<tool_name> for detailed arguments and examples.",
       "x-operator-required-operations": []
     },
