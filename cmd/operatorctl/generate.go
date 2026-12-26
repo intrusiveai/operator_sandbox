@@ -58,12 +58,9 @@ func generateTemplate(ctx context.Context, task modes.Task, args []string, stdou
 		return 2
 	}
 	return runTask(ctx, options, stdout, stderr, defaults, deps, func(hostconfig.Config) (preparedTask, error) {
-		raw, err := readInput(*intent)
+		raw, err := readText("--intent", *intent)
 		if err != nil {
-			return preparedTask{}, fmt.Errorf("--intent: %w", err)
-		}
-		if !utf8.Valid(raw) {
-			return preparedTask{}, fmt.Errorf("--intent: %s is not UTF-8 text", *intent)
+			return preparedTask{}, err
 		}
 		mask := source.NewMask()
 		described, err := modes.IntentMaterial(mask.Prose("intent", string(raw)))
@@ -159,6 +156,18 @@ func generateBlueprint(ctx context.Context, task modes.Task, args []string, stdo
 		prepared.inputs, prepared.masked = append(prepared.inputs, inputReceipt{Role: "image", Name: name, Digest: digest}), masked
 		return prepared, nil
 	})
+}
+
+// readText reads a file that the customer wrote in their own words.
+func readText(option, name string) ([]byte, error) {
+	raw, err := readInput(name)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", option, err)
+	}
+	if !utf8.Valid(raw) {
+		return nil, fmt.Errorf("%s: %s is not UTF-8 text", option, name)
+	}
+	return raw, nil
 }
 
 const inputLimit = 32 << 20

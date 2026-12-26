@@ -141,6 +141,7 @@ func (w *Work) Brief(ctx context.Context) ([]byte, error) {
 		b.Write(example)
 	}
 	w.describeReferences(&b)
+	w.describeAdditions(&b)
 	if w.Source != nil {
 		if w.Task.Records {
 			b.WriteString("\n## Records\n\nThe source tools list, search and read them. Cite their lines as sources.\n\n")

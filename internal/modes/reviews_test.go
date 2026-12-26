@@ -114,3 +114,26 @@ func TestReviewMayFindNothing(t *testing.T) {
 		t.Fatal(result.Gaps, err)
 	}
 }
+
+// The brief explains what the customer added, and only what they added.
+func TestBriefExplainsTheCustomersContext(t *testing.T) {
+	w := reviewWork(t, "vulnerability")
+	plain, err := w.Brief(context.Background())
+	if err != nil || strings.Contains(string(plain), "What the customer says") {
+		t.Fatal(string(plain), err)
+	}
+	said, err := ContextMaterial("The gateway checks tenants.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Materials = append([]Material{said}, w.Materials...)
+	brief, err := w.Brief(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"- customer-context: What the customer says", "## What the customer says", "according to the\n  customer", "report what you find even if the context"} {
+		if !strings.Contains(string(brief), text) {
+			t.Error("the brief does not say", text)
+		}
+	}
+}

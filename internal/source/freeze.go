@@ -169,7 +169,11 @@ func masked(index Index, texts map[string]string) (*Copy, error) {
 	} else if len(raw) > indexLimit {
 		return nil, diagnostictext.New("The list of source files is too long. Use --include or --exclude to select the application's own code.")
 	}
-	return newCopy(index, content.Bytes())
+	copied, err := newCopy(index, content.Bytes())
+	if err == nil {
+		copied.mask.masker = *m
+	}
+	return copied, err
 }
 
 const missing = "missing from the working folder"
