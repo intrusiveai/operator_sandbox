@@ -22,8 +22,8 @@ import (
 
 const exampleImage = "registry.example.test/orders-support@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-// savedBlueprint saves the task of writing a blueprint for the reviewed application.
-func savedBlueprint(t *testing.T, root string) *modes.Work {
+// summarized is a copy of the reviewed application and its architecture summary.
+func summarized(t *testing.T) (*source.Copy, modes.Material) {
 	t.Helper()
 	ctx := context.Background()
 	copied, err := source.Freeze(ctx, reviewed(t), source.Options{})
@@ -48,6 +48,13 @@ func savedBlueprint(t *testing.T, root string) *modes.Work {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return copied, described
+}
+
+// savedBlueprint saves the task of writing a blueprint for the reviewed application.
+func savedBlueprint(t *testing.T, root string) *modes.Work {
+	t.Helper()
+	copied, described := summarized(t)
 	image, _, err := modes.ImageMaterial(exampleImage, modes.Image{Platform: "linux/amd64", Settings: []string{"API_KEY=" + hardCoded}})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +65,7 @@ func savedBlueprint(t *testing.T, root string) *modes.Work {
 			t.Fatal(err)
 		}
 	}
-	validator, err := modes.NewValidator(ctx, program)
+	validator, err := modes.NewValidator(context.Background(), program)
 	if err != nil {
 		t.Fatal(err)
 	}

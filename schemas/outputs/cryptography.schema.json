@@ -154,6 +154,10 @@
         }
       }
     },
+    "scenarios": {
+      "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/scenarios",
+      "description": "One answer for each scenario of the template. Absent if the review was given none."
+    },
     "open_questions": {
       "title": "Open questions",
       "description": "What the source did not settle.",

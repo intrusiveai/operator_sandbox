@@ -96,7 +96,7 @@
         "properties": {
           "role": {
             "type": "string",
-            "description": "source, architecture, image, intent, template, threat-model, capabilities or campaign."
+            "description": "source, architecture, context, image, intent, template, threat-model, capabilities or campaign."
           },
           "name": {
             "type": "string",

@@ -236,6 +236,10 @@ func (w *Work) document(name, schema string, parts [][]byte) (map[string]any, er
 	if index.Modified != nil {
 		about["modified"] = *index.Modified
 	}
+	unanswered, err := w.answers(doc)
+	if err != nil {
+		return nil, err
+	}
 	doc["schema_version"], doc["source"], doc["coverage"] = outputs.Version(schema), about, w.coverage()
 	walk(doc, "", func(path string, object map[string]any) {
 		sources, _ := object["sources"].([]any)
@@ -260,7 +264,7 @@ func (w *Work) document(name, schema string, parts [][]byte) (map[string]any, er
 		return nil, err
 	}
 	doc = value.(map[string]any)
-	if problems := w.problems(doc); len(problems) > 0 {
+	if problems := append(unanswered, w.problems(doc)...); len(problems) > 0 {
 		return nil, refusedWith(name, problems)
 	}
 	return doc, nil
@@ -317,6 +321,11 @@ func (w *Work) problems(doc map[string]any) []string {
 				if !strings.HasPrefix(ids[id], "/"+section+"/") {
 					out = append(out, fmt.Sprintf("%s/%s: %q is not the ID of an entry in %s.", path, name, id, section))
 				}
+			}
+		}
+		for _, id := range named(object["entries"]) {
+			if ids[id] == "" {
+				out = append(out, fmt.Sprintf("%s/entries: %q is not the ID of an entry in this document.", path, id))
 			}
 		}
 		if id, ok := object["component"].(string); ok && components[id] == "" {

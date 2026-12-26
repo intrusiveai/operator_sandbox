@@ -85,9 +85,14 @@ type Copy struct {
 	content []byte
 	files   map[string]int
 	folders map[string]string
+	mask    *Mask
 }
 
 func (c *Copy) Index() Index { return c.index }
+
+// Mask masks a text that goes with a copy just made: a value has the same number in
+// both. A copy that was read back has forgotten the values and starts new numbers.
+func (c *Copy) Mask() *Mask { return c.mask }
 
 // File returns the file with this ID.
 func (c *Copy) File(id string) (File, bool) {
@@ -101,7 +106,7 @@ func (c *Copy) File(id string) (File, bool) {
 func (c *Copy) text(f File) string { return string(c.content[f.offset : f.offset+f.Size]) }
 
 func newCopy(index Index, content []byte) (*Copy, error) {
-	c := &Copy{index: index, content: content, files: map[string]int{}, folders: map[string]string{}}
+	c := &Copy{index: index, content: content, files: map[string]int{}, folders: map[string]string{}, mask: NewMask()}
 	offset, digest := int64(0), newDigest()
 	for i := range index.Files {
 		f := &index.Files[i]

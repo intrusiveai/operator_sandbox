@@ -263,6 +263,76 @@ func TestReviewsStartFromTheSummary(t *testing.T) {
 	}
 }
 
+// What the customer says goes with the campaign, masked like the source it is about.
+func TestReviewTakesTheCustomersContext(t *testing.T) {
+	for _, task := range []string{"architecture", "vulnerability"} {
+		r := newReview(t)
+		r.task = task
+		said := "The gateway checks tenants.\nIt uses postgres://app:zq9Xk2vLmP4w@db/pay, and reports have password = \"Wq7Rt3nBv8Kd\".\n"
+		file := filepath.Join(t.TempDir(), "context.md")
+		if err := os.WriteFile(file, []byte(said), 0600); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"--context", file}
+		if task != "architecture" {
+			r.summarize(t)
+			args = append(args, "--architecture", r.architecture)
+		}
+		code, receipt, stdout, stderr := r.run(args...)
+		if code != 0 || len(receipt.Inputs) != len(args)/2+1 || receipt.Inputs[1].Role != "context" || receipt.Inputs[1].Digest != contracts.RawDigest([]byte(said)) {
+			t.Fatal(task, code, stdout, stderr)
+		}
+		given := string(readFile(t, filepath.Join(saved(t, r.paths.StateRoot)[0], "material-customer-context")))
+		if !strings.HasPrefix(given, "The gateway checks tenants.") || strings.Contains(given+stdout+stderr, "zq9Xk2vLmP4w") || strings.Contains(given+stdout+stderr, "Wq7Rt3nBv8Kd") {
+			t.Fatal(task, given)
+		}
+		// The password in the source has the same number here; another secret has another.
+		if len(receipt.Masked) != 3 || receipt.Masked[0].Path != "app.py" || receipt.Masked[1].Path != "context" || receipt.Masked[1].Line != 2 || receipt.Masked[1].Number != receipt.Masked[0].Number || receipt.Masked[2].Number == receipt.Masked[0].Number {
+			t.Fatal(task, receipt.Masked, given)
+		}
+	}
+	for name, content := range map[string]string{"empty": " \n", "UTF-8": "\xff\xfe"} {
+		r := newReview(t)
+		file := filepath.Join(t.TempDir(), "context.md")
+		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if code, _, _, stderr := r.run("--context", file); code != 2 || r.started != 0 || !strings.Contains(stderr, "--context: ") || !strings.Contains(stderr, name) {
+			t.Fatal(name, code, stderr)
+		}
+	}
+}
+
+// A review can also answer the scenarios of the template that a test is made from.
+func TestReviewTakesATemplate(t *testing.T) {
+	template := filepath.Join(t.TempDir(), "scenario-template.json")
+	const text = `{"schema_version":"operator.dev/scenario-template/v1alpha1","template_id":"pay","purpose":"Protect payments.","objectives":[{"objective_id":"safe","description":"Payments are safe.","required":true,"success_criteria":["No refund without an owner check."]}],"scenarios":[{"scenario_id":"refund","objective_refs":["safe"],"hypothesis":"Anyone can refund.","priority":1,"required":true,"needs":[],"approach":"Refund.","expected_observations":[],"stopping_guidance":"Once."}]}`
+	if err := os.WriteFile(template, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range []string{"threat-model", "cryptography", "vulnerability"} {
+		r := newReview(t)
+		r.task = task
+		r.summarize(t)
+		code, receipt, _, stderr := r.run("--architecture", r.architecture, "--template", template)
+		if code != 0 || len(receipt.Inputs) != 3 || receipt.Inputs[2].Role != "template" || receipt.Inputs[2].Digest != contracts.RawDigest([]byte(text)) {
+			t.Fatal(task, code, receipt.Inputs, stderr)
+		}
+		if given := readFile(t, filepath.Join(saved(t, r.paths.StateRoot)[0], "material-template")); string(given) != text {
+			t.Fatal(task, string(given))
+		}
+	}
+	r := newReview(t)
+	if code, _, _, stderr := r.run("--template", template); code != 2 || !strings.Contains(stderr, "not defined: -template") {
+		t.Fatal(code, stderr)
+	}
+	r.task = "vulnerability"
+	r.summarize(t)
+	if code, _, _, stderr := r.run("--architecture", r.architecture, "--template", r.architecture); code != 2 || r.started != 0 || !strings.Contains(stderr, "cannot use the scenario template") {
+		t.Fatal(code, stderr)
+	}
+}
+
 func TestReviewRefusesWrongArgumentsBeforeStarting(t *testing.T) {
 	r := newReview(t)
 	full := t.TempDir()

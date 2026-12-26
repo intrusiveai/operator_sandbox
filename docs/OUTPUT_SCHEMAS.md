@@ -53,6 +53,9 @@ Match a file to its receipt by `sha256`. Receipts of related campaigns share the
   the second is a model's reading of it.
 - A review never shows that a problem can be exploited. Show its `confidence` and
   `basis` with each finding.
+- A review and a report can answer the same `scenario_id`. A review answers from the
+  code (`supported`, `not-found`, `inconclusive`), a report from a test (`supported`,
+  `not-observed`, `inconclusive`, `not-tested`). Say which one it is.
 - Files can hold sensitive details. A [report](REPORTING.md) is not masked.
 
 ## What this does not cover

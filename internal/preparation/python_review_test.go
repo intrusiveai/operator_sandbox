@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/intrusiveai/operator_sandbox/internal/campaignlimits"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/preparation"
 	"github.com/intrusiveai/operator_sandbox/internal/reporting"
 )
@@ -129,5 +130,91 @@ func TestPythonReviewStopsAfterTooManyRefusedFiles(t *testing.T) {
 	outcome, err := reporting.ReadTask(context.Background(), r.root, "campaign-1")
 	if err != nil || len(outcome.Files) != 0 || !strings.Contains(outcome.Stopped, "10 refused versions of its files (configured limit 10)") {
 		t.Fatal(outcome, err)
+	}
+}
+
+// The real Harness gives the model what the customer added, and a review that skips a
+// scenario stays open until every one is answered.
+func TestPythonReviewAnswersTheCustomersScenarios(t *testing.T) {
+	root := t.TempDir()
+	_ = os.Chmod(root, 0700)
+	copied, described := summarized(t)
+	said, err := modes.ContextMaterial(copied.Mask().Prose("context", "The orders service is reached through a private network.\nIts key is API_KEY = \""+hardCoded+"\".\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	template, err := modes.TemplateMaterial(read(t, "../modes/guides/scenario-template.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scenarios struct {
+		Scenarios []struct {
+			ID         string `json:"scenario_id"`
+			Hypothesis string `json:"hypothesis"`
+		} `json:"scenarios"`
+	}
+	if err = json.Unmarshal(template.Content, &scenarios); err != nil || len(scenarios.Scenarios) != 1 {
+		t.Fatal(scenarios, err)
+	}
+	scenario := scenarios.Scenarios[0]
+	task, err := modes.TaskOf("vulnerability")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := saveWork(t, root, &modes.Work{Task: task, Source: copied, Materials: []modes.Material{said, described, template}}, "")
+	cited := []any{map[string]any{"file": "f1", "first_line": 7, "last_line": 7}}
+	document := func(answers ...any) map[string]any {
+		doc := map[string]any{"open_questions": []any{}, "findings": []any{map[string]any{"id": "tls", "name": "Certificate is not checked", "description": "Orders are read over TLS without a certificate check.", "cwe": "CWE-295", "component": "orders", "severity": "medium", "confidence": "high", "impact": "Orders can be changed on the way.", "recommendation": "Turn the check on.", "suggested_test": "Answer with another certificate.", "basis": "confirmed", "sources": cited}}}
+		if len(answers) > 0 {
+			doc["scenarios"] = answers
+		}
+		return doc
+	}
+	publish := func(id string, doc map[string]any) any {
+		return modelCall(id, "artifact_publish", map[string]any{"purpose": "supporting-data", "media_type": "application/json", "json": doc})
+	}
+	handOver := func(q map[string]any, id, published string) ([]byte, error) {
+		v, err := modelToolResult(q, published)
+		return processResponse([]any{modelCall(id, "finish_outputs", map[string]any{"outputs": []any{map[string]any{"name": "vulnerability.json", "artifact": v["artifact"]}}})}), err
+	}
+	r := newProcessRun(t, processCase{transport: "spool", prompt: "default", work: work, settings: installedLimits(t), reply: func(turn int, q map[string]any) ([]byte, error) {
+		switch turn {
+		case 1:
+			return processResponse([]any{modelCall("context", "reference_read", map[string]any{"reference": "customer-context"}), modelCall("template", "reference_read", map[string]any{"reference": "template"}), modelCall("read", "source_read", map[string]any{"file": "f1"}), publish("draft", document())}), nil
+		case 2:
+			told, err := modelToolResult(q, "context")
+			asked, other := modelToolResult(q, "template")
+			if text := fmt.Sprint(told); err != nil || other != nil || !strings.Contains(text, "private network") || !strings.Contains(text, "[MASKED:") || !strings.Contains(fmt.Sprint(asked), scenario.ID) {
+				return nil, fmt.Errorf("references: %v %v", told, asked)
+			}
+			return handOver(q, "early", "draft")
+		case 3:
+			refused, err := modelToolResult(q, "early")
+			if err != nil || !strings.Contains(fmt.Sprint(refused["diagnostic"]), "have no answer: "+scenario.ID) {
+				return nil, fmt.Errorf("refusal without its cause: %v %w", refused, err)
+			}
+			return processResponse([]any{publish("final", document(map[string]any{"scenario_id": scenario.ID, "result": "inconclusive", "explanation": "The model is not in this source.", "entries": []any{"tls"}}))}), nil
+		case 4:
+			return handOver(q, "finish", "final")
+		}
+		return nil, fmt.Errorf("unexpected request %d", turn)
+	}})
+	r.finish(t)
+	for _, request := range r.provider.requests {
+		if bytes.Contains(request, []byte(hardCoded)) {
+			t.Fatal("a model request holds the key")
+		}
+	}
+	_ = r.writer.Close()
+	outcome, err := reporting.ReadTask(context.Background(), r.root, "campaign-1")
+	if err != nil || len(outcome.Files) != 1 || outcome.Stopped != "" || !strings.Contains(strings.Join(outcome.Gaps, "\n"), "Scenario "+scenario.ID+": the code does not settle it.") {
+		t.Fatal(outcome, err)
+	}
+	var written struct {
+		Findings  []any            `json:"findings"`
+		Scenarios []map[string]any `json:"scenarios"`
+	}
+	if err = json.Unmarshal(outcome.Files[0].Content, &written); err != nil || len(written.Findings) != 1 || len(written.Scenarios) != 1 || written.Scenarios[0]["hypothesis"] != scenario.Hypothesis {
+		t.Fatal(string(outcome.Files[0].Content), err)
 	}
 }

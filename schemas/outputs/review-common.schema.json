@@ -32,6 +32,44 @@
         }
       }
     },
+    "scenarios": {
+      "title": "Scenarios",
+      "description": "What the code alone says about each scenario of the template.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scenario_id", "hypothesis", "result", "explanation"],
+        "properties": {
+          "scenario_id": {"type": "string", "minLength": 1, "maxLength": 128, "description": "As in the template."},
+          "hypothesis": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "As in the template. Copied by Operator.", "readOnly": true},
+          "result": {
+            "title": "Result",
+            "description": "Whether the code bears out the hypothesis. supported: the cited lines do. not-found: the code that would show it was read and does not. inconclusive: the code does not settle it.",
+            "enum": ["supported", "not-found", "inconclusive"]
+          },
+          "explanation": {
+            "$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/text",
+            "title": "Explanation",
+            "description": "What the code does about it. If inconclusive, what would settle it."
+          },
+          "entries": {
+            "title": "Entries",
+            "description": "IDs of the entries elsewhere in this document that it concerns.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {"$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/id"}
+          },
+          "basis": {"$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/basis", "description": "Required unless inconclusive."},
+          "sources": {"$ref": "urn:operator:schema:review-common:v1alpha1#/$defs/sources", "description": "Required unless inconclusive."}
+        },
+        "if": {"properties": {"result": {"const": "inconclusive"}}},
+        "else": {"required": ["basis", "sources"]}
+      }
+    },
     "source": {
       "description": "What the model worked from: the masked copy of the source, or a campaign's records.",
       "type": "object",

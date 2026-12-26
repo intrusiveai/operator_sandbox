@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -220,5 +222,66 @@ func TestObjectRootProjectionAndRuntimeConstraints(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A campaign without a live target gets tools that describe only what it has, and
+// guides that say the same as the declarations.
+func TestToolsWithoutTarget(t *testing.T) {
+	p, err := LoadProtocol(schemas.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type tool struct {
+		Description string         `json:"description"`
+		Arguments   map[string]any `json:"arguments"`
+		Input       map[string]any `json:"input_schema"`
+	}
+	offered := func(operations []string) map[string]tool {
+		raw, err := p.ModelTools(anthropicCodec, operations)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var list []struct {
+			Name string `json:"name"`
+			tool
+		}
+		if err = json.Unmarshal(raw, &list); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]tool{}
+		for _, item := range list {
+			out[item.Name] = item.tool
+		}
+		return out
+	}
+	review := []string{"engine.artifact_begin", "engine.artifact_commit", "engine.artifact_put_part", "engine.finish", "engine.record_append", "engine.source_list", "engine.source_read", "engine.source_search"}
+	attack := []string{"engine.attempt_execute", "engine.finish", "engine.record_append"}
+	tools := offered(review)
+	for name, item := range tools {
+		if strings.Contains(item.Description, "scenario_select") {
+			t.Errorf("%s names scenario_select, which is not offered", name)
+		}
+		raw, err := p.ToolGuidance(name, review...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var guide tool
+		if err = json.Unmarshal(raw, &guide); err != nil {
+			t.Fatal(err)
+		}
+		if guide.Description != item.Description || !reflect.DeepEqual(guide.Arguments["properties"], item.Input["properties"]) {
+			t.Errorf("%s: the guide and the declaration differ", name)
+		}
+	}
+	fields := func(item tool) []string { return slices.Sorted(maps.Keys(item.Input["properties"].(map[string]any))) }
+	if got := fields(tools["record_progress"]); !slices.Equal(got, []string{"decision", "summary"}) {
+		t.Error("a note without a target offers", got)
+	}
+	if got := fields(offered(attack)["record_progress"]); !slices.Contains(got, "observations") || !slices.Contains(got, "assessment") {
+		t.Error("a note about a test offers only", got)
+	}
+	if !strings.Contains(offered(attack)["reference_read"].Description, "Use scenario_select for scenario activation.") {
+		t.Error("a campaign with scenarios must say how to select one")
 	}
 }

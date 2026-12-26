@@ -135,9 +135,9 @@ func freezeStart(ctx context.Context, file string, paths hostconfig.Paths, selec
 
 // taskFlags are the options that every review and generation command shares.
 type taskFlags struct {
-	config, output, collection, source, architecture string
-	include, exclude                                 stringsFlag
-	print                                            bool
+	config, output, collection, source, architecture, context, template string
+	include, exclude                                                    stringsFlag
+	print                                                               bool
 }
 
 func (t *taskFlags) bind(f *flag.FlagSet, defaults hostconfig.Paths) {
@@ -173,7 +173,7 @@ func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 
 func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies) int {
 	usage := func() int {
-		fmt.Fprintf(stderr, "usage: operatorctl review %s --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]\n       Every task except architecture also needs --architecture FILE.\n", taskNames(contracts.ModeCodeReview))
+		fmt.Fprintf(stderr, "usage: operatorctl review %s --source DIR --output DIR [--context FILE] [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]\n       Every task except architecture also needs --architecture FILE and accepts --template FILE.\n", taskNames(contracts.ModeCodeReview))
 		return 2
 	}
 	if len(args) == 0 {
@@ -188,8 +188,10 @@ func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Wri
 	var options taskFlags
 	options.bind(f, defaults)
 	options.bindSource(f)
+	f.StringVar(&options.context, "context", "", "text file with what the reviewer should know, in your own words")
 	if task.Architecture {
 		options.bindArchitecture(f)
+		f.StringVar(&options.template, "template", "", "scenario-template.json with scenarios that the review must also answer")
 	}
 	if f.Parse(args[1:]) != nil {
 		return 2
@@ -202,8 +204,20 @@ func reviewCommandWith(ctx context.Context, args []string, stdout, stderr io.Wri
 	})
 }
 
-// readSource prepares a task that works from source and, where it needs one, from the
-// architecture summary of that same source.
+// add gives the task a document that the customer names on the command line.
+func (p *preparedTask) add(role, option, file string, read func([]byte) (modes.Material, error)) error {
+	raw, err := readInput(file)
+	if err != nil {
+		return fmt.Errorf("%s: %w", option, err)
+	}
+	m, err := read(raw)
+	p.work.Materials = append(p.work.Materials, m)
+	p.inputs = append(p.inputs, inputReceipt{Role: role, Digest: contracts.RawDigest(raw)})
+	return err
+}
+
+// readSource prepares a task that works from source, from what the customer adds to it
+// and, where the task needs one, from the architecture summary of that same source.
 func (t *taskFlags) readSource(ctx context.Context, task modes.Task, stderr io.Writer) (preparedTask, error) {
 	var summary []byte
 	if task.Architecture {
@@ -217,13 +231,32 @@ func (t *taskFlags) readSource(ctx context.Context, task modes.Task, stderr io.W
 		return preparedTask{}, err
 	}
 	out := preparedTask{work: &modes.Work{Task: task, Source: copied}}
+	if t.context != "" {
+		raw, err := readText("--context", t.context)
+		if err != nil {
+			return preparedTask{}, err
+		}
+		mask := copied.Mask()
+		said, err := modes.ContextMaterial(mask.Prose("context", string(raw)))
+		if err != nil {
+			return preparedTask{}, fmt.Errorf("--context: %w", err)
+		}
+		out.work.Materials = append(out.work.Materials, said)
+		out.inputs = append(out.inputs, inputReceipt{Role: "context", Digest: contracts.RawDigest(raw)})
+		out.masked = mask.Masked()
+	}
 	if task.Architecture {
 		described, err := modes.ArchitectureMaterial(summary, copied)
 		if err != nil {
 			return preparedTask{}, err
 		}
-		out.work.Materials = []modes.Material{described}
-		out.inputs = []inputReceipt{{Role: "architecture", Digest: contracts.RawDigest(summary)}}
+		out.work.Materials = append(out.work.Materials, described)
+		out.inputs = append(out.inputs, inputReceipt{Role: "architecture", Digest: contracts.RawDigest(summary)})
+	}
+	if t.template != "" {
+		if err := out.add("template", "--template", t.template, modes.TemplateMaterial); err != nil {
+			return preparedTask{}, err
+		}
 	}
 	return out, nil
 }

@@ -78,6 +78,9 @@ func TestCompatibilityIsStableAndListsEveryForm(t *testing.T) {
 		if name == "finish" {
 			want = 2 // a PQC test also requires pqc_results
 		}
+		if name == "reference_read" || name == "record_progress" {
+			want = 2 // campaigns without a target have no scenarios or test evidence
+		}
 		if name == "attempt_execute" {
 			want = 1 << len(surfaces) // one per set of surfaces, the empty set included
 		}

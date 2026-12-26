@@ -23,6 +23,15 @@ class ModelToolsTest(unittest.TestCase):
     def setUpClass(cls):
         cls.protocol=Protocol(ROOT)
 
+    def test_guides_match_the_declarations_without_a_target(self):
+        review=sorted(['engine.artifact_begin','engine.artifact_commit','engine.artifact_put_part','engine.finish','engine.record_append',*SOURCE_OPERATIONS])
+        for tool in json.loads(self.protocol.model_tools('anthropic-messages-text-tools-v1',review)):
+            with self.subTest(tool=tool['name']):
+                self.assertNotIn('scenario_select',tool['description'])
+                if tool['name']=='record_progress':self.assertEqual(set(tool['input_schema']['properties']),{'summary','decision'})
+                guide=json.loads(tool_guidance(self.protocol,tool['name'],review))
+                self.assertEqual((guide['description'],guide['arguments']['properties']),(tool['description'],tool['input_schema']['properties']))
+
     def test_shared_tools(self):
         p=self.protocol
         for c in json.loads((ROOT/'fixtures/model-tools.json').read_text()):

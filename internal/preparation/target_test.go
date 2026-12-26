@@ -6,6 +6,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 	"io/fs"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -99,6 +100,9 @@ func preparedLaunchConfigured(t *testing.T, target *preparation.Target, configur
 	template["operations"] = []string{"engine.attempt_execute", "engine.injection_delete", "engine.observation_read"}
 	if operations != nil {
 		operations = append([]string{}, operations...)
+		if target.Tests() && !slices.Contains(operations, "engine.attempt_execute") {
+			operations = append(operations, "engine.attempt_execute") // As in every campaign with a target.
+		}
 		sort.Strings(operations)
 		template["operations"] = operations
 	}

@@ -100,6 +100,14 @@ func addConditionalProperties(branch, parameters map[string]any, admitted map[st
 		}
 	}
 }
+
+// targetless is what a tool says instead in campaigns that cannot reach a
+// target. Validation of the arguments does not change.
+func targetless(branch map[string]any) map[string]any {
+	other, _ := branch["x-operator-without-target"].(map[string]any)
+	return other
+}
+
 func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]byte, error) {
 	if len(operations) > 64 {
 		return nil, ErrProtocol
@@ -167,6 +175,12 @@ func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]by
 			injection["properties"].(map[string]any)["surface"] = map[string]any{"enum": surfaceValues}
 		}
 		description := branch["description"]
+		if other := targetless(branch); other != nil && !admitted["engine.attempt_execute"] {
+			description = other["description"]
+			if arguments, ok := other["arguments"]; ok {
+				parameters = arguments
+			}
+		}
 		switch codec {
 		case "openai-chat-text-tools-v1":
 			tools = append(tools, map[string]any{"type": "function", "function": map[string]any{"name": name, "description": description, "parameters": parameters, "strict": false}})
@@ -328,6 +342,9 @@ func (p *Protocol) ToolGuidance(name string, operations ...string) ([]byte, erro
 			return bytes.Clone(raw), nil
 		}
 	}
+	if guide.withoutTarget != nil && len(operations) > 0 && !slices.Contains(operations, "engine.attempt_execute") {
+		return bytes.Clone(guide.withoutTarget), nil
+	}
 	return bytes.Clone(guide.raw), nil
 }
 func operationSet(operations []string) map[string]bool {
@@ -338,12 +355,13 @@ func operationSet(operations []string) map[string]bool {
 	return set
 }
 
-// toolGuide is one prepared guide, and its form in campaigns that permit an
-// operation on which some of the tool's arguments depend.
+// toolGuide is one prepared guide, its form in campaigns that permit an operation on
+// which some of the tool's arguments depend, and its form in campaigns without a target.
 type toolGuide struct {
-	branch      map[string]any
-	raw         []byte
-	conditional map[string][]byte
+	branch        map[string]any
+	raw           []byte
+	conditional   map[string][]byte
+	withoutTarget []byte
 }
 
 // The cache belongs to this loaded protocol, never a process-wide tool name.
@@ -394,6 +412,16 @@ func (p *Protocol) loadToolGuides() (map[string]toolGuide, error) {
 			variant := maps.Clone(guide)
 			variant["arguments"] = arguments
 			if prepared.conditional[op], err = canonicalValue(variant, OrdinaryLimit); err != nil {
+				return nil, err
+			}
+		}
+		if other := targetless(branch); other != nil {
+			variant := maps.Clone(guide)
+			if _, ok := other["arguments"]; ok {
+				delete(variant, "examples") // They describe the arguments that are replaced.
+			}
+			maps.Copy(variant, other)
+			if prepared.withoutTarget, err = canonicalValue(variant, OrdinaryLimit); err != nil {
 				return nil, err
 			}
 		}

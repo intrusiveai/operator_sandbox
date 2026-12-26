@@ -270,7 +270,7 @@ func merge(list []found) []found {
 }
 
 // masker gives the same value the same number in every file. It holds the values
-// only while the copy is made; they are never stored, logged or returned.
+// only in the memory of the command that made the copy; they are never stored or logged.
 type masker struct {
 	numbers map[string]int
 	known   map[string]string // Certain values and their kind, masked wherever they appear.

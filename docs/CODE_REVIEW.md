@@ -49,10 +49,67 @@ cryptography review shows what the code selects, not what a connection negotiate
 | `--source DIR` | The application's folder. Required. |
 | `--architecture FILE` | The `architecture.json` of an earlier review. Required for every task except `architecture`. It must come from the same source, with the same `--include` and `--exclude` options; otherwise the command stops and names both hashes. |
 | `--output DIR` | A new or empty folder for the files. Its parent must exist. Required. |
+| `--template FILE` | Scenarios that the review must [also answer](#asking-for-specific-answers). Not for `architecture`. |
+| `--context FILE` | What the reviewer should know, [in your own words](#telling-the-reviewer-what-the-code-does-not-show). |
 | `--include PATTERN`, `--exclude PATTERN` | Take only, or leave out, matching files. Repeatable. `*.py` and `tests` match a name anywhere; `services/api/*` matches from the top of the source. |
 | `--collection ID` | Your own name for [grouping campaigns](MODES.md#collections). |
 | `--print` | Also show the files on standard error. |
 | `--config PATH` | The Operator configuration to use. |
+
+## Telling the reviewer what the code does not show
+
+`--context FILE` takes a text file in your own words, for any of the four tasks:
+
+```text
+Our API gateway checks the tenant of every request before this service sees it.
+Support staff reach the admin routes through the VPN only.
+We worry most about refunds: a customer must never refund another customer's order.
+```
+
+The reviewer uses it to decide where to look first, who can reach what, and which
+protections may exist outside the code. A statement that rests on your context instead
+of the code says "according to the customer" and is marked `inferred`.
+
+- **It adds to the review and does not limit it.** The reviewer is told to report what
+  it finds even if your file calls it known or out of scope. To leave code out, use
+  `--exclude`.
+- **Do not write secrets in it.** It is masked like the source, but a password in an
+  ordinary sentence cannot be recognized.
+- **In CI, take it from a place that a pull request cannot change**, such as the
+  protected branch. The receipt lists its SHA-256.
+
+## Asking for specific answers
+
+`--template FILE` has a `threat-model`, `cryptography` or `vulnerability` review also
+answer the scenarios of a [scenario template](ARTIFACT_GENERATION.md#scenario-template).
+Write one yourself, or have it written from your own words:
+
+```sh
+operatorctl generate scenario-template --intent ./questions.md --output ./out/template
+
+operatorctl review vulnerability \
+  --architecture ./out/architecture/architecture.json \
+  --template ./out/template/scenario-template.json \
+  --source ./my-app --output ./out/vulnerability
+```
+
+The review stays complete, and the document gets a `scenarios` section with one answer
+for each scenario:
+
+| Result | Meaning |
+| --- | --- |
+| `supported` | The cited lines bear the hypothesis out. |
+| `not-found` | The reviewer read the code that would show it, and it does not. |
+| `inconclusive` | The code does not settle it. The explanation says what would. The receipt lists the scenario under `gaps`. |
+
+Operator refuses a document that leaves a scenario out, invents one, or gives one of the
+first two results without citing lines that were read. `entries` names the findings,
+threats or uses in the same document that an answer concerns.
+
+The same template can be [made into a test](ARTIFACT_GENERATION.md#scenario-bundle), and
+its [report](REPORTING.md) uses the same scenario IDs. So you can compare what the code
+suggests with what a running copy did. `supported` in a review is still only a reading of
+the code; `supported` in a report rests on a test.
 
 ## What is copied and what is sent
 
@@ -113,9 +170,9 @@ folder could not be written, copy the files with
 
 `receipt.json` holds the campaign and collection IDs, mode, task, status and creation
 time; the name, type, size and SHA-256 of each file; the SHA-256 of the source, its
-commit and whether it was changed; the SHA-256 of the architecture summary; the Operator
-version, the Harness image and its digest, and the model; the masked places, the files
-left out, and gaps in the work. Its [format](OUTPUT_SCHEMAS.md) is published too.
+commit and whether it was changed; the SHA-256 of the architecture summary, the context
+file and the template; the Operator version, the Harness image and its digest, and the
+model; the masked places, the files left out, and gaps in the work. Its [format](OUTPUT_SCHEMAS.md) is published too.
 The source's SHA-256 covers the masked text of the files taken, so the same code gives
 the same value on any machine.
 

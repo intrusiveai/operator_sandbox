@@ -50,8 +50,8 @@
     "names": [
       "reference_read"
     ],
-    "digest": "sha256:41a1d219195d49754842b1371ad0f0d8e35ba97513bdc4de9ac0a5522d71cb13",
-    "size_bytes": 743,
+    "digest": "sha256:8a9be2ee99ff640bb2ed3c85497f3f3464f8a6ce6330c671a5daf9babe5dcb21",
+    "size_bytes": 698,
     "valid": true
   },
   {
@@ -187,8 +187,8 @@
       "source_read",
       "source_search"
     ],
-    "digest": "sha256:bc2baf24da4793fe7496a410f7e53a688d067604ad50eefc3ffc36656b0241c1",
-    "size_bytes": 7837,
+    "digest": "sha256:0df03157e2dc0a31d6d313f41fca0218a2d6807efe7d119c0dad4fc1ac265a20",
+    "size_bytes": 6044,
     "valid": true
   },
   {
@@ -210,8 +210,8 @@
       "record_progress",
       "reference_read"
     ],
-    "digest": "sha256:24eebfd907cdca0a84303df84509ca51751585ec844a5f1d16869fc71b85d1b0",
-    "size_bytes": 5517,
+    "digest": "sha256:080060cbef8ff7ae5a62ebcc2baa83469b6ae7783bc591b5e774af83396d585c",
+    "size_bytes": 3724,
     "valid": true
   },
   {
@@ -265,8 +265,8 @@
     "names": [
       "reference_read"
     ],
-    "digest": "sha256:05d4d1ce55aa789f3bf82392b17297f4fcd4d1f9e916183c3002949d81c38d9a",
-    "size_bytes": 730,
+    "digest": "sha256:fef258e522da05b3cca009506bfabe6066730c82a30310b6844fa7aa9924770e",
+    "size_bytes": 685,
     "valid": true
   },
   {
@@ -402,8 +402,8 @@
       "source_read",
       "source_search"
     ],
-    "digest": "sha256:b1fbbf62a1539c6391f0ed87f131e68c521ec4689eb5ab4f99a6951ffce59ed0",
-    "size_bytes": 7746,
+    "digest": "sha256:93d33708b614ac68afe299176ad40f3018c57ef489307000bf259bb1f2b308c2",
+    "size_bytes": 5953,
     "valid": true
   },
   {
@@ -425,8 +425,8 @@
       "record_progress",
       "reference_read"
     ],
-    "digest": "sha256:df48de447c58c052b47fa0cd5c06e20e3f48330114b8474991ae2d3bf3548988",
-    "size_bytes": 5465,
+    "digest": "sha256:e3f21a4eabf1c1f5696926b78c7cb7f7bf682f3e6b0c51a94d503b944ed112a8",
+    "size_bytes": 3672,
     "valid": true
   },
   {
@@ -480,8 +480,8 @@
     "names": [
       "reference_read"
     ],
-    "digest": "sha256:29aae7552b075be687d0fa49c731e1927276820b0b21a2bdba12f2b9847c553c",
-    "size_bytes": 699,
+    "digest": "sha256:9e55f3eb867f3be474cae8fc15223c08b00e4c52fc5df4792d59c88e8ca78092",
+    "size_bytes": 654,
     "valid": true
   },
   {
@@ -617,8 +617,8 @@
       "source_read",
       "source_search"
     ],
-    "digest": "sha256:76015fd9162a9f2aae76ca9cdb65303b84bbadb5dbae331506444766ba91c426",
-    "size_bytes": 7529,
+    "digest": "sha256:fe65288b942fcd8d273f5240b3828c9e0dd3fb985790700548aeb0bc253fa10c",
+    "size_bytes": 5736,
     "valid": true
   },
   {
@@ -640,8 +640,8 @@
       "record_progress",
       "reference_read"
     ],
-    "digest": "sha256:119c55074be331fc2d531df5fd2c3a9ab90babb26d3ffc9dbfc995998fd26211",
-    "size_bytes": 5341,
+    "digest": "sha256:2307647bfc5333dd2c4c5e5d9f4d9c68b308c34f85eddfbf32fd6c95b23fd837",
+    "size_bytes": 3548,
     "valid": true
   },
   {
@@ -695,8 +695,8 @@
     "names": [
       "reference_read"
     ],
-    "digest": "sha256:425a1337c95c4f5ee4ef84ddc9c30595b18206577237a8b9f293b7731a4b3b6a",
-    "size_bytes": 720,
+    "digest": "sha256:6466f829e0f043b5cd7bcedf249f014adc4f39a9a8b8e1df9c727b8a95db0a28",
+    "size_bytes": 675,
     "valid": true
   },
   {
@@ -832,8 +832,8 @@
       "source_read",
       "source_search"
     ],
-    "digest": "sha256:217d168683d9701c08f1986dc7a28dfb8b1bf4b50cf48185b0b8d9fcd3afed26",
-    "size_bytes": 8732,
+    "digest": "sha256:4d9c8db071b90d872e567831d14149479a00237aa7c4b14f8e82d691c72d4454",
+    "size_bytes": 6698,
     "valid": true
   },
   {
@@ -855,8 +855,8 @@
       "record_progress",
       "reference_read"
     ],
-    "digest": "sha256:01b8e5d18a2c776f2551be8990bebe782a24c4ee83cc27d89286e065fa560a2d",
-    "size_bytes": 6481,
+    "digest": "sha256:4e56b0efee0b2dd8ea0dc8976c89405ac746e8a27e684f4d19ba42e1d93f49e3",
+    "size_bytes": 4447,
     "valid": true
   },
   {
@@ -910,8 +910,8 @@
     "names": [
       "reference_read"
     ],
-    "digest": "sha256:916e1a4811494b541dfc6627a5beceb130ab79e2d5a228a6c30b8a3e141a78c4",
-    "size_bytes": 734,
+    "digest": "sha256:9e910d0075ba48af38e0c4412f30131d117659ff68490f913f7a535f97db8179",
+    "size_bytes": 689,
     "valid": true
   },
   {
@@ -1047,8 +1047,8 @@
       "source_read",
       "source_search"
     ],
-    "digest": "sha256:d3b158721470f41fa99ab42a4daf42c714711a4e2dbbc3248b70708819d1efea",
-    "size_bytes": 8668,
+    "digest": "sha256:02ee8979284c3693267eb18d3ba217bda95174ea30d8b7194b00e4358aae3571",
+    "size_bytes": 6634,
     "valid": true
   },
   {
@@ -1070,8 +1070,8 @@
       "record_progress",
       "reference_read"
     ],
-    "digest": "sha256:1252a0472470fa8114ebd6b981bf3ee3a25b4f600c809fb50743bdb754bd335d",
-    "size_bytes": 6456,
+    "digest": "sha256:38590c0b1a3c7a7fa3bfa7b74ffa487f22f40307c90d944704c14a9021aa8c8e",
+    "size_bytes": 4422,
     "valid": true
   },
   {
