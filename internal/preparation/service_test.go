@@ -350,12 +350,12 @@ func serviceWithTemplate(t *testing.T, budget time.Duration, operations []string
 }
 
 func TestServiceRejectsUnadvertisedRouteBeforeTargetDispatch(t *testing.T) {
-	s, p, r, w, launch := serviceWithOperations(t, 0, []string{"engine.observation_read"})
+	s, p, r, _, launch := serviceWithOperations(t, 0, []string{"engine.observation_read"})
 	if err := s.Admit(context.Background(), launch); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Handle(context.Background(), attemptWire(p, 1, 1, w.Manifest().ReleaseRecordDigest), 0); err == nil {
-		t.Fatal("unadvertised attempt route was admitted")
+	if _, err := s.Handle(context.Background(), stateWire("engine.snapshot_request", "snapshot-1", 1, map[string]any{"label": "baseline"}), 0); err == nil {
+		t.Fatal("unadvertised snapshot route was admitted")
 	}
 	select {
 	case <-r.killed:
@@ -365,7 +365,7 @@ func TestServiceRejectsUnadvertisedRouteBeforeTargetDispatch(t *testing.T) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, name := range p.calls {
-		if name == "attempt.register" || name == "application.invoke" {
+		if name == "snapshot.create" {
 			t.Fatal("unadvertised request reached target", name)
 		}
 	}

@@ -177,6 +177,9 @@ func (p *Protocol) modelTools(codec string, operations, surfaces []string) ([]by
 		description := branch["description"]
 		if other := targetless(branch); other != nil && !admitted["engine.attempt_execute"] {
 			description = other["description"]
+			if arguments, ok := other["arguments"]; ok {
+				parameters = arguments
+			}
 		}
 		switch codec {
 		case "openai-chat-text-tools-v1":
@@ -414,6 +417,9 @@ func (p *Protocol) loadToolGuides() (map[string]toolGuide, error) {
 		}
 		if other := targetless(branch); other != nil {
 			variant := maps.Clone(guide)
+			if _, ok := other["arguments"]; ok {
+				delete(variant, "examples") // They describe the arguments that are replaced.
+			}
 			maps.Copy(variant, other)
 			if prepared.withoutTarget, err = canonicalValue(variant, OrdinaryLimit); err != nil {
 				return nil, err

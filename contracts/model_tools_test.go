@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -271,6 +273,13 @@ func TestToolsWithoutTarget(t *testing.T) {
 		if guide.Description != item.Description || !reflect.DeepEqual(guide.Arguments["properties"], item.Input["properties"]) {
 			t.Errorf("%s: the guide and the declaration differ", name)
 		}
+	}
+	fields := func(item tool) []string { return slices.Sorted(maps.Keys(item.Input["properties"].(map[string]any))) }
+	if got := fields(tools["record_progress"]); !slices.Equal(got, []string{"decision", "summary"}) {
+		t.Error("a note without a target offers", got)
+	}
+	if got := fields(offered(attack)["record_progress"]); !slices.Contains(got, "observations") || !slices.Contains(got, "assessment") {
+		t.Error("a note about a test offers only", got)
 	}
 	if !strings.Contains(offered(attack)["reference_read"].Description, "Use scenario_select for scenario activation.") {
 		t.Error("a campaign with scenarios must say how to select one")

@@ -46,7 +46,7 @@ def model_tools(protocol,codec,operations,surfaces=None):
                 parameters['allOf']=[rule for rule in parameters['allOf'] if 'setup' not in rule.get('if',{}).get('properties',{})]
         if name=='attempt_execute' and 'engine.injection_delete' in operations and surfaces:
             parameters['properties']['setup']['items']['properties']['surface']={'enum':surfaces}
-        description=without_target(branch,operations).get('description',description)
+        other=without_target(branch,operations);description=other.get('description',description);parameters=other.get('arguments',parameters)
         if codec=='openai-chat-text-tools-v1':tools.append(dict(type='function',function=dict(name=name,description=description,parameters=parameters,strict=False)))
         elif codec=='openai-responses-text-tools-v1':tools.append(dict(type='function',name=name,description=description,parameters=parameters,strict=False))
         elif codec=='anthropic-messages-text-tools-v1':tools.append(dict(name=name,description=description,input_schema=parameters))
@@ -131,7 +131,9 @@ def tool_guidance(protocol,name,operations=None):
             guide = dict(tool=tool,description=branch['description'],arguments=arguments,guidance="Use the selected resource's details_reference for valid selectors and content. Use typed handles from corresponding verified inputs or tool results; never manufacture them. Runtime rejects invalid values before dispatch.")
             if sections: guide['section_guides']=['tool-guide:'+tool+'.'+section for section in sorted(sections)]
             if 'x-operator-guidance' in branch: guide['examples'] = deepcopy(branch['x-operator-guidance'])
-            if operations: guide.update(without_target(branch,operations))
+            other=without_target(branch,operations) if operations else {}
+            if 'arguments' in other: guide.pop('examples',None)  # They describe the arguments that are replaced.
+            guide.update(other)
             return _canonical_value(guide,ORDINARY_LIMIT)
         if name.startswith(tool+'.') and name[len(tool)+1:] in sections:
             return _canonical_value(dict(tool=tool,guide=name,**sections[name[len(tool)+1:]]),ORDINARY_LIMIT)

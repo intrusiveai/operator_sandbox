@@ -20159,7 +20159,31 @@
               },
               "x-operator-required-operations": [
                 "engine.record_append"
-              ]
+              ],
+              "x-operator-without-target": {
+                "arguments": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "decision": {
+                      "description": "What you do next.",
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "description": "What you established or decided, with the file IDs and lines it rests on, and what is left.",
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "summary"
+                  ],
+                  "type": "object"
+                },
+                "description": "Save a progress note. Earlier messages can be replaced during long work; the notes remain."
+              }
             },
             {
               "additionalProperties": false,

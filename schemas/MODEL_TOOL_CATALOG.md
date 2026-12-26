@@ -151,9 +151,10 @@ of the complete arguments is unchanged and remains authoritative. Selecting a sc
 activates its complete instructions in the current task and returns a short
 confirmation, without pagination. Ordinary references remain byte-readable.
 
-Campaigns without a live target have no scenarios to select. There the
-`x-operator-without-target` entries of a tool replace its own in both the
-declaration and the guide: `reference_read` does not name `scenario_select`.
+Campaigns without a live target have no scenarios to select and no test evidence.
+There the `x-operator-without-target` entries of a tool replace its own in both the
+declaration and the guide: `reference_read` does not name `scenario_select`, and
+`record_progress` offers only `summary` and `decision`.
 
 An accepted `finish` ends the entire campaign, not just the selected scenario.
 Report unmet objectives honestly. Assessment acceptance, Harness exit and cleanup

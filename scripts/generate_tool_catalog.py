@@ -172,8 +172,13 @@ PROBE='engine.connection_probe'
 ATTEMPT='engine.attempt_execute'
 READ='Read reference bytes; offset defaults to 0, max_bytes to 4096. Follow returned continuation. '
 READ_GUIDE='Read tool-guide:<tool_name> for detailed arguments and examples.'
-# What a tool says instead in campaigns that permit no attempt: they have no scenarios to select.
-WITHOUT_TARGET={'reference_read':dict(description=READ+READ_GUIDE)}
+def note(description): return dict(type='string',minLength=1,maxLength=4096,description=description)
+# What a tool says instead in campaigns that permit no attempt: they have no scenarios to
+# select, and no attempts, observations, hypotheses or objectives to refer to.
+WITHOUT_TARGET={
+    'reference_read':dict(description=READ+READ_GUIDE),
+    'record_progress':dict(description='Save a progress note. Earlier messages can be replaced during long work; the notes remain.',
+        arguments=object_schema(dict(summary=note('What you established or decided, with the file IDs and lines it rests on, and what is left.'),decision=note('What you do next.')),['summary']))}
 
 
 def build():

@@ -10724,6 +10724,30 @@
           }
         ]
       },
+      "x-operator-without-target": {
+        "description": "Save a progress note. Earlier messages can be replaced during long work; the notes remain.",
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "What you established or decided, with the file IDs and lines it rests on, and what is left."
+            },
+            "decision": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "What you do next."
+            }
+          },
+          "required": [
+            "summary"
+          ]
+        }
+      },
       "description": "Optional progress record. Summary records progress; optional assessment is separate. Does not establish objective success.",
       "x-operator-required-operations": [
         "engine.record_append"

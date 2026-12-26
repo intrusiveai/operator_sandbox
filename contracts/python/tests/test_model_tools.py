@@ -28,6 +28,7 @@ class ModelToolsTest(unittest.TestCase):
         for tool in json.loads(self.protocol.model_tools('anthropic-messages-text-tools-v1',review)):
             with self.subTest(tool=tool['name']):
                 self.assertNotIn('scenario_select',tool['description'])
+                if tool['name']=='record_progress':self.assertEqual(set(tool['input_schema']['properties']),{'summary','decision'})
                 guide=json.loads(tool_guidance(self.protocol,tool['name'],review))
                 self.assertEqual((guide['description'],guide['arguments']['properties']),(tool['description'],tool['input_schema']['properties']))
 
