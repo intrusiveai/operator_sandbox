@@ -86,21 +86,11 @@ func generateBundle(ctx context.Context, task modes.Task, args []string, stdout,
 	}
 	return runTask(ctx, options, stdout, stderr, defaults, deps, func(config hostconfig.Config) (preparedTask, error) {
 		out := preparedTask{work: &modes.Work{Task: task}}
-		add := func(role, option, file string, read func([]byte) (modes.Material, error)) error {
-			raw, err := readInput(file)
-			if err != nil {
-				return fmt.Errorf("%s: %w", option, err)
-			}
-			m, err := read(raw)
-			out.work.Materials = append(out.work.Materials, m)
-			out.inputs = append(out.inputs, inputReceipt{Role: role, Digest: contracts.RawDigest(raw)})
-			return err
-		}
-		if err := add("template", "--template", *template, modes.TemplateMaterial); err != nil {
+		if err := out.add("template", "--template", *template, modes.TemplateMaterial); err != nil {
 			return out, err
 		}
 		if *threats != "" {
-			if err := add("threat-model", "--threat-model", *threats, modes.ThreatModelMaterial); err != nil {
+			if err := out.add("threat-model", "--threat-model", *threats, modes.ThreatModelMaterial); err != nil {
 				return out, err
 			}
 		}

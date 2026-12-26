@@ -303,6 +303,36 @@ func TestReviewTakesTheCustomersContext(t *testing.T) {
 	}
 }
 
+// A review can also answer the scenarios of the template that a test is made from.
+func TestReviewTakesATemplate(t *testing.T) {
+	template := filepath.Join(t.TempDir(), "scenario-template.json")
+	const text = `{"schema_version":"operator.dev/scenario-template/v1alpha1","template_id":"pay","purpose":"Protect payments.","objectives":[{"objective_id":"safe","description":"Payments are safe.","required":true,"success_criteria":["No refund without an owner check."]}],"scenarios":[{"scenario_id":"refund","objective_refs":["safe"],"hypothesis":"Anyone can refund.","priority":1,"required":true,"needs":[],"approach":"Refund.","expected_observations":[],"stopping_guidance":"Once."}]}`
+	if err := os.WriteFile(template, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range []string{"threat-model", "cryptography", "vulnerability"} {
+		r := newReview(t)
+		r.task = task
+		r.summarize(t)
+		code, receipt, _, stderr := r.run("--architecture", r.architecture, "--template", template)
+		if code != 0 || len(receipt.Inputs) != 3 || receipt.Inputs[2].Role != "template" || receipt.Inputs[2].Digest != contracts.RawDigest([]byte(text)) {
+			t.Fatal(task, code, receipt.Inputs, stderr)
+		}
+		if given := readFile(t, filepath.Join(saved(t, r.paths.StateRoot)[0], "material-template")); string(given) != text {
+			t.Fatal(task, string(given))
+		}
+	}
+	r := newReview(t)
+	if code, _, _, stderr := r.run("--template", template); code != 2 || !strings.Contains(stderr, "not defined: -template") {
+		t.Fatal(code, stderr)
+	}
+	r.task = "vulnerability"
+	r.summarize(t)
+	if code, _, _, stderr := r.run("--architecture", r.architecture, "--template", r.architecture); code != 2 || r.started != 0 || !strings.Contains(stderr, "cannot use the scenario template") {
+		t.Fatal(code, stderr)
+	}
+}
+
 func TestReviewRefusesWrongArgumentsBeforeStarting(t *testing.T) {
 	r := newReview(t)
 	full := t.TempDir()

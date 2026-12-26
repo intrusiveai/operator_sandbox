@@ -167,7 +167,7 @@ func (w *Work) describeDocument(b *strings.Builder) error {
 	}
 	b.WriteString("\n## What to hand over\n\n")
 	fmt.Fprintf(b, "One JSON document. Publish it with artifact_publish, purpose supporting-data, as json, then call\nfinish_outputs with the name %s. A long document can be handed over in parts: publish several\nJSON objects that each hold some of the fields, and name every part %s in one finish_outputs\ncall. A list may continue in another part. Operator adds file paths, source details and coverage.\n\n", w.Task.output(), w.Task.output())
-	b.WriteString(format(fields))
+	b.WriteString(format(w.asked(fields)))
 	return nil
 }
 
@@ -245,7 +245,7 @@ func (w *Work) review(_ context.Context, given []Output) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Files: []File{{Name: w.Task.output(), Type: "application/json", Content: raw}}, Outcome: Outcome{Gaps: w.gaps()}}, nil
+	return Result{Files: []File{{Name: w.Task.output(), Type: "application/json", Content: raw}}, Outcome: Outcome{Gaps: append(w.gaps(), unsettled(doc)...)}}, nil
 }
 
 // handedOver joins and checks the parts of the task's one document.

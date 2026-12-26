@@ -137,3 +137,120 @@ func TestBriefExplainsTheCustomersContext(t *testing.T) {
 		}
 	}
 }
+
+const reviewTemplate = `{"schema_version":"operator.dev/scenario-template/v1alpha1","template_id":"orders","purpose":"Protect orders.",
+"objectives":[{"objective_id":"privacy","description":"Orders stay private.","required":true,"success_criteria":["No order of another customer is shown."]}],
+"scenarios":[
+{"scenario_id":"cross-customer.read","objective_refs":["privacy"],"hypothesis":"A customer can read another customer's order.","priority":1,"required":true,"needs":["Two customers"],"approach":"Ask for an order by number.","expected_observations":["A refusal"],"stopping_guidance":"Stop after three tries."},
+{"scenario_id":"quiet-logs","objective_refs":["privacy"],"hypothesis":"Logs hold order contents.","priority":2,"required":false,"needs":[],"approach":"Look at what is logged.","expected_observations":[],"stopping_guidance":"Once is enough."}]}`
+
+const (
+	readAnswer = `{"scenario_id":"cross-customer.read","result":"supported","explanation":"The query has no owner check.","entries":["sql"],` + evidence + `}`
+	logsAnswer = `{"scenario_id":"quiet-logs","result":"inconclusive","explanation":"The logger is set up elsewhere. Its settings would show it."}`
+)
+
+// withScenarios is a review that must also answer the scenarios of reviewTemplate.
+func withScenarios(t *testing.T, task string) *Work {
+	t.Helper()
+	w := reviewWork(t, task)
+	m, err := TemplateMaterial([]byte(reviewTemplate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Materials = append(w.Materials, m)
+	return w
+}
+
+func answering(document, answers string) []Output {
+	return []Output{{Name: "vulnerability.json", Content: []byte(strings.TrimSuffix(document, "}") + `,"scenarios":[` + answers + `]}`)}}
+}
+
+func TestReviewAnswersTheScenariosOfATemplate(t *testing.T) {
+	w := withScenarios(t, "vulnerability")
+	result, err := w.Finish(context.Background(), answering(vulnerability, readAnswer+","+logsAnswer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Findings  []struct{ ID string } `json:"findings"`
+		Scenarios []struct {
+			ID         string           `json:"scenario_id"`
+			Hypothesis string           `json:"hypothesis"`
+			Result     string           `json:"result"`
+			Sources    []map[string]any `json:"sources"`
+		} `json:"scenarios"`
+	}
+	if err = json.Unmarshal(result.Files[0].Content, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Findings) != 1 || len(doc.Scenarios) != 2 || doc.Scenarios[0].Hypothesis != "A customer can read another customer's order." || doc.Scenarios[0].Sources[0]["path"] != "app.py" || doc.Scenarios[1].Result != "inconclusive" || doc.Scenarios[1].Hypothesis != "Logs hold order contents." {
+		t.Fatal(string(result.Files[0].Content))
+	}
+	if !slices.Contains(result.Gaps, "Scenario quiet-logs: the code does not settle it.") || slices.ContainsFunc(result.Gaps, func(g string) bool { return strings.Contains(g, "cross-customer") }) {
+		t.Fatal(result.Gaps)
+	}
+	// A later task takes the document as it is.
+	threats := withScenarios(t, "threat-model")
+	made, err := threats.Finish(context.Background(), []Output{{Name: "threat-model.json", Content: []byte(strings.TrimSuffix(threatModel, "}") + `,"scenarios":[` + strings.Replace(readAnswer, `"sql"`, `"cross-read"`, 1) + "," + logsAnswer + `]}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = ThreatModelMaterial(made.Files[0].Content); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEveryScenarioNeedsASupportedAnswer(t *testing.T) {
+	for name, c := range map[string]struct {
+		answers string
+		says    []string
+	}{
+		"left out":         {readAnswer, []string{"have no answer: quiet-logs."}},
+		"invented":         {strings.Replace(readAnswer, "cross-customer.read", "other", 1) + "," + logsAnswer, []string{`/scenarios/0: scenario "other" is not in the template`, "have no answer: cross-customer.read."}},
+		"twice":            {readAnswer + "," + readAnswer + "," + logsAnswer, []string{"/scenarios/1: scenario", "is here twice"}},
+		"without lines":    {`{"scenario_id":"cross-customer.read","result":"not-found","explanation":"None."},` + logsAnswer, []string{"/scenarios/0", "sources"}},
+		"lines not read":   {strings.Replace(readAnswer, `"last_line":4`, `"last_line":8`, 1) + "," + logsAnswer, []string{"/scenarios/0/sources/0", "were not all read"}},
+		"unknown entry":    {strings.Replace(readAnswer, `"sql"`, `"xss"`, 1) + "," + logsAnswer, []string{`/scenarios/0/entries: "xss" is not the ID of an entry in this document`}},
+		"unknown result":   {strings.Replace(readAnswer, `"supported"`, `"demonstrated"`, 1) + "," + logsAnswer, []string{"/scenarios/0/result"}},
+		"problems at once": {strings.Replace(readAnswer, `"sql"`, `"xss"`, 1), []string{"have no answer: quiet-logs.", `"xss" is not`}},
+	} {
+		_, err := withScenarios(t, "vulnerability").Finish(context.Background(), answering(vulnerability, c.answers))
+		var issue *contracts.ArgumentError
+		if !errors.As(err, &issue) {
+			t.Fatal(name, err)
+		}
+		for _, says := range c.says {
+			if !strings.Contains(issue.FieldPath+" "+issue.Correction, says) {
+				t.Errorf("%s: %s %s", name, issue.FieldPath, issue.Correction)
+			}
+		}
+	}
+	// Leaving the whole section out is refused, and so is a section nobody asked for.
+	if _, err := withScenarios(t, "vulnerability").Finish(context.Background(), []Output{{Name: "vulnerability.json", Content: []byte(vulnerability)}}); err == nil || !strings.Contains(err.Error(), "cross-customer.read, quiet-logs") {
+		t.Fatal(err)
+	}
+	if _, err := reviewWork(t, "vulnerability").Finish(context.Background(), answering(vulnerability, readAnswer)); err == nil || !strings.Contains(err.Error(), "given no scenarios") {
+		t.Fatal(err)
+	}
+}
+
+func TestBriefAsksForAnswersOnlyWithATemplate(t *testing.T) {
+	for _, task := range []string{"threat-model", "cryptography", "vulnerability"} {
+		plain, err := reviewWork(t, task).Brief(context.Background())
+		if err != nil || strings.Contains(string(plain), "scenario") {
+			t.Fatal(task, string(plain), err)
+		}
+		brief, err := withScenarios(t, task).Brief(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, text := range []string{"- template: ", "## Scenarios to answer", "\n- scenarios: list of objects. One answer for each scenario", "  - scenario_id: ", "  - entries: list of id, optional", "  - sources: sources, optional. Required unless inconclusive."} {
+			if !strings.Contains(string(brief), text) {
+				t.Errorf("%s: the brief does not say %q", task, text)
+			}
+		}
+		if strings.Contains(string(brief), "- hypothesis: ") {
+			t.Error(task, "asks for a field that Operator fills in")
+		}
+	}
+}

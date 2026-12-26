@@ -116,6 +116,9 @@ All fields except `context` are required. You can edit the file, or write one yo
 Operator refuses a template that names capability IDs or hashes, because it would fit
 only one environment.
 
+A [review](CODE_REVIEW.md#asking-for-specific-answers) can answer the same scenarios from
+the source code, before or beside a test.
+
 ## Scenario bundle
 
 This task matches a template to one environment and writes `scenario-bundle.json`.
