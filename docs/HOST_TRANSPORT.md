@@ -68,7 +68,7 @@ arming it with the saved binding remains part of launcher integration.
 | Ordinary messages | 4 MiB each; 2 queued per direction, at most 8 MiB |
 | Control messages | 64 KiB each; 16 queued per direction, at most 1 MiB |
 | Spool ACK | 1 KiB, cumulative positions, no sequence slot or ACK-of-ACK |
-| Transfer / backpressure | Non-renewing 5-second deadline; partial progress and stale ACKs do not renew it |
+| Transfer / backpressure | Non-renewing 5-second deadline; partial progress and stale ACKs do not renew it. The spool's bootstrap message has the startup limit instead, because the guest may still be starting |
 | Startup | Up to 60 seconds for confinement, then 60 seconds for initialization; bounded by campaign deadline |
 | Ordinary execution | Minimum of requested timeout, frozen configured operation wait, campaign deadline and any supplied native deadline |
 | Spool polling / size check | Poll every 10 ms; logical-size scan initially and every second |

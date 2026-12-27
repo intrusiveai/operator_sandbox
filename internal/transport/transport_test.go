@@ -193,10 +193,58 @@ func TestSpoolExchangeAndOperationDeadline(t *testing.T) {
 	}
 }
 
+// The first message waits for a guest that is still starting. Once the guest has
+// answered, every message has the ordinary limit again.
+func TestSpoolGuestHasTheStartupLimitToAcknowledgeBootstrap(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		answers, ack bool
+	}{{"never starts", false, false}, {"starts late", true, true}, {"answers without an ACK", true, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, s, dir, now := makeSpool(t)
+			if err := s.Enqueue("control-in", f.msg("control-in", 0)); err != nil {
+				t.Fatal(err)
+			}
+			pump(t, s)
+			startup := s.phaseDeadline
+			*now = startup.Add(-10 * time.Second)
+			pump(t, s)
+			if !tc.answers {
+				*now = startup
+				if !errors.Is(s.Pump(), ErrDeadline) {
+					t.Fatal("the startup limit did not end")
+				}
+				return
+			}
+			if tc.ack {
+				ack(t, dir, nil, 0)
+			}
+			put(t, dir, "control-out", 0, f.msg("control-out", 0))
+			pump(t, s)
+			if err := s.BeginInitialization(); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Enqueue("control-in", f.msg("control-in", 1)); err != nil {
+				t.Fatal(err)
+			}
+			pump(t, s)
+			*now = now.Add(TransferTimeout - time.Millisecond)
+			pump(t, s)
+			*now = now.Add(time.Millisecond)
+			if !errors.Is(s.Pump(), ErrDeadline) {
+				t.Fatal("a running guest got more than the ordinary limit")
+			}
+		})
+	}
+}
+
 func TestSpoolACKDeadlinesDoNotRenew(t *testing.T) {
 	for _, kind := range []string{"missing", "stale", "late", "future", "wrong-launch"} {
 		t.Run(kind, func(t *testing.T) {
 			f, s, dir, now := makeSpool(t)
+			if err := s.BeginInitialization(); err != nil {
+				t.Fatal(err)
+			}
 			if err := s.Enqueue("control-in", f.msg("control-in", 0)); err != nil {
 				t.Fatal(err)
 			}
