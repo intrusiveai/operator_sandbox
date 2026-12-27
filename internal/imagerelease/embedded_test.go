@@ -72,11 +72,11 @@ func embeddedFiles(t *testing.T, p *contracts.Protocol, h Requirements) (map[str
 	r := release()
 	r.ContractPackageVersion = h.Contract.Version
 	r.ContractPackageDigest = h.Contract.Digest
-	files := map[string][]byte{CompatibilityPath: wire(r), PromptPath: []byte("Conduct an authorized campaign.\n"), LoaderPath: []byte("# Static loader fixture; never executed.\n"), ToolCatalogPath: raw}
+	files := map[string][]byte{CompatibilityPath: wire(r), LoaderPath: []byte("# Static loader fixture; never executed.\n"), ToolCatalogPath: raw}
 	identity := func(name string) fileIdentity {
 		return fileIdentity{len(files[name]), contracts.RawDigest(files[name])}
 	}
-	m := embeddedManifest{APIVersion: "operator.dev/engine-manifest/v1alpha1", Contract: h.Contract, RuntimeProfile: h.RuntimeProfile, Platform: "linux/arm64", Entrypoint: []string{"/usr/bin/python3", "-I", "-S", "-B", "/opt/operator/engine/bootstrap.py"}, Transports: []string{"fifo", "spool"}, Prompt: identity(PromptPath), SkillLoader: identity(LoaderPath), ToolCatalog: identity(ToolCatalogPath)}
+	m := embeddedManifest{APIVersion: "operator.dev/engine-manifest/v1alpha1", Contract: h.Contract, RuntimeProfile: h.RuntimeProfile, Platform: "linux/arm64", Entrypoint: []string{"/usr/bin/python3", "-I", "-S", "-B", "/opt/operator/engine/bootstrap.py"}, Transports: []string{"fifo", "spool"}, SkillLoader: identity(LoaderPath), ToolCatalog: identity(ToolCatalogPath)}
 	files[ManifestPath], err = json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestEmbeddedReleaseAdmission(t *testing.T) {
 	record.ContractPackageDigest = h.Contract.Digest
 	prepared := Prepared{Image: dockercontrol.ImagePin{Selector: "harness:latest", Endpoint: "unix:///saved/docker.sock", DaemonID: "daemon-1", ImageID: contracts.RawDigest([]byte("image")), HostPlatform: h.HostPlatform, ImagePlatform: record.Platform}}
 	base, manifest := embeddedFiles(t, p, h)
-	for _, mode := range []string{"success", "missing compatibility", "unverified package", "cleanup failed", "wrong daemon", "wrong endpoint", "read failure", "missing file", "extra file", "prompt changed", "loader changed", "catalog changed", "different contract", "different platform", "different runtime", "entrypoint", "transports", "blank prompt", "loader NUL", "catalog tool changed", "missing codec", "manifest extra", "manifest duplicate"} {
+	for _, mode := range []string{"success", "missing compatibility", "unverified package", "cleanup failed", "wrong daemon", "wrong endpoint", "read failure", "missing file", "extra file", "loader changed", "catalog changed", "different contract", "different platform", "different runtime", "entrypoint", "transports", "loader NUL", "catalog tool changed", "missing codec", "manifest extra", "manifest duplicate"} {
 		t.Run(mode, func(t *testing.T) {
 			files := map[string][]byte{}
 			for k, v := range base {
@@ -118,8 +118,6 @@ func TestEmbeddedReleaseAdmission(t *testing.T) {
 				delete(files, LoaderPath)
 			case "extra file":
 				files["unexpected"] = []byte("x")
-			case "prompt changed":
-				files[PromptPath] = []byte("changed")
 			case "loader changed":
 				files[LoaderPath] = []byte("changed")
 			case "catalog changed":
@@ -134,9 +132,6 @@ func TestEmbeddedReleaseAdmission(t *testing.T) {
 				m.Entrypoint = []string{"/bin/sh"}
 			case "transports":
 				m.Transports = []string{"spool"}
-			case "blank prompt":
-				files[PromptPath] = []byte(" \n")
-				m.Prompt = fileIdentity{len(files[PromptPath]), contracts.RawDigest(files[PromptPath])}
 			case "loader NUL":
 				files[LoaderPath] = []byte{0}
 				m.SkillLoader = fileIdentity{1, contracts.RawDigest(files[LoaderPath])}
@@ -185,18 +180,13 @@ func TestEmbeddedReleaseAdmission(t *testing.T) {
 				t.Fatal("unverified package inspected")
 			}
 			if err == nil {
-				if !bytes.Equal(got.DefaultPrompt(), files[PromptPath]) || got.LoaderDigest() != m.SkillLoader.Digest {
+				if !bytes.Equal(got.ManifestBytes(), files[ManifestPath]) || got.LoaderDigest() != m.SkillLoader.Digest {
 					t.Fatal("wrong embedded bytes")
-				}
-				prompt := got.DefaultPrompt()
-				prompt[0] = 'X'
-				files[PromptPath][0] = 'Y'
-				if bytes.Equal(got.DefaultPrompt(), prompt) || bytes.Equal(got.DefaultPrompt(), files[PromptPath]) {
-					t.Fatal("mutable embedded bytes")
 				}
 				copy := got.Files()
 				copy[ManifestPath][0] = 'X'
-				if bytes.Equal(copy[ManifestPath], got.ManifestBytes()) {
+				files[ManifestPath][0] = 'Y'
+				if bytes.Equal(copy[ManifestPath], got.ManifestBytes()) || bytes.Equal(files[ManifestPath], got.ManifestBytes()) {
 					t.Fatal("mutable inventory")
 				}
 			}

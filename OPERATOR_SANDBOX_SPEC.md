@@ -426,7 +426,8 @@ MUST use campaign termination to stop running work. Instruction-only does not me
 
 ### 5.3 Default and selected system prompt
 
-The release includes an exact nonempty UTF-8 default prompt. Preserve
+Operator includes one exact nonempty UTF-8 prompt for each
+[campaign mode](docs/MODES.md), which is that mode's default. Preserve
 `--system-prompt <file>` for full replacement and repeatable
 `--system-prompt-append <file>` for extension, on `run`, `campaign prepare` and
 `campaign start`. Replacement and extension are mutually exclusive.

@@ -247,9 +247,9 @@ func diagnosticFixture(t *testing.T) (hostconfig.Paths, string) {
 		}
 		tools[codec] = raw
 	}
-	files := map[string][]byte{"default-system-prompt.txt": []byte("Run the authorized test.\n"), "skill_loader.py": []byte("# test fixture, never executed\n"), "tool-catalog.json": marshal(map[string]any{"api_version": "operator.dev/model-tool-catalog/v1alpha1", "codecs": tools})}
+	files := map[string][]byte{"skill_loader.py": []byte("# test fixture, never executed\n"), "tool-catalog.json": marshal(map[string]any{"api_version": "operator.dev/model-tool-catalog/v1alpha1", "codecs": tools})}
 	manifest := map[string]any{"api_version": "operator.dev/engine-manifest/v1alpha1", "contract": pin, "runtime_profile": "operator-container/v1", "platform": "linux/" + runtime.GOARCH, "entrypoint": []string{"/usr/bin/python3", "-I", "-S", "-B", "/opt/operator/engine/bootstrap.py"}, "transports": []string{"fifo", "spool"}}
-	for field, name := range map[string]string{"prompt": "default-system-prompt.txt", "skill_loader": "skill_loader.py", "tool_catalog": "tool-catalog.json"} {
+	for field, name := range map[string]string{"skill_loader": "skill_loader.py", "tool_catalog": "tool-catalog.json"} {
 		manifest[field] = map[string]any{"size_bytes": len(files[name]), "digest": contracts.RawDigest(files[name])}
 	}
 	files["engine-manifest.json"] = marshal(manifest)
@@ -536,7 +536,7 @@ func TestLocalCompatibilityWithoutReleaseService(t *testing.T) {
 					record.Platform = "linux/arm64"
 				}
 			case "resource digest":
-				e = os.WriteFile(filepath.Join(filepath.Dir(file), "default-system-prompt.txt"), []byte("changed prompt"), 0600)
+				e = os.WriteFile(filepath.Join(filepath.Dir(file), "skill_loader.py"), []byte("changed loader"), 0600)
 				want = "embedded engine metadata"
 			}
 			if e != nil {
