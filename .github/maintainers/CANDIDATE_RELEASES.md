@@ -421,15 +421,20 @@ Promotion retains this version and the archive identities.
 Each catalog entry also carries two files for the INTRUSIVE.AI model gateway (see
 [model providers](../../docs/MODEL_PROVIDERS.md#intrusiveai-model-gateway)):
 `gateway_compatibility`, which tells the gateway which prompt and tools this
-release sends, and `gateway_sample`, the live-qualification probe request that the
+release sends in each campaign mode, and `gateway_sample`, the live-qualification probe request that the
 gateway's own release checks send. The catalog job writes both by running
 `operatorctl release gateway-compatibility` and `operatorctl release
 gateway-sample` from the downloaded Linux AMD64 archive, after checking that
 archive's SHA-256 against the entry. The files depend only on those bytes, so a
 candidate and its promotion submit the same files, which the publisher requires.
-Never write them by hand. The publisher checks only the sample's shape; the
-Sandbox's tests check that its compatibility file lists the sample's prompt and
-every tool.
+Never write them by hand. The publisher accepts only a compatibility file grouped by
+mode (`schema_version` 2) and checks only the sample's shape. The Sandbox's tests
+check that the compatibility file lists the prompt and every tool of the sample, and
+of real launches in every mode, under their own mode.
+
+The gateway MUST be able to read a new `schema_version` before a candidate that uses
+it is published. Otherwise it skips the release, and its release checks cannot use
+the release's sample.
 
 After publication, check `contract_package_version` in the public catalog against
 the release's `candidate.json`. After stable promotion, also check the website's

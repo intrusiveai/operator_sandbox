@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -55,12 +56,22 @@ func Profile() (*modelprovider.Profile, error) {
 	return profile, nil
 }
 
-// Compatibility returns the release's gateway compatibility file. It lists
-// the hashes of the live-qualification probe's prompt and of every campaign
-// mode's prompt. For each tool name it lists the hash of every form the tool
-// can take: one per mode and, where the model chooses injections, per set of
-// injection surfaces (the empty set included), plus the probe's tools.
-// The same release always yields the same bytes.
+// ProbeMode names the live-qualification probe in the compatibility file, beside
+// the campaign modes.
+const ProbeMode = "live-qualification"
+
+// listed is one mode's part of the compatibility file.
+type listed struct {
+	Prompt string              `json:"prompt"`
+	Tools  map[string][]string `json:"tools"`
+}
+
+// Compatibility returns the release's gateway compatibility file. For every
+// campaign mode and for the live-qualification probe it lists the hash of the
+// one prompt and, for each tool name, the hash of every form the tool can take
+// there: one, or where the model chooses injections one per set of injection
+// surfaces (the empty set included). The gateway accepts a mode's tools only
+// beside that mode's prompt. The same release always yields the same bytes.
 func Compatibility(p *contracts.Protocol) ([]byte, error) {
 	profile, err := Profile()
 	if err != nil {
@@ -74,36 +85,18 @@ func Compatibility(p *contracts.Protocol) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("live-qualification probe request: %w", err)
 	}
-	prompt, err := SystemPrompt(probe)
-	if err != nil {
+	file := map[string]listed{}
+	if file[ProbeMode], err = list(probe); err != nil {
 		return nil, fmt.Errorf("live-qualification probe request: %w", err)
 	}
-	forms := map[string]map[string]bool{}
-	add := func(request map[string]any) error {
-		hashes, err := ToolHashes(request)
-		if err != nil {
-			return err
-		}
-		for name, hash := range hashes {
-			if forms[name] == nil {
-				forms[name] = map[string]bool{}
-			}
-			forms[name][hash] = true
-		}
-		return nil
-	}
-	if err = add(probe); err != nil {
-		return nil, fmt.Errorf("live-qualification probe tools: %w", err)
-	}
-	prompts := []string{hash([]byte(prompt))}
 	for _, mode := range modes.All() {
-		prompts = append(prompts, hash(mode.Prompt()))
 		surfaces := []string{}
 		if mode.Injections {
 			if surfaces, err = p.InjectionSurfaces(); err != nil {
 				return nil, fmt.Errorf("injection surfaces: %w", err)
 			}
 		}
+		requests := []map[string]any{}
 		for mask := 0; mask < 1<<len(surfaces); mask++ {
 			subset := []string{}
 			for i, surface := range surfaces {
@@ -115,19 +108,39 @@ func Compatibility(p *contracts.Protocol) ([]byte, error) {
 			if err != nil {
 				return nil, fmt.Errorf("%s request with injection surfaces %v: %w", mode.ID, subset, err)
 			}
-			if err = add(request); err != nil {
-				return nil, fmt.Errorf("%s tools with injection surfaces %v: %w", mode.ID, subset, err)
+			requests = append(requests, request)
+		}
+		if file[mode.ID], err = list(requests...); err != nil {
+			return nil, fmt.Errorf("%s requests: %w", mode.ID, err)
+		}
+	}
+	return encode(map[string]any{"schema_version": 2, "modes": file})
+}
+
+// list collects the prompt that a mode's requests share and every form of
+// their tools.
+func list(requests ...map[string]any) (listed, error) {
+	mode := listed{Tools: map[string][]string{}}
+	for _, request := range requests {
+		prompt, err := SystemPrompt(request)
+		if err != nil {
+			return listed{}, err
+		}
+		mode.Prompt = hash([]byte(prompt))
+		hashes, err := ToolHashes(request)
+		if err != nil {
+			return listed{}, err
+		}
+		for name, form := range hashes {
+			if !slices.Contains(mode.Tools[name], form) {
+				mode.Tools[name] = append(mode.Tools[name], form)
 			}
 		}
 	}
-	tools := map[string][]string{}
-	for name, set := range forms {
-		for hash := range set {
-			tools[name] = append(tools[name], hash)
-		}
-		sort.Strings(tools[name])
+	for _, forms := range mode.Tools {
+		slices.Sort(forms)
 	}
-	return encode(map[string]any{"schema_version": 1, "prompts": prompts, "tools": tools})
+	return mode, nil
 }
 
 // Sample returns the release's gateway sample, the request the gateway's

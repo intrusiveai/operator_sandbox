@@ -75,14 +75,10 @@ func LookupProduct(id string) (Product, error) {
 	return Product{}, fmt.Errorf("unsupported catalog product %q", id)
 }
 
-// UsesGatewayCompatibility reports whether the hosted model gateway accepts this product's releases.
-func (p Product) UsesGatewayCompatibility() bool {
-	return p.ID == "operator_sandbox" || p.ID == "attack_harness"
-}
-
-// UsesGatewaySample reports whether this product's releases publish the
-// request the model gateway's release checks send.
-func (p Product) UsesGatewaySample() bool {
+// UsesModelGateway reports whether this product's releases publish files for the
+// hosted model gateway. Operator Sandbox owns every system prompt and tool the
+// gateway accepts, so only its releases do.
+func (p Product) UsesModelGateway() bool {
 	return p.ID == "operator_sandbox"
 }
 
@@ -147,15 +143,15 @@ func Validate(index Index, product Product) error {
 			}
 		}
 		if gateway := release.GatewayCompatibility; gateway != nil {
-			if !product.UsesGatewayCompatibility() {
-				return errors.New("gateway_compatibility is only supported for Operator and Attack Harness")
+			if !product.UsesModelGateway() {
+				return errors.New("gateway_compatibility is only supported for Operator Sandbox")
 			}
 			if !gateway.identifies(product.ID, release.Version) {
 				return fmt.Errorf("releases[%d].gateway_compatibility must identify this product/version's file with a matching SHA-256 URL", position)
 			}
 		}
 		if sample := release.GatewaySample; sample != nil {
-			if !product.UsesGatewaySample() {
+			if !product.UsesModelGateway() {
 				return errors.New("gateway_sample is only supported for Operator Sandbox")
 			}
 			if release.GatewayCompatibility == nil {

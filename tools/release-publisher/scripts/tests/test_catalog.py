@@ -69,9 +69,10 @@ class CatalogTests(unittest.TestCase):
         return result
 
     def gateway_file(self, seed="a"):
-        """A valid model gateway compatibility file for this product."""
-        tools = {"run_command": ["b" * 64, "c" * 64]} if self.product == "operator_sandbox" else {}
-        return json.dumps({"schema_version": 1, "prompts": [seed * 64], "tools": tools}).encode()
+        """A valid Operator Sandbox model gateway compatibility file."""
+        return json.dumps({"schema_version": 2, "modes": {
+            "attack-simulation": {"prompt": seed * 64, "tools": {"run_command": ["b" * 64, "c" * 64]}},
+            "live-qualification": {"prompt": "b" * 64, "tools": {"run_command": ["b" * 64]}}}}).encode()
 
     def gateway_sample(self, seed="a"):
         """A valid Operator Sandbox gateway sample: a chat completions request."""
@@ -199,18 +200,16 @@ class CatalogTests(unittest.TestCase):
 
     def test_gateway_compatibility_lifecycle(self):
         gateway_files = self.bucket / "docs/gateway-compatibility"
-        if self.product == "interceptor_sandbox":
+        if self.product != "operator_sandbox":
             self.publish(self.entry(), notes=None, gateway=self.gateway_file(), success=False)
             self.assertFalse(gateway_files.exists())
             self.assertFalse((self.bucket / self.key).exists())
             return
-        invalid = [b"", b"not json", b"[]", b'{"schema_version":1,"prompts":["' + b"a" * 64 + b'"]}',
-                   json.dumps({"schema_version": 2, "prompts": ["a" * 64], "tools": {}}).encode(),
-                   json.dumps({"schema_version": 1, "prompts": [], "tools": {}}).encode(),
-                   json.dumps({"schema_version": 1, "prompts": ["a" * 64, "a" * 64], "tools": {}}).encode(),
-                   json.dumps({"schema_version": 1, "prompts": ["A" * 64], "tools": {}}).encode(),
-                   json.dumps({"schema_version": 1, "prompts": ["a" * 64], "tools": {"x": ["b" * 64]}
-                               if self.product == "attack_harness" else {}}).encode(),
+        flat = json.dumps({"schema_version": 1, "prompts": ["a" * 64], "tools": {"x": ["b" * 64]}}).encode()
+        mode = lambda **fields: json.dumps({"schema_version": 2, "modes": {"code-review": fields}}).encode()
+        invalid = [b"", b"not json", b"[]", flat, json.dumps({"schema_version": 2, "modes": {}}).encode(),
+                   mode(prompt="A" * 64, tools={"x": ["b" * 64]}), mode(prompt="a" * 64, tools={}),
+                   mode(prompts=["a" * 64], tools={"x": ["b" * 64]}),
                    self.gateway_file()[:-1] + b', "pad": "' + b" " * (1 << 20) + b'"}']
         for body in invalid:
             self.publish(self.entry(), notes=None, gateway=body, success=False)
@@ -255,7 +254,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("gateway_compatibility", json.loads(self.get(self.key))["releases"][0])
 
     def test_gateway_compatibility_failures_do_not_publish_catalog(self):
-        if self.product == "interceptor_sandbox":
+        if self.product != "operator_sandbox":
             return
         body = self.gateway_file()
         digest = hashlib.sha256(body).hexdigest()
@@ -266,8 +265,7 @@ class CatalogTests(unittest.TestCase):
     def test_gateway_sample_lifecycle(self):
         gateway_files = self.bucket / "docs/gateway-compatibility"
         if self.product != "operator_sandbox":
-            gateway = None if self.product == "interceptor_sandbox" else self.gateway_file()
-            self.publish(self.entry(), notes=None, gateway=gateway, sample=self.gateway_sample(), success=False)
+            self.publish(self.entry(), notes=None, sample=self.gateway_sample(), success=False)
             self.assertFalse(gateway_files.exists())
             self.assertFalse((self.bucket / self.key).exists())
             return

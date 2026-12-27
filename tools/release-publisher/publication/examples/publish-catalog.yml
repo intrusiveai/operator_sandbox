@@ -12,7 +12,7 @@ on:
         required: false
         type: string
       gateway_compatibility_file:
-        description: Model gateway compatibility JSON path in this product checkout (Operator Sandbox and Attack Harness only)
+        description: Model gateway compatibility JSON path in this product checkout (Operator Sandbox only)
         required: false
         type: string
       gateway_sample_file:

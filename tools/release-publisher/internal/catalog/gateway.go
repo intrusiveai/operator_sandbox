@@ -4,18 +4,24 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
 // GatewayFileMaxBytes matches the model gateway's per-file fetch limit.
 const GatewayFileMaxBytes = 1 << 20
 
-// GatewayFile names a public, immutable, product-owned file the model gateway
-// reads for one release: its gateway_compatibility file (the prompt and tool
-// hashes it accepts) or, for Operator Sandbox, its gateway_sample (the request
-// the gateway's release checks send). Both live in the same folder; their
-// formats cannot coincide, so neither can take the other's URL.
+// gatewayCompatibilitySchema is the schema_version of a gateway compatibility file.
+const gatewayCompatibilitySchema = 2
+
+// GatewayFile names a public, immutable file the model gateway reads for one
+// Operator Sandbox release: its gateway_compatibility file (the prompt and tool
+// hashes it accepts) or its gateway_sample (the request the gateway's release
+// checks send). Both live in the same folder; their formats cannot coincide, so
+// neither can take the other's URL.
 type GatewayFile struct {
 	URL    string `json:"url"`
 	SHA256 string `json:"sha256"`
@@ -54,7 +60,7 @@ func ValidateGatewaySampleFile(product Product, raw []byte) error {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf("gateway sample: "+format, args...)
 	}
-	if !product.UsesGatewaySample() {
+	if !product.UsesModelGateway() {
 		return fail("%s publishes no gateway sample; only operator_sandbox does", product.ID)
 	}
 	if len(raw) > GatewayFileMaxBytes {
@@ -90,14 +96,18 @@ func ValidateGatewaySampleFile(product Product, raw []byte) error {
 	return nil
 }
 
-// ValidateGatewayCompatibilityFile checks the file produced by a product release
-// job: {"schema_version": 1, "prompts": [...], "tools": {...}}.
+// ValidateGatewayCompatibilityFile checks the file the Operator Sandbox release
+// job produces. It lists, for each mode and for the live-qualification probe,
+// the one prompt and the tools that go with it, so the gateway accepts a mode's
+// tools only beside that mode's prompt:
+//
+//	{"schema_version": 2, "modes": {"<mode>": {"prompt": "<sha256>", "tools": {"<name>": ["<sha256>"]}}}}
 func ValidateGatewayCompatibilityFile(product Product, raw []byte) error {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf("gateway compatibility file: "+format, args...)
 	}
-	if !product.UsesGatewayCompatibility() {
-		return fail("%s has no model gateway support", product.ID)
+	if !product.UsesModelGateway() {
+		return fail("%s publishes no gateway compatibility file; only operator_sandbox does", product.ID)
 	}
 	if len(raw) > GatewayFileMaxBytes {
 		return fail("%d bytes exceeds the %d-byte limit", len(raw), GatewayFileMaxBytes)
@@ -116,60 +126,90 @@ func ValidateGatewayCompatibilityFile(product Product, raw []byte) error {
 	if fields == nil {
 		return fail("must be a JSON object, not null")
 	}
-	keys := make([]string, 0, len(fields))
-	for key := range fields {
-		keys = append(keys, key)
+	version, present := fields["schema_version"]
+	if !present {
+		return fail("schema_version is missing; want %d", gatewayCompatibilitySchema)
 	}
-	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"prompts", "schema_version", "tools"}) {
-		return fail("keys must be exactly schema_version, prompts, and tools; got %q", keys)
+	var got int
+	if err := json.Unmarshal(version, &got); err != nil {
+		return fail("schema_version: %v", err)
 	}
-	field := func(name string, target any) error {
-		if err := json.Unmarshal(fields[name], target); err != nil {
-			return fail("%s: %v", name, err)
-		}
-		return nil
+	if got != gatewayCompatibilitySchema {
+		return fail("schema_version must be %d, got %d", gatewayCompatibilitySchema, got)
 	}
-	var schemaVersion int
-	if err := field("schema_version", &schemaVersion); err != nil {
-		return err
-	}
-	if schemaVersion != 1 {
-		return fail("schema_version must be 1, got %d", schemaVersion)
-	}
-	var prompts []string
-	if err := field("prompts", &prompts); err != nil {
-		return err
-	}
-	if err := validateHashList("prompts", prompts); err != nil {
+	if err := requireKeys(fields, "schema_version", "modes"); err != nil {
 		return fail("%v", err)
 	}
-	var tools map[string][]string
-	if err := field("tools", &tools); err != nil {
-		return err
+	var modes map[string]json.RawMessage
+	if err := json.Unmarshal(fields["modes"], &modes); err != nil {
+		return fail("modes: %v", err)
 	}
-	if tools == nil {
-		return fail("tools must be an object, not null")
+	if len(modes) == 0 {
+		return fail("modes must be an object naming at least one mode")
 	}
-	switch product.ID {
-	case "attack_harness":
-		if len(tools) != 0 {
-			return fail("tools must be {} for attack_harness, got %d tools", len(tools))
+	for _, name := range slices.Sorted(maps.Keys(modes)) {
+		at := fmt.Sprintf("modes[%q]", name)
+		if !modeNamePattern.MatchString(name) {
+			return fail("%s: mode names must be 1 to 64 lowercase letters, digits and hyphens, starting with a letter", at)
 		}
-	case "operator_sandbox":
-		if len(tools) == 0 {
-			return fail("tools must name at least one tool for operator_sandbox")
+		mode, err := objectWithKeys(modes[name], "prompt", "tools")
+		if err != nil {
+			return fail("%s: %v", at, err)
 		}
-	}
-	for name, hashes := range tools {
-		if name == "" {
-			return fail("tool names must be nonempty")
+		var prompt string
+		if err := json.Unmarshal(mode["prompt"], &prompt); err != nil || !sha256Pattern.MatchString(prompt) {
+			return fail("%s.prompt must be 64 lowercase hexadecimal characters, got %s", at, mode["prompt"])
 		}
-		if err := validateHashList(fmt.Sprintf("tools[%q]", name), hashes); err != nil {
+		tools, err := toolHashes(at+".tools", mode["tools"])
+		if err != nil {
 			return fail("%v", err)
+		}
+		if len(tools) == 0 {
+			return fail("%s.tools must name at least one tool", at)
 		}
 	}
 	return nil
+}
+
+var modeNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+
+// objectWithKeys decodes a JSON object that has exactly the given keys.
+func objectWithKeys(raw json.RawMessage, keys ...string) (map[string]json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, fmt.Errorf("must be a JSON object: %v", err)
+	}
+	if fields == nil {
+		return nil, fmt.Errorf("must be a JSON object, not null")
+	}
+	return fields, requireKeys(fields, keys...)
+}
+
+func requireKeys(fields map[string]json.RawMessage, keys ...string) error {
+	if got, want := slices.Sorted(maps.Keys(fields)), slices.Sorted(slices.Values(keys)); !slices.Equal(got, want) {
+		return fmt.Errorf("keys must be exactly %s; got %q", strings.Join(keys, ", "), got)
+	}
+	return nil
+}
+
+// toolHashes decodes a map from each tool name to the hashes of its forms.
+func toolHashes(name string, raw json.RawMessage) (map[string][]string, error) {
+	var tools map[string][]string
+	if err := json.Unmarshal(raw, &tools); err != nil {
+		return nil, fmt.Errorf("%s: %v", name, err)
+	}
+	if tools == nil {
+		return nil, fmt.Errorf("%s must be an object, not null", name)
+	}
+	for _, tool := range slices.Sorted(maps.Keys(tools)) {
+		if tool == "" {
+			return nil, fmt.Errorf("%s: tool names must be nonempty", name)
+		}
+		if err := validateHashList(fmt.Sprintf("%s[%q]", name, tool), tools[tool]); err != nil {
+			return nil, err
+		}
+	}
+	return tools, nil
 }
 
 func validateHashList(name string, hashes []string) error {

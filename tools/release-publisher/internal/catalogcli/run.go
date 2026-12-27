@@ -18,7 +18,7 @@ func Run(arguments []string) error {
 		product := set.String("product", "attack_harness", "catalog product")
 		entry := set.String("entry", "", "one product release entry")
 		notes := set.String("notes", "", "UTF-8 release notes file; required for release entries")
-		gateway := set.String("gateway-compatibility", "", "model gateway compatibility file (Operator and Attack Harness only)")
+		gateway := set.String("gateway-compatibility", "", "model gateway compatibility file (Operator only)")
 		sample := set.String("gateway-sample", "", "model gateway sample request (Operator only; requires --gateway-compatibility)")
 		output := set.String("output", "", "prepared entry output")
 		if err := set.Parse(arguments[2:]); err != nil {
