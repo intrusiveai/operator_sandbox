@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"syscall"
 	"time"
@@ -156,20 +157,16 @@ func (d *spool) pump(s *Session, now time.Time) error {
 }
 
 func (d *spool) acknowledge(s *Session, now time.Time) error {
-	for _, i := range []int{2, 0} {
-		if len(d.outstanding[i]) > 0 && !now.Before(d.outstanding[i][0].deadline) {
-			return ErrDeadline
-		}
+	if d.expired(now) {
+		return ErrDeadline
 	}
 	raw, err := readRegular(d.roots[3], "consumed.json", contracts.SpoolAckLimit)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	if err == nil {
-		for _, i := range []int{2, 0} {
-			if len(d.outstanding[i]) > 0 && !s.now().Before(d.outstanding[i][0].deadline) {
-				return ErrDeadline
-			}
+		if d.expired(s.now()) {
+			return ErrDeadline
 		}
 		if err := s.state.ApplyAck(raw); err != nil {
 			return ErrProtocol
@@ -193,11 +190,14 @@ func (d *spool) acknowledge(s *Session, now time.Time) error {
 			d.outstanding[i][0] = message{}
 			d.outstanding[i] = d.outstanding[i][1:]
 		}
-		if len(d.outstanding[i]) > 0 && !now.Before(d.outstanding[i][0].deadline) {
-			return ErrDeadline
-		}
 	}
 	return nil
+}
+
+// expired reports whether a published message has waited too long for its ACK.
+func (d *spool) expired(now time.Time) bool {
+	late := func(m message) bool { return !now.Before(m.deadline) }
+	return slices.ContainsFunc(d.outstanding[2], late) || slices.ContainsFunc(d.outstanding[0], late)
 }
 
 func (d *spool) send(s *Session, i int, now time.Time) error {
@@ -222,7 +222,12 @@ func (d *spool) send(s *Session, i int, now time.Time) error {
 	if err := s.published(i, now); err != nil {
 		return err
 	}
-	d.outstanding[i] = append(d.outstanding[i], message{seq: m.seq, deadline: s.bound(s.now())})
+	deadline := s.bound(s.now())
+	if s.phase == "bootstrap" {
+		// The guest may still be starting, so only the startup limit applies.
+		deadline = s.phaseDeadline
+	}
+	d.outstanding[i] = append(d.outstanding[i], message{seq: m.seq, deadline: deadline})
 	return nil
 }
 
