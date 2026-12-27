@@ -203,7 +203,7 @@ func TestStoppedImageInspection(t *testing.T) {
 			if (err == nil) != success {
 				t.Fatalf("mode=%s err=%v", mode, err)
 			}
-			if success && (len(result.Files) != 5 || !result.Removed || copies != 5) {
+			if success && (len(result.Files) != len(releasePaths) || !result.Removed || copies != len(releasePaths)) {
 				t.Fatal(result, copies)
 			}
 			if !success && len(result.Files) != 0 {

@@ -29,7 +29,7 @@ file of at most 64 KiB. Its fields are:
 | `platform` | `linux/amd64` or `linux/arm64`, matching the image |
 
 Duplicate or additional fields are rejected. The compatibility file must agree
-with `engine-manifest.json` and the actual embedded contract, prompt, skill-loader
+with `engine-manifest.json` and the actual embedded contract, skill-loader
 and tool-catalog bytes. It must not include its own digest or an image digest.
 Operator independently pins the local Docker identity and reads the files through
 a non-running inspection container. No publisher verification, registry access

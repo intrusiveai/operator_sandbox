@@ -44,11 +44,11 @@ func launchConfig(t *testing.T, target *preparation.Target, codec string, hostPl
 		}
 		tools[id] = raw
 	}
-	files := embeddedInspector{imagerelease.CompatibilityPath: image.Release.Bytes(), imagerelease.PromptPath: []byte("Conduct only authorized experiments.\n"), imagerelease.LoaderPath: []byte("# Test loader fixture, never executed.\n"), imagerelease.ToolCatalogPath: encode(map[string]any{"api_version": "operator.dev/model-tool-catalog/v1alpha1", "codecs": tools})}
+	files := embeddedInspector{imagerelease.CompatibilityPath: image.Release.Bytes(), imagerelease.LoaderPath: []byte("# Test loader fixture, never executed.\n"), imagerelease.ToolCatalogPath: encode(map[string]any{"api_version": "operator.dev/model-tool-catalog/v1alpha1", "codecs": tools})}
 	descriptor := func(path string) map[string]any {
 		return map[string]any{"size_bytes": len(files[path]), "digest": contracts.RawDigest(files[path])}
 	}
-	files[imagerelease.ManifestPath] = encode(map[string]any{"api_version": "operator.dev/engine-manifest/v1alpha1", "contract": h.Contract, "runtime_profile": h.RuntimeProfile, "platform": image.Image.ImagePlatform, "entrypoint": []string{"/usr/bin/python3", "-I", "-S", "-B", "/opt/operator/engine/bootstrap.py"}, "transports": []string{"fifo", "spool"}, "prompt": descriptor(imagerelease.PromptPath), "skill_loader": descriptor(imagerelease.LoaderPath), "tool_catalog": descriptor(imagerelease.ToolCatalogPath)})
+	files[imagerelease.ManifestPath] = encode(map[string]any{"api_version": "operator.dev/engine-manifest/v1alpha1", "contract": h.Contract, "runtime_profile": h.RuntimeProfile, "platform": image.Image.ImagePlatform, "entrypoint": []string{"/usr/bin/python3", "-I", "-S", "-B", "/opt/operator/engine/bootstrap.py"}, "transports": []string{"fifo", "spool"}, "skill_loader": descriptor(imagerelease.LoaderPath), "tool_catalog": descriptor(imagerelease.ToolCatalogPath)})
 	embedded, _, err := imagerelease.InspectEmbedded(context.Background(), files, image.Image, h, p)
 	if err != nil {
 		t.Fatal(err)

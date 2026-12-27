@@ -10,8 +10,9 @@ the [release contract lock](release/contract-lock.json).
 ## 1. Decisions
 
 - One prebuilt OCI image contains CPython, the product-owned `operator-native`
-  package, its exact runtime dependencies, codecs, tool catalog, skill loader,
-  default prompt and a small native confinement component if required.
+  package, its exact runtime dependencies, codecs, tool catalog, skill loader
+  and a small native confinement component if required. Operator owns the system
+  prompts and sends the selected one with each launch.
 - A host-controlled launcher starts one nonroot Python process. No privileged
   `operator-guestd`, init system, coding CLI, shell or network relay runs inside.
 - Four logical channels carry typed requests/results: named FIFOs on Linux hosts,
@@ -92,7 +93,6 @@ Embedded compatibility record, immutable image metadata and installed host polic
 | Image | Platform-selected Docker image ID, native platform and separately verified immutable lookup reference; registry index/manifest inventory when available; source/build provenance and SBOM. |
 | Python | Interpreter version/ABI, standard library/native dependencies and exact application installation layout. |
 | Harness | Source revision, package digest, fixed bootstrap entrypoint, model codec set, tool catalog, skill loader and conclusion schema. |
-| Guidance | Embedded default prompt exact bytes, digest, size and media type. |
 | Confinement | Startup/live syscall profiles, Docker mounts/permissions, native seccomp component and resource contract; no mandatory additional filesystem policy. |
 | Integration | Exact `operator-contracts` package version/content digest, offline catalog/operation registry, pipe/input/skill schema identities, compatible host launcher/transport and shared Go/Python qualification fixture identities. |
 
@@ -115,7 +115,6 @@ image and exact embedded compatibility bytes. The guest has no registry or relea
 /opt/operator/engine/bootstrap.py        fixed release-owned startup code
 /opt/operator/engine/lib/                 application and pinned dependencies
 /opt/operator/engine/share/
-  default-system-prompt.txt
   engine-manifest.json
   tool-catalog.json
   schemas/

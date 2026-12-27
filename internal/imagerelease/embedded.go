@@ -15,7 +15,6 @@ import (
 )
 
 const ManifestPath = "/opt/operator/engine/share/engine-manifest.json"
-const PromptPath = "/opt/operator/engine/share/default-system-prompt.txt"
 const LoaderPath = "/opt/operator/engine/lib/attack_harness/skill_loader.py"
 const ToolCatalogPath = "/opt/operator/engine/share/tool-catalog.json"
 
@@ -33,7 +32,6 @@ type embeddedManifest struct {
 	Platform       string                    `json:"platform"`
 	Entrypoint     []string                  `json:"entrypoint"`
 	Transports     []string                  `json:"transports"`
-	Prompt         fileIdentity              `json:"prompt"`
 	SkillLoader    fileIdentity              `json:"skill_loader"`
 	ToolCatalog    fileIdentity              `json:"tool_catalog"`
 }
@@ -55,7 +53,6 @@ func (e *Embedded) Matches(p Prepared) bool {
 		e.image.ImagePlatform == p.Image.ImagePlatform
 }
 func (e *Embedded) Compatibility() Compatibility { return e.release }
-func (e *Embedded) DefaultPrompt() []byte        { return bytes.Clone(e.files[PromptPath]) }
 func (e *Embedded) LoaderDigest() string         { return e.manifest.SkillLoader.Digest }
 func (e *Embedded) ManifestBytes() []byte        { return bytes.Clone(e.files[ManifestPath]) }
 func (e *Embedded) Files() map[string][]byte {
@@ -91,7 +88,7 @@ func InspectEmbedded(ctx context.Context, reader FileInspector, image dockercont
 	if err := ctx.Err(); err != nil {
 		return nil, inspection, err
 	}
-	if !inspection.Removed || !digestPattern.MatchString("sha256:"+inspection.ContainerID) || inspection.Endpoint != image.Endpoint || inspection.DaemonID != image.DaemonID || len(inspection.Files) != 5 {
+	if !inspection.Removed || !digestPattern.MatchString("sha256:"+inspection.ContainerID) || inspection.Endpoint != image.Endpoint || inspection.DaemonID != image.DaemonID || len(inspection.Files) != 4 {
 		return nil, inspection, ErrEmbedded
 	}
 	compatibility, err := Validate(inspection.Files[CompatibilityPath], image.ImageID, h)
@@ -112,13 +109,13 @@ func parseEmbedded(files map[string][]byte, platform string, h Requirements, p *
 	if strict(files[ManifestPath], &manifest, ResponseLimit) != nil || manifest.APIVersion != "operator.dev/engine-manifest/v1alpha1" || manifest.Contract != h.Contract || manifest.Platform != platform || manifest.RuntimeProfile != h.RuntimeProfile || !reflect.DeepEqual(manifest.Entrypoint, []string{"/usr/bin/python3", "-I", "-S", "-B", "/opt/operator/engine/bootstrap.py"}) || !reflect.DeepEqual(manifest.Transports, []string{"fifo", "spool"}) {
 		return nil, ErrEmbedded
 	}
-	for file, expected := range map[string]fileIdentity{PromptPath: manifest.Prompt, LoaderPath: manifest.SkillLoader, ToolCatalogPath: manifest.ToolCatalog} {
+	for file, expected := range map[string]fileIdentity{LoaderPath: manifest.SkillLoader, ToolCatalogPath: manifest.ToolCatalog} {
 		raw := files[file]
 		if expected.Size < 1 || expected.Size > 1<<20 || len(raw) != expected.Size || contracts.RawDigest(raw) != expected.Digest {
 			return nil, ErrEmbedded
 		}
 	}
-	if contracts.ValidatePrompt(files[PromptPath]) != nil || !utf8.Valid(files[LoaderPath]) || bytes.ContainsRune(files[LoaderPath], 0) {
+	if !utf8.Valid(files[LoaderPath]) || bytes.ContainsRune(files[LoaderPath], 0) {
 		return nil, ErrEmbedded
 	}
 	var catalog struct {
@@ -143,7 +140,7 @@ func parseEmbedded(files map[string][]byte, platform string, h Requirements, p *
 		}
 	}
 	result := &Embedded{manifest: manifest, files: map[string][]byte{}}
-	for _, name := range []string{CompatibilityPath, ManifestPath, PromptPath, LoaderPath, ToolCatalogPath} {
+	for _, name := range []string{CompatibilityPath, ManifestPath, LoaderPath, ToolCatalogPath} {
 		result.files[name] = bytes.Clone(files[name])
 	}
 	return result, nil

@@ -107,9 +107,11 @@ The required fixed paths are:
 | --- | --- |
 | `/opt/operator/engine/share/compatibility.json` | Closed compatibility record below, at most 64 KiB. |
 | `/opt/operator/engine/share/engine-manifest.json` | Closed manifest below, at most 64 KiB. |
-| `/opt/operator/engine/share/default-system-prompt.txt` | Exact default prompt satisfying the shared prompt contract. |
 | `/opt/operator/engine/lib/attack_harness/skill_loader.py` | Fixed loader implementation; its raw digest binds SkillSetManifest. |
 | `/opt/operator/engine/share/tool-catalog.json` | Shared package's complete native tool projections. |
+
+The image MUST NOT contain a system prompt: Operator owns the prompt of every
+[campaign mode](../docs/MODES.md) and sends it as a launch input.
 
 Docker archive output MUST be bounded to 1 MiB plus 64 KiB of framing per file.
 The host MUST decode it in memory and accept exactly one regular file bearing the
@@ -127,11 +129,11 @@ cleanup MUST have its own five-second deadline after cancellation/failure.
 - `platform`: the pinned image's `linux/amd64` or `linux/arm64`.
 - `entrypoint`: `['/usr/bin/python3', '-I', '-S', '-B', '/opt/operator/engine/bootstrap.py']` as a JSON array of strings.
 - `transports`: `['fifo', 'spool']` in this order.
-- `prompt`, `skill_loader`, `tool_catalog`: each a closed object containing
+- `skill_loader`, `tool_catalog`: each a closed object containing
   `size_bytes` and `digest`, the actual file length and raw SHA-256 digest.
 
 The host MUST reject missing/extra fields, duplicate JSON keys, identity mismatch,
-changed file bytes, invalid prompt bytes or a loader containing invalid UTF-8/NUL.
+changed file bytes or a loader containing invalid UTF-8/NUL.
 The full pinned image ID binds this manifest; the manifest MUST NOT contain its
 own image ID.
 

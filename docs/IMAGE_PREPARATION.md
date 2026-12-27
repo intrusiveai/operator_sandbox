@@ -70,7 +70,7 @@ The image MUST include `/opt/operator/engine/share/compatibility.json`, followin
 exact AsyncAPI contract version/hash, runtime profile,
 and native Linux image platform MUST match the installed host. The compatibility
 record MUST omit its own image digest. The image pin binds it independently.
-The manifest, prompt, loader and complete native tool catalog MUST still satisfy
+The manifest, loader and complete native tool catalog MUST still satisfy
 the existing embedded metadata checks. No alternate startup command, mount or
 security policy may come from the image metadata.
 
