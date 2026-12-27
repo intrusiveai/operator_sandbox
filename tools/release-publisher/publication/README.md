@@ -24,8 +24,8 @@ them. The publisher verifies notes in S3 and publicly before publishing the cata
 
 ## Model gateway compatibility
 
-Operator Sandbox and Attack Harness may attach the file the hosted model gateway
-uses to recognize their releases. Use
+Operator Sandbox may attach the file the hosted model gateway uses to recognize its
+releases. Use
 [publishing model gateway compatibility files](../docs/gateway-compatibility.md) for the
 file format, `catalog prepare --gateway-compatibility`, the shell script's fourth
 argument (pass `''` as the third when there are no notes), and the
@@ -36,7 +36,7 @@ Every Operator Sandbox release also publishes its gateway sample, the request bo
 of its live-qualification probe, which the gateway's release checks send. Submit it
 with `catalog prepare --gateway-sample`, as the shell script's fifth argument, or as
 the `gateway_sample_file` workflow input, always together with the compatibility
-file. Attack Harness and Interceptor Sandbox publish no sample.
+file. Attack Harness and Interceptor Sandbox publish neither file.
 
 ## Dependencies and offline verification
 
@@ -76,7 +76,7 @@ Assume the configured role with audience `sts.amazonaws.com`, then:
 bash scripts/publish-catalog.sh /absolute/path/release-index-entry.json operator_sandbox \
   /absolute/path/release-notes.md /absolute/path/gateway-compatibility.json /absolute/path/gateway-sample.json
 # Or interceptor_sandbox / attack_harness, matching this repository.
-# Interceptor never passes the fourth argument; only Operator Sandbox passes the fifth.
+# Only Operator Sandbox passes the fourth and fifth arguments.
 ```
 
 Generate the entry from actual published artifacts:

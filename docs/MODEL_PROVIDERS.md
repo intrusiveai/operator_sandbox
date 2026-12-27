@@ -192,17 +192,19 @@ projection, prompt policy and codec as campaigns and the probe, writes the same
 bytes every time for the same release, and refuses to replace an existing file.
 
 - `operatorctl release gateway-compatibility --output FILE` writes the release's
-  compatibility file: the SHA-256 of the `qualify --live` probe's prompt and of
-  every [mode's](MODES.md) prompt and, for each tool, the SHA-256 of its RFC 8785
-  canonical JSON for every form it can take (one per mode and, in attack
-  simulations, per set of injection surfaces, the empty set included, plus the
-  probe's tools).
+  compatibility file, `schema_version` 2. Its `modes` object has one entry for every
+  [mode](MODES.md) and one named `live-qualification` for the `qualify --live` probe,
+  so the gateway can accept a mode's tools only beside that mode's prompt. An entry
+  holds the SHA-256 of the mode's `prompt` and, under `tools`, the SHA-256 of each
+  tool's RFC 8785 canonical JSON for every form it takes in that mode: one, except
+  that `attempt_execute` in attack simulations has one per set of injection surfaces,
+  the empty set included.
 - `operatorctl release gateway-sample --output FILE` writes the release's gateway
   sample: the first request `qualify --live` sends with the gateway's documented
   profile, byte for byte, asking for the profile's full 32768 completion tokens. A
   probe plan that asks for fewer differs only in that number. The compatibility
-  file lists the sample's prompt and tools, so the gateway accepts it without any
-  Attack Harness release.
+  file lists the sample's prompt and tools under `live-qualification`, so the
+  gateway accepts it without any Attack Harness release.
 - `operatorctl release gateway-campaign-sample --harness-version VERSION
   --output FILE` writes an attack simulation's first request for the gateway's
   unit tests.

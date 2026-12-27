@@ -250,8 +250,11 @@ class GatewayFilesTest(unittest.TestCase):
             direct.append(output.read_bytes())
         self.assertEqual(list(candidate), direct)
         compatibility, sample = (json.loads(body) for body in candidate)
-        self.assertEqual(sorted(compatibility), ["prompts", "schema_version", "tools"])
-        self.assertIn("attempt_execute", compatibility["tools"])
+        self.assertEqual(compatibility["schema_version"], 2)
+        self.assertEqual(sorted(compatibility["modes"]), ["artifact-generation", "attack-simulation", "code-review",
+                                                          "live-qualification", "pqc-testing"])
+        self.assertIn("attempt_execute", compatibility["modes"]["attack-simulation"]["tools"])
+        self.assertNotIn("attempt_execute", compatibility["modes"]["code-review"]["tools"])
         self.assertEqual(sample["messages"][0]["role"], "system")
         self.assertIn("snapshot_list", [tool["function"]["name"] for tool in sample["tools"]])
 
