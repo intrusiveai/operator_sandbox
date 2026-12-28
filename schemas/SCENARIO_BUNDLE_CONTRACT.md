@@ -91,7 +91,9 @@ Each scenario has required:
 - `stopping_guidance` (string).
 
 Optional `artifact_refs` names supporting descriptors; optional `metadata` uses
-the same bounded provenance-entry shape as the bundle. Action refs use the public
+the same bounded provenance-entry shape as the bundle. Operator marks a scenario that it
+added for a review finding with the namespace `operator.dev/review`, the review as `key`
+and the finding's ID as `value`. Action refs use the public
 `action:` namespace and are optional suggestions. Unknown/unavailable suggestions
 produce gaps; they become admission requirements only when separately declared in
 `required_capability_refs`. Descriptive metadata remains extensible within its
@@ -117,7 +119,9 @@ optional `accepted_key_exchanges` and `accepted_certificate_algorithms` (algorit
 from the target's capability export) and optional `not_tested`, a list of `interface` and
 `reason`. Without accepted key exchanges, every algorithm whose class is `pq` or
 `pq_hybrid` is accepted. Without accepted certificate algorithms, certificates are
-reported but not judged.
+reported but not judged. An `interface` in `not_tested` that starts with `connection:`
+names a connection that a cryptography review found in the source and that the environment
+does not have.
 
 Every scenario then has its own `pqc` object with required `interface` (one service, or
 one of the application's listeners), `requirement` (`compatible` or `enforced`) and
@@ -180,6 +184,7 @@ live-target pin. Without `capability_projection_digest`, admission checks the li
 logical target and explicit dependencies under current policy. Unrelated capability
 changes do not reject the bundle. When supplied, the projection digest must match
 both the authoring and current static projection: this is opt-in exact matching.
+Bundles that Operator creates always have it.
 Exclude volatile session, worker, revision, readiness and remaining budgets from
 static identity. Record authoring and accepted live bindings separately; Attack Harness uses
 the live execution projection with the unchanged bundle. A healthy restore uses

@@ -62,6 +62,9 @@ Blueprint directory; no environment scripts or configuration are executed.
 Alternatively, submission MUST accept `--target-profile FILE --capabilities FILE`.
 `--environment` MUST be exclusive with both explicit selectors. Plain
 `--capabilities FILE` MUST continue to use the installed target profile at preparation.
+Without `--environment` and `--capabilities`, submission MUST read `capabilities.json` and
+its companion from the bundle's own directory, where Operator writes them for every
+bundle it creates. If they are missing, it MUST say so and name both options.
 An explicitly selected profile MUST match the bundle target ID. Submission MUST
 retain its absolute file path and canonical digest in `run.json`; validation MUST
 recheck that private file and digest. Campaign preparation MUST use this selection
@@ -69,6 +72,7 @@ and bind it into the immutable start-input fingerprint. Changed profiles MUST
 require a new submission. Bundle fields MUST NOT select profile paths.
 
 ```sh
+# Needed only for a bundle that Operator did not create.
 # First create the native file using Interceptor's read-only capabilities command.
 interceptor capabilities --environment ./interceptor-environment > ./native.json
 operatorctl capabilities export --config /absolute/config.yaml \

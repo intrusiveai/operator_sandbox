@@ -44,7 +44,7 @@ func summarized(t *testing.T) (*source.Copy, modes.Material) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	described, err := modes.ArchitectureMaterial(summary.Files[0].Content, copied)
+	described, err := modes.ReviewMaterial("architecture", summary.Files[0].Content, copied)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func savedBlueprint(t *testing.T, root string) *modes.Work {
 // blueprintFiles is Operator's worked example with an account of the one dependency.
 func blueprintFiles(t *testing.T) map[string]string {
 	t.Helper()
-	out := map[string]string{"dependencies.json": `{"dependencies":[{"id":"orders","result":"unresolved","effect":"Its replies are not in the source."}]}`}
+	out := map[string]string{"dependencies.json": `{"interfaces":[],"dependencies":[{"id":"orders","result":"unresolved","effect":"Its replies are not in the source."}]}`}
 	root := os.DirFS("../modes/guides/blueprint")
 	err := fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {

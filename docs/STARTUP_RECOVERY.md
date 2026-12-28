@@ -136,6 +136,9 @@ A previously attempted stop MUST NOT be resent. Already stopped status may confi
 stopping, but MUST NOT imply injection cleanup or evidence collection succeeded.
 Remote unavailability or changed identity MUST be reported as unconfirmed; no
 fallback target or current configuration may substitute for the saved binding.
+An unreachable Interceptor MUST NOT block new work and MUST leave the pass
+unclaimed, so that a later start that reaches it can still close the old session.
+An incompatible Interceptor contract still blocks startup.
 
 Recovery MUST preserve the original journal and write separate private audit files:
 

@@ -19,9 +19,9 @@ const (
 	// defaultLevel is Interceptor's own level for an interface that declares none.
 	defaultLevel = "interceptor-default"
 	newest       = "TLS1.3"
-	// mainInterface is the application's own HTTPS listener. It is tested by
+	// MainInterface is the application's own HTTPS listener. It is tested by
 	// invoking an operation; other listeners are probed.
-	mainInterface = "interface"
+	MainInterface = "interface"
 )
 
 var ErrBundle = diagnostictext.New("the scenario bundle cannot run a post-quantum cryptography test")
@@ -67,6 +67,7 @@ type Interface struct {
 // Environment is what the public capability document says about encryption.
 type Environment struct {
 	Interfaces   []Interface
+	target       map[string]string
 	invocable    bool // some operation has an input contract
 	levels       []Level
 	keyExchanges []Algorithm
@@ -76,7 +77,12 @@ type Environment struct {
 // Read takes the public capability document, which the Harness also receives.
 func Read(public []byte) (*Environment, error) {
 	var document struct {
+		Source struct {
+			Digest string `json:"capability_source_digest"`
+		} `json:"source"`
+		Digest       string `json:"capability_projection_digest"`
 		Capabilities struct {
+			Target   string `json:"target_id"`
 			Services []struct {
 				ID         string     `json:"service_id"`
 				Encryption *Interface `json:"encryption"`
@@ -100,7 +106,7 @@ func Read(public []byte) (*Environment, error) {
 		return nil, diagnostictext.New("The public capability document could not be read.")
 	}
 	v := document.Capabilities
-	e := &Environment{levels: v.Levels, keyExchanges: v.Algorithms.KeyExchanges, certificates: v.Algorithms.Certificates}
+	e := &Environment{target: map[string]string{"target_id": v.Target, "capability_source_digest": document.Source.Digest, "capability_projection_digest": document.Digest}, levels: v.Levels, keyExchanges: v.Algorithms.KeyExchanges, certificates: v.Algorithms.Certificates}
 	for _, operation := range v.Operations {
 		e.invocable = e.invocable || operation.Status == "described"
 	}
@@ -268,7 +274,7 @@ func (e *Environment) Check(p Plan) error {
 		if !i.Testable() {
 			return problem("%s: the environment declares no encryption levels for it", where)
 		}
-		if !e.invocable && (!i.Listener || i.ID == mainInterface) {
+		if !e.invocable && (!i.Listener || i.ID == MainInterface) {
 			return problem("%s: no operation has an input contract, so nothing can make the application connect", where)
 		}
 		for _, level := range s.Test.Levels {

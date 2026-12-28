@@ -1,7 +1,8 @@
 //go:build linux || darwin
 
 // Package interceptorcli runs the installed Interceptor program to check an
-// environment blueprint. It starts no session and calls no Interceptor API.
+// environment blueprint and to describe what it offers. It starts no session and
+// calls no Interceptor API.
 package interceptorcli
 
 import (
@@ -106,6 +107,76 @@ type Report struct {
 	Problems string
 	Assets   []string // Every path the blueprint uses, folders included.
 	Warnings []string
+}
+
+// Manifest returns the capability manifest of the blueprint in a directory.
+// Interceptor describes only a sealed environment, so a private copy is sealed and
+// the directory stays as it is.
+func (p *Program) Manifest(ctx context.Context, directory string) (manifest []byte, err error) {
+	report, err := p.Validate(ctx, directory)
+	if err != nil {
+		return nil, err
+	}
+	if report.Problems != "" {
+		return nil, fmt.Errorf("Interceptor does not accept the blueprint: %s", report.Problems)
+	}
+	sealed, err := os.MkdirTemp("", "operator-manifest-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(sealed)) }()
+	for _, name := range append([]string{blueprintFile}, report.Assets...) {
+		if err = copyAsset(directory, sealed, name); err != nil {
+			return nil, err
+		}
+	}
+	if _, problems, err := p.run(ctx, "environment", "seal", sealed); err != nil {
+		return nil, fmt.Errorf("%w: it could not seal a copy of the blueprint: %w: %s", ErrProgram, err, strings.TrimSpace(problems))
+	}
+	out, problems, err := p.run(ctx, "capabilities", "--environment", sealed)
+	if err != nil {
+		return nil, fmt.Errorf("%w: it could not describe the blueprint: %w: %s", ErrProgram, err, strings.TrimSpace(problems))
+	}
+	return []byte(out), nil
+}
+
+const blueprintFile = "environment.yaml"
+
+// copyAsset copies one file, folder or link, with the permissions that Interceptor
+// seals. A folder's content is listed separately.
+func copyAsset(from, to, name string) error {
+	source, target := filepath.Join(from, name), filepath.Join(to, name)
+	if !filepath.IsLocal(name) {
+		return fmt.Errorf("%w: it names an asset outside the blueprint", ErrProgram)
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+		return err
+	}
+	info, err := os.Lstat(source)
+	if err != nil {
+		return err
+	}
+	switch mode := info.Mode(); {
+	case mode.IsDir():
+		if err = os.MkdirAll(target, 0700); err != nil {
+			return err
+		}
+		return os.Chmod(target, mode.Perm()|0700)
+	case mode&os.ModeSymlink != 0:
+		link, err := os.Readlink(source)
+		if err != nil {
+			return err
+		}
+		return os.Symlink(link, target)
+	}
+	raw, err := os.ReadFile(source)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile(target, raw, 0600); err != nil {
+		return err
+	}
+	return os.Chmod(target, info.Mode().Perm())
 }
 
 // Validate checks the blueprint in a directory.

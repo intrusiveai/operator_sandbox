@@ -24,7 +24,7 @@ func pqcEvidence(t *testing.T, conclusion string) *pqcFacts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, _, err := pqc.Create(wanted, public, "pqc-reference", "sha256:"+strings.Repeat("a", 64))
+	bundle, _, err := pqc.Create(wanted, public, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

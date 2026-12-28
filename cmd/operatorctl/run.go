@@ -36,7 +36,7 @@ func combinedRunWith(ctx context.Context, args []string, stdout, stderr io.Write
 	f := flag.NewFlagSet("run", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	config := f.String("config", defaults.ConfigFile, "private installation configuration")
-	bundle := f.String("bundle", "", "ScenarioBundle JSON")
+	bundle := f.String("bundle", "", "ScenarioBundle JSON; the capabilities it was made for are read from the same directory unless named")
 	artifacts := f.String("artifacts", "", "bundle artifact directory")
 	output := f.String("output", "", "new or identical submitted run directory")
 	service := f.Bool("service", false, "run independently under the OS service manager")
@@ -52,7 +52,7 @@ func combinedRunWith(ctx context.Context, args []string, stdout, stderr io.Write
 	f.Var(&appends, "system-prompt-append", "prompt extension (repeatable)")
 	var selection targetFlags
 	selection.bind(f)
-	if f.Parse(args) != nil || f.NArg() != 0 || *config == "" || *bundle == "" || *output == "" || !selection.valid() || (selection.capabilities == "" && selection.environment == "") || (*prompt != "" && len(appends) > 0) || (*skillSet != "" && len(skills) > 0) || len(skills) > 16 || len(appends) > 16 || *timeout <= 0 || *timeout > 10*time.Minute || *waitTimeout <= 0 || *waitTimeout > 24*time.Hour {
+	if f.Parse(args) != nil || f.NArg() != 0 || *config == "" || *bundle == "" || *output == "" || !selection.valid() || (*prompt != "" && len(appends) > 0) || (*skillSet != "" && len(skills) > 0) || len(skills) > 16 || len(appends) > 16 || *timeout <= 0 || *timeout > 10*time.Minute || *waitTimeout <= 0 || *waitTimeout > 24*time.Hour {
 		return 2
 	}
 	empty := false

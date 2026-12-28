@@ -163,8 +163,9 @@ switch is a finished attempt. Its row MUST say that the invocation failed and wh
 from the published handshake record or the native turn error, and MUST NOT call the
 attempt a failure.
 Unattempted scenario/objective IDs and operation IDs MUST be explicit. Injection
-route entries MUST bind canonical policy-route digests and surface names, with
-`not-attempted` or `arm-attempted` state derived from retained native step dispatch;
+route entries MUST bind canonical policy-route digests and surface names; when the
+target profile lists no routes, only the injections that were used are listed. They carry
+a `not-attempted` or `arm-attempted` state derived from retained native step dispatch;
 arming MUST NOT be called observed injection delivery.
 
 Usage fields MUST retain the highest recorded cumulative counters across revisions

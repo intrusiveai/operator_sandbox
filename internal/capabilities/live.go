@@ -22,6 +22,10 @@ type Live struct {
 
 func (l *Live) Export() *Export { return l.export }
 
+// Planned stands for an environment that is not running yet, as its manifest describes
+// it. Check then finds what a launch would refuse; nothing can be dispatched to it.
+func Planned(e *Export) *Live { return &Live{export: e} }
+
 // BindLive ties verified capabilities to independently obtained attach/status
 // results and the caller's pinned process instance. Worker IDs remain attribution.
 func BindLive(catalog *contracts.Catalog, a interceptor.Attachment, s interceptor.Status, expectedInstance, targetID string) (*Live, error) {

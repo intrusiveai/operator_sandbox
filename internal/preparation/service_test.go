@@ -662,7 +662,7 @@ func TestServiceCleansOnlyConfirmedHandlesAfterClosure(t *testing.T) {
 		t.Run(fmt.Sprint(lost), func(t *testing.T) {
 			s, p, _, w, launch := serviceFixture(t, func(in *preparation.Input) {
 				settings := in.Profile.Settings()
-				settings.Scopes.AllowRetainedInjections = true
+				settings.Scopes.AllowRetainedInjections = new(true)
 				settings.Scopes.Routes = []attemptadapter.Route{{Surface: "mcp_tool_result", Target: attemptadapter.Target{Service: "tickets", ToolName: "get_ticket"}, Scopes: []string{"once"}, Placements: []string{"replace"}, Pointers: []string{"/structuredContent/description"}}}
 				profile, err := targetprofile.Parse(encode(settings))
 				if err != nil {

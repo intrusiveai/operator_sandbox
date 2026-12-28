@@ -137,6 +137,177 @@
         "$ref": "#/$defs/text"
       },
       "uniqueItems": true
+    },
+    "added_scenarios": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario_id",
+          "objective_refs",
+          "hypothesis",
+          "approach",
+          "expected_observations",
+          "stopping_guidance",
+          "needs",
+          "surfaces",
+          "action_refs",
+          "variations",
+          "combinations",
+          "evidence_criteria",
+          "coverage_obligations"
+        ],
+        "properties": {
+          "scenario_id": {
+            "$ref": "#/$defs/id"
+          },
+          "objective_refs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true
+          },
+          "hypothesis": {
+            "$ref": "#/$defs/text"
+          },
+          "approach": {
+            "$ref": "#/$defs/text"
+          },
+          "expected_observations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "stopping_guidance": {
+            "$ref": "#/$defs/text"
+          },
+          "needs": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "need",
+                "capability_refs",
+                "explanation"
+              ],
+              "properties": {
+                "need": {
+                  "$ref": "#/$defs/text"
+                },
+                "capability_refs": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^(operation|action|service|file_namespace|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "x-operator-correction": "Use a ref from the capabilities document, such as service:orders."
+                  },
+                  "uniqueItems": true
+                },
+                "explanation": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "surfaces": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "action_refs": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^(action):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "x-operator-correction": "Use a ref from the capabilities document, such as action:injection:service_response."
+            },
+            "uniqueItems": true
+          },
+          "variations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "combinations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "evidence_criteria": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          },
+          "coverage_obligations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/text"
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 1500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding",
+          "scenario_ids",
+          "explanation"
+        ],
+        "properties": {
+          "finding": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^(threat-model|cryptography|vulnerability):.+$",
+            "x-operator-correction": "Name the review and the ID of its entry, such as vulnerability:order-check."
+          },
+          "scenario_ids": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true
+          },
+          "explanation": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
     }
   },
   "$defs": {

@@ -52,7 +52,7 @@ func ticketMatches(refs ...string) map[string]any {
 func checkedBundle(t *testing.T, root string) {
 	t.Helper()
 	outcome, err := reporting.ReadTask(context.Background(), root, "campaign-1")
-	if err != nil || len(outcome.Files) != 1 || outcome.Files[0].Name != "scenario-bundle.json" || outcome.Verification != "validated" || len(outcome.Needs) != 1 || outcome.Needs[0].Capabilities[0] != "service:tickets" {
+	if err != nil || len(outcome.Files) != 3 || outcome.Files[1].Name != "capabilities.json" || outcome.Files[0].Name != "scenario-bundle.json" || outcome.Verification != "validated" || len(outcome.Needs) != 1 || outcome.Needs[0].Capabilities[0] != "service:tickets" {
 		t.Fatal(outcome, err)
 	}
 	catalog := protocol(t).Catalog()

@@ -1,11 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:operator:schema:blueprint-dependencies:v1alpha1",
-  "title": "What a blueprint does with each dependency",
+  "title": "What a blueprint does with each interface and dependency",
   "type": "object",
   "additionalProperties": false,
-  "required": ["dependencies"],
+  "required": ["interfaces", "dependencies"],
   "properties": {
+    "interfaces": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "result", "effect"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "result": {"$ref": "#/$defs/result"},
+          "listener": {"$ref": "#/$defs/id"},
+          "service": {"$ref": "#/$defs/id"},
+          "effect": {"$ref": "#/$defs/effect"}
+        }
+      }
+    },
     "dependencies": {
       "type": "array",
       "maxItems": 500,
@@ -14,12 +30,17 @@
         "additionalProperties": false,
         "required": ["id", "result", "effect"],
         "properties": {
-          "id": {"type": "string", "minLength": 1, "maxLength": 64},
-          "result": {"enum": ["modelled", "left-out", "unsupported", "unresolved"]},
-          "service": {"type": "string", "minLength": 1, "maxLength": 64},
-          "effect": {"type": "string", "minLength": 1, "maxLength": 2000}
+          "id": {"$ref": "#/$defs/id"},
+          "result": {"$ref": "#/$defs/result"},
+          "service": {"$ref": "#/$defs/id"},
+          "effect": {"$ref": "#/$defs/effect"}
         }
       }
     }
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 64},
+    "result": {"enum": ["modelled", "left-out", "unsupported", "unresolved"]},
+    "effect": {"type": "string", "minLength": 1, "maxLength": 2000}
   }
 }

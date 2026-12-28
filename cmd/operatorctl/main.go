@@ -124,7 +124,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		return checkConfig(args[2:], stdout, stderr, defaults)
 	}
 	if len(args) < 2 || args[0] != "campaign" || args[1] != "terminate" {
-		fmt.Fprintln(stderr, "usage: operatorctl qualify --plan FILE [--live --output FILE]\n       operatorctl submit --bundle FILE --capabilities FILE [--artifacts DIR] --output DIR [--config PATH]\n       operatorctl validate --run DIR [--config PATH]\n       operatorctl config check [--config PATH]\n       operatorctl contract check --package-dir DIR --package-version VERSION --package-digest SHA256\n       operatorctl campaign terminate --campaign ID [--config PATH] [--state-root DIR] [--mode immediate] [--reason user-request] [--request-id HEX32] [--docker-bin PATH]")
+		fmt.Fprintln(stderr, "usage: operatorctl qualify --plan FILE [--live --output FILE]\n       operatorctl submit --bundle FILE [--capabilities FILE] [--artifacts DIR] --output DIR [--config PATH]\n       operatorctl validate --run DIR [--config PATH]\n       operatorctl config check [--config PATH]\n       operatorctl contract check --package-dir DIR --package-version VERSION --package-digest SHA256\n       operatorctl campaign terminate --campaign ID [--config PATH] [--state-root DIR] [--mode immediate] [--reason user-request] [--request-id HEX32] [--docker-bin PATH]")
 		fmt.Fprintln(stderr, "       operatorctl purge (--campaign ID | --all) [--config PATH] [--state-root DIR] [--docker-bin PATH]")
 		fmt.Fprintln(stderr, "       operatorctl campaign evidence collect --campaign ID [--config PATH] [--state-root DIR] [--docker-bin PATH]")
 		fmt.Fprintln(stderr, "       operatorctl campaign evidence import --campaign ID --session ID --archive FILE [--max-archive-bytes N] [--state-root DIR]")
@@ -132,11 +132,11 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "       operatorctl campaign status|logs|wait --campaign ID [--config PATH] [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl campaign prepare|start --run DIR [--collection ID] [--service] [--config PATH] [--new-campaign] [--skill DIGEST | --skill-set FILE] [--system-prompt FILE | --system-prompt-append FILE]")
 		fmt.Fprintln(stderr, "       operatorctl skill build|import|check|set|remove [options]")
-		fmt.Fprintln(stderr, "       operatorctl run --bundle FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--collection ID] [--service] [--wait]")
+		fmt.Fprintln(stderr, "       operatorctl run --bundle FILE [--environment DIR | [--capabilities FILE] [--target-profile FILE]] --output DIR [--collection ID] [--service] [--wait]")
 		fmt.Fprintln(stderr, "       operatorctl capabilities export (--native FILE | --environment DIR | --capabilities FILE) --output FILE [--target-profile FILE]")
-		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR")
+		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--blueprint DIR [--target-profile FILE] | --environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--cryptography FILE]")
 		fmt.Fprintf(stderr, "       operatorctl review %s [--architecture FILE] --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
-		fmt.Fprintln(stderr, "       operatorctl generate environment-blueprint --architecture FILE --source DIR --image NAME@sha256:HASH --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]")
+		fmt.Fprintln(stderr, "       "+blueprintUsage)
 		fmt.Fprintf(stderr, "       %s\n       %s\n       %s\n", templateUsage, bundleUsage, reportUsage)
 		fmt.Fprintln(stderr, "       operatorctl inspect --run DIR | --campaign ID [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl doctor [--config PATH] [--offline]")

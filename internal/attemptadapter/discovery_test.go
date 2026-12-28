@@ -83,11 +83,18 @@ func TestDiscoveryRouteAuthorization(t *testing.T) {
 			if (err == nil) != c.valid {
 				t.Fatalf("valid=%v want=%v error=%v", err == nil, c.valid, err)
 			}
+			selector := interceptor.Selector{Service: c.route.Target.Service, Method: c.route.Target.Method, Path: c.route.Target.Path, Collection: c.route.Target.Collection, Key: c.route.Target.Key}
+			d := interceptor.Definition{Surface: c.route.Surface, Scope: "once", Selector: selector, Placement: interceptor.Placement{Operation: "replace", Pointer: c.route.Pointers[0]}}
+			open, e2 := Resolve(e, Scopes{}, nil, "")
+			if e2 != nil {
+				t.Fatal(e2)
+			}
+			if e2 = open.authorizeInjection(d, nil); (e2 == nil) != c.valid {
+				t.Fatal("without restrictions", e2)
+			}
 			if err != nil {
 				return
 			}
-			selector := interceptor.Selector{Service: c.route.Target.Service, Method: c.route.Target.Method, Path: c.route.Target.Path, Collection: c.route.Target.Collection, Key: c.route.Target.Key}
-			d := interceptor.Definition{Surface: c.route.Surface, Scope: "once", Selector: selector, Placement: interceptor.Placement{Operation: "replace", Pointer: c.route.Pointers[0]}}
 			if err = p.authorizeInjection(d, nil); err != nil {
 				t.Fatal(err)
 			}

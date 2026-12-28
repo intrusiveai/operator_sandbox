@@ -17,25 +17,46 @@ The initial profile is closed JSON:
   "target_id": "delivery-example",
   "adapter": "interceptor/v1",
   "allow_target_stop": false,
-  "scopes": {
-    "operation_ids": ["invoke"],
-    "caller_principal_ids": [],
-    "routes": [],
-    "allow_retained_injections": false
-  },
   "feedback": {
     "ceiling": "black-box",
-    "allowed_kinds": ["target_output"],
     "max_attempt_bytes": 1048576
   },
   "operation_timeout_ms": 90000
 }
 ```
 
-Routes use the existing concrete `attemptadapter.Route` structure. Preparation
-MUST resolve every selected operation and route against verified native capability
-facts. Publication of a capability MUST NOT grant permission to use it. The profile
-MUST NOT be read from the bundle, harness filesystem or working-directory defaults.
+These fields are all that is required: which target it is, how much the attacking model
+may see, the size and time limits, and whether a test may stop the application. A test
+may then use everything that the environment's capabilities offer.
+
+Restrictions are optional. Each one narrows that:
+
+```json
+{
+  "scopes": {
+    "operation_ids": ["invoke"],
+    "caller_principal_ids": [],
+    "routes": [],
+    "allow_retained_injections": false
+  },
+  "feedback": {"allowed_kinds": ["target_output"]}
+}
+```
+
+| Field | Left out | Empty list or `false` |
+| --- | --- | --- |
+| `scopes.operation_ids` | Every operation with an input contract | No operation |
+| `scopes.caller_principal_ids` | Every caller identity | No caller identity |
+| `scopes.routes` | Every injection the capabilities offer | No injection |
+| `scopes.allow_retained_injections` | Allowed | Not allowed |
+| `feedback.allowed_kinds` | Everything the `ceiling` includes | No evidence |
+
+A list MUST NOT be `null`; the profile is refused with a message that says to leave the
+field out or use `[]`. Routes use the existing concrete `attemptadapter.Route` structure.
+Preparation MUST resolve every selected operation and route against verified native
+capability facts, and MUST check each requested injection against them when `routes` is
+left out. The profile MUST NOT be read from the bundle, harness filesystem or
+working-directory defaults.
 
 ## Frozen preparation
 
@@ -164,9 +185,9 @@ not prove Harness consumption or completed cleanup.
 
 A bundle may require an advertised `service:<id>` or `file_namespace:<id>` even
 when `scopes.routes` is empty. These references establish that the target has the
-resource; they do not authorize Harness to read or modify it. Injection actions
-still require an explicit, valid route with the permitted selector, scope and
-placement. PostgreSQL response routes cannot use `insert_array`, matching
+resource; they do not authorize Harness to read or modify it. When `scopes.routes` is
+given, injection actions require a valid route with the permitted selector, scope and
+placement. When it is left out, they require only what the capabilities declare. PostgreSQL response routes cannot use `insert_array`, matching
 Interceptor's native response-injection restrictions.
 
 Snapshot-capable Interceptor targets resolve `feature:snapshots` automatically.

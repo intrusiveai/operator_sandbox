@@ -15,7 +15,6 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
-	"github.com/intrusiveai/operator_sandbox/internal/source"
 	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
@@ -95,21 +94,6 @@ func (w *Work) Material(id string) []byte {
 }
 
 const architectureSchema = "urn:operator:schema:review-architecture:v1alpha1"
-
-// ArchitectureMaterial takes a summary written by the architecture review. It must
-// describe the source that this task reads, so that its file IDs and line numbers
-// still mean the same.
-func ArchitectureMaterial(raw []byte, copied *source.Copy) (Material, error) {
-	shown, doc, err := reviewed(raw, architectureSchema, "architecture summary", "architecture")
-	if err != nil {
-		return Material{}, err
-	}
-	made := doc["source"].(map[string]any)["digest"].(string)
-	if now := copied.Index().Digest; made != now {
-		return Material{}, diagnostictext.New(fmt.Sprintf("the architecture summary was made from different source: it names %s, and --source is %s. Use the same source with the same --include and --exclude options, or review it again.", made, now))
-	}
-	return Material{ID: "architecture", About: "The application's architecture summary. Its sources use the file IDs below.", Type: "application/json", Content: shown}, nil
-}
 
 // reviewed reads a document that a review wrote. What is shown to a later task leaves
 // out the coverage section, which lists files.

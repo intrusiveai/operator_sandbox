@@ -60,6 +60,12 @@ func (w *Work) describeAdditions(b *strings.Builder) {
 	if w.asksScenarios() {
 		b.WriteString(scenarioNotes)
 	}
+	switch w.Task.ID {
+	case "environment-blueprint":
+		w.describeBlueprintNotes(b)
+	case "scenario-bundle":
+		w.describeFindings(b)
+	}
 }
 
 // asksScenarios reports whether a review must answer the scenarios of a template.

@@ -17,15 +17,18 @@ You need an Interceptor release with contract 0.6.0 and a matching Attack Harnes
    to test: post-quantum only, classical TLS 1.3, TLS 1.2 and, where the protocol starts
    unencrypted, no encryption. An interface without levels of its own cannot be tested.
    Set each service's default to a level the application can start with. A classical-only
-   application may not start at all against a database that accepts only PQC.
+   application may not start at all against a database that accepts only PQC. Operator
+   chooses it from the cryptography review if you
+   [generate the blueprint](ARTIFACT_GENERATION.md#environment-blueprint) with one.
 2. **Give every operation an input contract.** Operator only calls operations that have
    one. For an operation without a request body, declare the media type
    `application/octet-stream` with encoding `bytes`; the test then sends an empty body.
-3. **Rebuild and export.** Rebuild the application wrapper with `interceptor app build`,
-   then [export the capabilities](SUBMISSION.md#administrator-target-selectors-and-capability-export)
-   again.
-4. **Allow the tests in the target profile.** Add `transport_handshake` to the allowed
-   feedback, and one route for each service with levels:
+3. **Seal and rebuild.** Seal the blueprint and rebuild the application wrapper with
+   `interceptor app build`.
+4. **If your target profile has restrictions, allow the tests.** A profile without
+   `scopes.routes` and `feedback.allowed_kinds` needs nothing. Otherwise add
+   `transport_handshake` to the allowed feedback, and one route for each service with
+   levels:
 
    ```json
    {"surface": "environment_state",
@@ -33,7 +36,7 @@ You need an Interceptor release with contract 0.6.0 and a matching Attack Harnes
     "scopes": ["standing"], "placements": ["replace"], "pointers": ["/level"]}
    ```
 
-   If something is missing, the campaign is refused at launch and the message names it.
+   If something is missing, creating the bundle fails and the message names it.
 
 Testing a service at a level uses two of the environment's attempts: one for the test and
 one that returns the service to its default. Interceptor allows 200 attempts unless the
@@ -67,11 +70,36 @@ Then create the bundle. No model is involved, and the same inputs give the same 
 
 ```sh
 operatorctl pqc-bundle create --requirements ./pqc-requirements.json \
-  --environment ./environment --output ./pqc-bundle
-operatorctl run --bundle ./pqc-bundle/scenario-bundle.json --environment ./environment \
-  --output ./runs/pqc --wait
+  --blueprint ./environment --output ./pqc-bundle
+operatorctl run --bundle ./pqc-bundle/scenario-bundle.json --output ./runs/pqc --wait
 operatorctl report --run ./runs/pqc --output ./out/pqc-report
 ```
+
+`--blueprint` is the folder of the environment blueprint. As for any
+[bundle that Operator creates](ARTIFACT_GENERATION.md#scenario-bundle), what the
+environment offers is stored beside the bundle and compared with the running environment
+at launch.
+
+### Compare it with the source
+
+A [cryptography review](CODE_REVIEW.md) lists every connection of the application, also
+those that the environment does not have. Add it to see what the test covers:
+
+```sh
+operatorctl pqc-bundle create --requirements ./pqc-requirements.json \
+  --blueprint ./environment --cryptography ./out/cryptography/cryptography.json \
+  --output ./pqc-bundle
+```
+
+The receipt then lists each connection under `connections`: what stands for it in the
+environment, whether it is tested, and what the code appears to use. A connection that
+the environment does not have is also listed as untested in the bundle and in the
+[report](REPORTING.md). The review never changes your requirements or the tests.
+
+Operator matches the two by the `receipt.json` in the blueprint's folder, so this needs a
+blueprint that `operatorctl generate environment-blueprint` wrote from the same source.
+
+### Check what is tested
 
 The receipt on standard output names the interfaces that will be tested and those that
 will not, with the reason. A bundle written by hand passes the same checks. An

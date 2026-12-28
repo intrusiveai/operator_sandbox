@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -112,7 +113,7 @@ func Read(ctx context.Context, protocol *contracts.Protocol, bundlePath, capabil
 	targetID := b["target_requirements"].(map[string]any)["target_id"].(string)
 	authoring, err := capabilities.LoadExport(ctx, protocol.Catalog(), capabilityPath, targetID)
 	if err != nil {
-		return nil, ErrSubmission
+		return nil, fmt.Errorf("%w: its capabilities: %w", ErrSubmission, err)
 	}
 	gaps, err := capabilities.CheckAuthoring(bundle, authoring)
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/reporting"
+	"github.com/intrusiveai/operator_sandbox/internal/workerjob"
 )
 
 const applicationImage = "payments-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -157,6 +158,116 @@ func TestGenerateBundleUsesThePublicExport(t *testing.T) {
 	code, receipt, stdout, stderr := r.generate("--template", template, "--environment", env)
 	if code != 1 || receipt.Status != "failed" || receipt.Failure != r.outcome.Stopped || len(receipt.Needs) != 1 || !strings.Contains(stderr, r.outcome.Stopped) {
 		t.Fatal(code, stdout, stderr)
+	}
+}
+
+// One command makes the blueprint and then the bundle, as two campaigns with a receipt
+// each. The capabilities come from the blueprint, and nobody handles them.
+func TestGenerateBlueprintAndBundle(t *testing.T) {
+	b := newBlueprint(t)
+	config := string(readFile(t, b.paths.ConfigFile))
+	profile := filepath.Join(t.TempDir(), "target-profile.json")
+	if err := os.WriteFile(profile, []byte(adminTarget), 0600); err != nil {
+		t.Fatal(err)
+	}
+	template, _ := filepath.Abs("../../internal/modes/guides/scenario-template.json")
+	blueprint, bundle := b.output, filepath.Join(t.TempDir(), "bundle")
+	made := func(name, text string) reporting.Output {
+		return reporting.Output{Name: name, Bytes: int64(len(text)), Digest: contracts.RawDigest([]byte(text)), Content: []byte(text)}
+	}
+	tasks, campaign := []string{}, b.deps.run
+	var bundleErr error
+	b.deps.run = func(ctx context.Context, root, id, digest string) (workerjob.Result, error) {
+		b.task, b.output, b.outcome.Files, b.runErr = "environment-blueprint", blueprint, []reporting.Output{made("environment.yaml", "seed: assets/a.json\n"), made("assets/a.json", "{}")}, nil
+		if len(tasks) > 0 {
+			b.task, b.output, b.outcome.Files, b.runErr = "scenario-bundle", bundle, []reporting.Output{made("scenario-bundle.json", "{}")}, bundleErr
+		}
+		tasks = append(tasks, b.task)
+		return campaign(ctx, root, id, digest)
+	}
+	found := b.review(t, "vulnerability", `{"findings":[],"open_questions":[]}`)
+	flags := []string{"--template", template, "--bundle-output", bundle, "--target-profile", profile, "--collection", "nightly", "--vulnerability", found}
+	code, _, stdout, stderr := b.run(flags...)
+	if code != 0 || strings.Join(tasks, " ") != "environment-blueprint scenario-bundle" {
+		t.Fatal(code, tasks, stderr)
+	}
+	receipts := []taskReceipt{}
+	for d := json.NewDecoder(strings.NewReader(stdout)); d.More(); {
+		var receipt taskReceipt
+		if err := d.Decode(&receipt); err != nil {
+			t.Fatal(err)
+		}
+		receipts = append(receipts, receipt)
+	}
+	if len(receipts) != 2 || receipts[0].Mode != "artifact-generation" || receipts[0].Task != "environment-blueprint" || receipts[1].Mode != "artifact-generation" || receipts[1].Task != "scenario-bundle" || receipts[0].CampaignID == receipts[1].CampaignID {
+		t.Fatal(stdout)
+	}
+	roles := func(r taskReceipt) string {
+		out := []string{}
+		for _, in := range r.Inputs {
+			out = append(out, in.Role)
+		}
+		return strings.Join(out, " ")
+	}
+	// Both campaigns get the reviews and the template.
+	if roles(receipts[0]) != "source architecture template vulnerability image" || roles(receipts[1]) != "template architecture vulnerability capabilities" || receipts[1].Inputs[3].Name != "delivery-example" {
+		t.Fatal(stdout)
+	}
+	// This profile permits one operation and no injections: the model is told.
+	restricted := false
+	for _, name := range saved(t, b.paths.StateRoot) {
+		raw, err := os.ReadFile(filepath.Join(name, "material-restrictions"))
+		restricted = restricted || err == nil && bytes.Contains(raw, []byte("action:injection:"))
+	}
+	if !restricted {
+		t.Fatal("the target profile's restrictions were not given to the bundle campaign")
+	}
+
+	// If the bundle fails, the finished blueprint stays.
+	tasks, bundleErr = tasks[:0], errors.New("no model")
+	blueprint, bundle = filepath.Join(t.TempDir(), "blueprint"), filepath.Join(t.TempDir(), "bundle")
+	b.output, flags[3] = blueprint, bundle
+	if code, _, _, stderr = b.run(append(flags, "--output", blueprint)...); code == 0 || !strings.Contains(stderr, "stays in "+blueprint) {
+		t.Fatal(code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(blueprint, "environment.yaml")); err != nil {
+		t.Fatal(err)
+	}
+
+	// What would stop the bundle is found before the blueprint campaign.
+	tasks = tasks[:0]
+	b.output = filepath.Join(t.TempDir(), "blueprint")
+	for name, c := range map[string]struct {
+		change []string
+		says   string
+	}{
+		"no template":     {[]string{"--template", ""}, "usage: operatorctl generate environment-blueprint"},
+		"no bundle":       {[]string{"--bundle-output", ""}, "usage: operatorctl generate environment-blueprint"},
+		"another review":  {[]string{"--threat-model", found}, "cannot use the threat model"},
+		"bad template":    {[]string{"--template", profile}, "cannot use the scenario template"},
+		"no profile":      {[]string{"--target-profile", ""}, "name one with --target-profile"},
+		"same directory":  {[]string{"--bundle-output", b.output}, "must be another directory than --output"},
+		"holds the other": {[]string{"--bundle-output", filepath.Dir(b.output)}, "must be another directory than --output"},
+		"not empty":       {[]string{"--bundle-output", b.source}, "--bundle-output: "},
+	} {
+		flags := append(append([]string{}, flags...), "--output", b.output, "--bundle-output", filepath.Join(t.TempDir(), "bundle"))
+		if code, _, stdout, stderr := b.run(append(flags, c.change...)...); code != 2 || stdout != "" || len(tasks) != 0 || !strings.Contains(stderr, c.says) {
+			t.Fatal(name, code, tasks, stderr)
+		}
+	}
+
+	// A bundle can also be made from a blueprint that exists.
+	r := *b.reviewFixture
+	r.task, r.output, r.runErr = "scenario-bundle", filepath.Join(t.TempDir(), "again"), nil
+	r.deps.run = campaign
+	b.task, b.output, b.runErr = r.task, r.output, nil
+	if code, receipt, _, stderr := r.generate("--template", template, "--blueprint", blueprint, "--target-profile", profile); code != 0 || receipt.Inputs[1].Name != "delivery-example" {
+		t.Fatal(code, stderr)
+	}
+	writeConfig(t, b.paths.ConfigFile, strings.Replace(config, standInInterceptor(t), "/nonexistent/interceptor", 1))
+	r.output = filepath.Join(t.TempDir(), "none")
+	if code, _, _, stderr := r.generate("--template", template, "--blueprint", blueprint, "--target-profile", profile); code != 2 || !strings.Contains(stderr, "set interceptor.executable in the Operator configuration") {
+		t.Fatal(code, stderr)
 	}
 }
 

@@ -159,6 +159,10 @@ credentials:
 	if _, err := load(); err == nil {
 		t.Fatal("wrong offline target accepted")
 	}
+	put(targetPath, bytes.Replace(target, []byte(`"operation_ids":["invoke"]`), []byte(`"operation_ids":[]`), 1))
+	if _, err := load(); err == nil || !strings.Contains(err.Error(), "operation:invoke") {
+		t.Fatal("a needed operation that the profile forbids was not found before contacting the environment:", err)
+	}
 	put(targetPath, target)
 	put(credentialPath, bytes.Replace(credential, []byte("credential_id: key"), []byte("credential_id: another"), 1))
 	if _, err := load(); err == nil {

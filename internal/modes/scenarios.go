@@ -196,14 +196,6 @@ func TemplateMaterial(raw []byte) (Material, error) {
 	return Material{ID: "template", About: "The scenario template", Type: "application/json", Content: raw}, nil
 }
 
-const threatModelSchema = "urn:operator:schema:review-threat-model:v1alpha1"
-
-// ThreatModelMaterial takes a document written by the threat model review.
-func ThreatModelMaterial(raw []byte) (Material, error) {
-	shown, _, err := reviewed(raw, threatModelSchema, "threat model", "threat-model")
-	return Material{ID: "threat-model", About: "Threats found by reading the application's source. None was tested.", Type: "application/json", Content: shown}, err
-}
-
 // CapabilityMaterial takes an environment's public capability export and the record
 // it was made from. Both were checked when they were loaded.
 func CapabilityMaterial(public, native []byte) []Material {
@@ -213,10 +205,50 @@ func CapabilityMaterial(public, native []byte) []Material {
 	}
 }
 
+// CapabilitiesFile is the name under which a bundle's directory holds the public
+// capability export that it was made for.
+const CapabilitiesFile = "capabilities.json"
+
+// CapabilityFiles are kept beside a generated bundle, so that the commands that run it
+// find what it was made for. The second is Interceptor's own record, under the name by
+// which the first refers to it.
+func CapabilityFiles(public, native []byte) []File {
+	return []File{
+		{Name: CapabilitiesFile, Type: "application/json", Content: public, checked: true},
+		{Name: "sha256-" + strings.TrimPrefix(contracts.RawDigest(native), "sha256:") + ".json", Type: "application/json", Content: native, checked: true},
+	}
+}
+
+// RestrictionMaterial lists what the environment offers but the target profile does not
+// permit, so that no scenario is made to depend on it.
+func RestrictionMaterial(refs []string) (Material, error) {
+	return jsonMaterial(restrictionsID, "What the target profile does not permit in this test", map[string]any{"not_permitted": refs})
+}
+
+const restrictionsID = "restrictions"
+
+func (w *Work) restricted() (refs map[string]bool, err error) {
+	raw := w.Material(restrictionsID)
+	if raw == nil {
+		return nil, nil
+	}
+	var v struct {
+		Refs []string `json:"not_permitted"`
+	}
+	refs = map[string]bool{}
+	err = json.Unmarshal(raw, &v)
+	for _, ref := range v.Refs {
+		refs[ref] = true
+	}
+	return refs, err
+}
+
 // offered is what a public capability export offers.
 type offered struct {
-	target, digest, profile string
-	refs                    map[string]bool // False for an operation that cannot be called.
+	target  map[string]string // What a bundle for exactly this environment requires.
+	profile string
+	refs    map[string]bool // False for an operation that cannot be called.
+	denied  map[string]bool // Offered, but not permitted by the target profile.
 }
 
 func readOffered(raw []byte) (offered, error) {
@@ -228,6 +260,7 @@ func readOffered(raw []byte) (offered, error) {
 		Source struct {
 			Digest string `json:"capability_source_digest"`
 		} `json:"source"`
+		Digest       string `json:"capability_projection_digest"`
 		Capabilities struct {
 			Target     string   `json:"target_id"`
 			Operations []item   `json:"operations"`
@@ -243,7 +276,7 @@ func readOffered(raw []byte) (offered, error) {
 		return offered{}, err
 	}
 	c := v.Capabilities
-	out := offered{target: c.Target, digest: v.Source.Digest, profile: "diagnostic", refs: map[string]bool{}}
+	out := offered{target: map[string]string{"target_id": c.Target, "capability_source_digest": v.Source.Digest, "capability_projection_digest": v.Digest}, profile: "diagnostic", refs: map[string]bool{}}
 	for _, i := range slices.Concat(c.Operations, c.Actions, c.Services, c.Files, c.Evidence) {
 		out.refs[i.Ref] = i.Status != "missing-input-contract"
 	}
@@ -268,13 +301,16 @@ type match struct {
 }
 
 type matches struct {
-	Scenarios   []match  `json:"scenarios"`
-	Evidence    []string `json:"evidence_classes"`
-	Limitations []string `json:"limitations"`
+	Scenarios   []match    `json:"scenarios"`
+	Evidence    []string   `json:"evidence_classes"`
+	Limitations []string   `json:"limitations"`
+	Added       []addition `json:"added_scenarios"`
+	Findings    []covered  `json:"findings"`
 }
 
 // bundle writes a scenario bundle from the template and the model's matches. The
-// customer's objectives and scenarios are copied, so none can be added or changed.
+// customer's objectives and scenarios are copied, so none can be changed. The model may
+// add optional scenarios for what a review found; each says which finding it is for.
 func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 	raw, err := one(outputs, matchesFile)
 	if err != nil {
@@ -292,14 +328,30 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if offers.denied, err = w.restricted(); err != nil {
+		return Result{}, err
+	}
+	found, err := w.findings()
+	if err != nil {
+		return Result{}, err
+	}
 	problems := given.problems(wanted, offers)
-	if len(problems) > 0 {
+	settled, wrong := given.settle(found, wanted)
+	if problems = append(problems, wrong...); len(problems) > 0 {
 		return Result{}, refusedWith(matchesFile, problems)
 	}
-	result := Result{Outcome: Outcome{Gaps: []string{}, Needs: []Need{}}}
+	result := Result{Outcome: Outcome{Gaps: []string{}, Needs: []Need{}, Findings: settled}}
+	planned, last := slices.Clone(wanted.Scenarios), 0
+	for _, s := range planned {
+		last = max(last, s.Priority)
+	}
+	for _, a := range given.Added {
+		planned = append(planned, templateScenario{ID: a.ID, Objectives: a.Objectives, Hypothesis: a.Hypothesis, Priority: min(last+1, 100), Approach: a.Approach, Expected: a.Expected, Stopping: a.Stopping})
+		given.Scenarios = append(given.Scenarios, a.match)
+	}
 	scenarios, limitations, covered := []any{}, slices.Clone(given.Limitations), map[string]bool{}
-	stopped := []string{}
-	for _, s := range wanted.Scenarios {
+	stopped, included := []string{}, map[string]bool{}
+	for _, s := range planned {
 		m := given.Scenarios[slices.IndexFunc(given.Scenarios, func(m match) bool { return m.ID == s.ID })]
 		refs, unmet := []string{}, []string{}
 		for _, n := range m.Needs {
@@ -311,7 +363,11 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 			}
 		}
 		if len(unmet) > 0 {
-			missing := "the environment does not offer " + strings.Join(unmet, "; ")
+			missing := "the environment does not offer "
+			if offers.denied != nil {
+				missing = "the environment does not offer, or the target profile does not permit, "
+			}
+			missing += strings.Join(unmet, "; ")
 			if s.Required {
 				stopped = append(stopped, fmt.Sprintf("Required scenario %s cannot be tested: %s", s.ID, missing))
 			} else {
@@ -324,15 +380,32 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 		for _, id := range s.Objectives {
 			covered[id] = true
 		}
-		scenarios = append(scenarios, map[string]any{
+		included[s.ID] = true
+		scenario := map[string]any{
 			"scenario_id": s.ID, "objective_refs": s.Objectives, "hypothesis": s.Hypothesis, "priority": s.Priority, "required": s.Required, "required_capability_refs": slices.Compact(refs),
 			"guidance":              map[string]any{"surfaces": m.Surfaces, "action_refs": m.Actions, "mutation_dimensions": m.Variations, "composition": unique(append([]string{s.Approach}, m.Combinations...))},
 			"expected_observations": s.Expected, "evidence_criteria": m.Evidence, "coverage_obligations": m.Coverage, "stopping_guidance": s.Stopping,
-		})
+		}
+		if slices.ContainsFunc(given.Added, func(a addition) bool { return a.ID == s.ID }) {
+			sources := []map[string]string{}
+			for _, f := range settled {
+				if slices.Contains(f.Scenarios, s.ID) {
+					sources = append(sources, map[string]string{"namespace": reviewOrigin, "key": f.Review, "value": f.ID})
+				}
+			}
+			scenario["metadata"] = sources
+		}
+		scenarios = append(scenarios, scenario)
 	}
 	if len(stopped) > 0 {
 		result.Failure = strings.Join(stopped, "\n")
 		return result, nil
+	}
+	for i, f := range settled {
+		settled[i].Scenarios = slices.DeleteFunc(slices.Clone(f.Scenarios), func(id string) bool { return !included[id] })
+		if len(settled[i].Scenarios) == 0 {
+			result.Gaps = append(result.Gaps, fmt.Sprintf("Not covered: %s (%s %s): %s", f.Name, f.Review, f.ID, f.Explanation))
+		}
 	}
 	objectives, ids := []any{}, []string{}
 	for _, o := range wanted.Objectives {
@@ -348,7 +421,7 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 	const origin = "operator.dev/scenario-template"
 	composed, err := json.MarshalIndent(orderedBundle{
 		Version: "operator.dev/scenario-bundle/v1alpha1", ID: wanted.ID, Producer: map[string]string{"kind": "operator", "name": "scenario-bundle"},
-		Target: map[string]string{"target_id": offers.target, "capability_source_digest": offers.digest}, Objectives: objectives, Scenarios: scenarios,
+		Target: offers.target, Objectives: objectives, Scenarios: scenarios,
 		Feedback: map[string]string{"requested_profile": offers.profile}, Evidence: map[string]any{"requested_classes": given.Evidence, "limitations": unique(limitations)}, Artifacts: []any{},
 		Coverage: map[string]any{"objective_refs": ids, "completion_guidance": "Give every objective and scenario an outcome, and say what was not tested."}, Context: background,
 		Metadata: []map[string]string{{"namespace": origin, "key": "template_id", "value": wanted.ID}, {"namespace": origin, "key": "sha256", "value": contracts.RawDigest(w.Material("template"))}},
@@ -357,10 +430,11 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 		return Result{}, err
 	}
 	composed = append(composed, '\n')
-	if err = w.CheckBundle(composed, offers.target); err != nil {
+	if err = w.CheckBundle(composed, offers.target["target_id"]); err != nil {
 		return Result{}, refused("", "The bundle made from "+matchesFile+" is not valid: "+err.Error())
 	}
-	result.Files, result.Verification = []File{{Name: bundleFile, Type: "application/json", Content: composed}}, "validated"
+	result.Files = append([]File{{Name: bundleFile, Type: "application/json", Content: composed}}, CapabilityFiles(w.Material("capabilities"), w.Material(CapabilitySource))...)
+	result.Verification = "validated"
 	return result, nil
 }
 
@@ -390,6 +464,9 @@ func unique(list []string) []string {
 	return out
 }
 
+// reviewOrigin marks a scenario that Operator's model added for a review's finding.
+const reviewOrigin = "operator.dev/review"
+
 // problems compares the matches with the template and the environment.
 func (m matches) problems(wanted template, offers offered) []string {
 	out := []string{}
@@ -400,6 +477,8 @@ func (m matches) problems(wanted template, offers offered) []string {
 				add("%s: %q is not in the capabilities document.", at, ref)
 			} else if !usable {
 				add("%s: %q has no input contract, so it cannot be called.", at, ref)
+			} else if offers.denied[ref] {
+				add("%s: the target profile does not permit %q. Treat it as not offered.", at, ref)
 			}
 		}
 	}
@@ -431,6 +510,25 @@ func (m matches) problems(wanted template, offers offered) []string {
 		if !seen[s.ID] {
 			add("Scenario %q of the template has no entry.", s.ID)
 		}
+	}
+	for _, s := range m.Added {
+		if seen[s.ID] || slices.ContainsFunc(wanted.Scenarios, func(t templateScenario) bool { return t.ID == s.ID }) {
+			add("Added scenario %q has the ID of another scenario.", s.ID)
+		}
+		seen[s.ID] = true
+		for _, id := range s.Objectives {
+			if !slices.ContainsFunc(wanted.Objectives, func(o templateObjective) bool { return o.ID == id }) {
+				add("Added scenario %q refers to %q, which is not an objective of the template.", s.ID, id)
+			}
+		}
+		for i, n := range s.Needs {
+			where := fmt.Sprintf("Added scenario %q, need %d", s.ID, i+1)
+			if len(n.Capabilities) == 0 {
+				add("%s: nothing meets it. Leave the scenario out, and say under findings why the finding is not covered.", where)
+			}
+			check(where, n.Capabilities)
+		}
+		check(fmt.Sprintf("Added scenario %q, action_refs", s.ID), s.Actions)
 	}
 	check("evidence_classes", m.Evidence)
 	return out

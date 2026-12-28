@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -27,10 +28,50 @@ func create(t *testing.T, requirements string) ([]byte, []NotTested, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return Create(r, reference(t), "pqc-reference", "sha256:"+strings.Repeat("a", 64))
+	return Create(r, reference(t), nil)
 }
 
 const enforcedEverywhere = `{"api_version":"operator.dev/pqc-requirements/v1alpha1","requirement":"enforced","interfaces":{"redis":{"requirement":"compatible"},"idle":{"exclude":"No client connects to it."}}}`
+
+// A review of the source says which connections exist and what the code appears to use.
+// It adds to what is reported, and changes nothing that is required or tested.
+func TestReviewNeverChangesTheTest(t *testing.T) {
+	without, _, err := create(t, enforcedEverywhere)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := ParseRequirements([]byte(enforcedEverywhere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tls := []Use{{"Orders TLS", "library default", "unknown"}}
+	connections := []Connection{
+		{Component: "orders-db", Name: "Orders", Interface: "database", Uses: tls},
+		{Component: "cache", Name: "Cache", Interface: "idle"},
+		{Component: "help", Name: "Help pages", Interface: "help-pages"},
+		{Component: "queue", Name: "Queue", Reason: "it is unsupported in the environment: " + strings.Repeat("é", 1200), Uses: tls},
+	}
+	with, notTested, err := Create(r, reference(t), connections)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := connections; !c[0].Tested || c[0].Reason != "" || c[1].Tested || c[1].Reason != "No client connects to it." || c[2].Tested || c[3].Tested {
+		t.Fatal(connections)
+	}
+	if n := notTested; len(n) != 4 || n[2].Interface != "connection:help" || !strings.Contains(n[2].Reason, "Help pages: the environment records no encryption for help-pages") || n[3].Interface != "connection:queue" || len([]rune(n[3].Reason)) != reasonLimit {
+		t.Fatal(notTested)
+	}
+	var a, b map[string]any
+	if json.Unmarshal(without, &a) != nil || json.Unmarshal(with, &b) != nil {
+		t.Fatal("not JSON")
+	}
+	for _, bundle := range []map[string]any{a, b} {
+		delete(bundle["pqc"].(map[string]any), "not_tested")
+	}
+	if !reflect.DeepEqual(a, b) {
+		t.Fatal("the review changed the test")
+	}
+}
 
 func TestCreateCoversEveryDeclaredLevel(t *testing.T) {
 	bundle, notTested, err := create(t, enforcedEverywhere)

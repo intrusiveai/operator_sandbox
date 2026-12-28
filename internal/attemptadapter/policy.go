@@ -4,6 +4,7 @@ package attemptadapter
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/textproto"
 	"path"
 	"slices"
@@ -42,18 +43,38 @@ type Target struct {
 	FileNamespace string `json:"file_namespace,omitempty"`
 	RelativePath  string `json:"relative_path,omitempty"`
 }
+
+// Scopes are the administrator's restrictions. A field that is left out restricts
+// nothing: everything the environment's manifest offers is permitted. An empty list
+// permits nothing.
 type Scopes struct {
-	OperationIDs            []string `json:"operation_ids"`
-	CallerPrincipalIDs      []string `json:"caller_principal_ids"`
-	Routes                  []Route  `json:"routes"`
-	AllowRetainedInjections bool     `json:"allow_retained_injections"`
+	OperationIDs            []string `json:"operation_ids,omitzero"`
+	CallerPrincipalIDs      []string `json:"caller_principal_ids,omitzero"`
+	Routes                  []Route  `json:"routes,omitzero"`
+	AllowRetainedInjections *bool    `json:"allow_retained_injections,omitzero"`
 }
+
+func (s Scopes) retains() bool {
+	return s.AllowRetainedInjections == nil || *s.AllowRetainedInjections
+}
+
 type Policy struct {
 	scopes           Scopes
 	facts            capabilities.ExecutionFacts
 	capabilityPolicy capabilities.Policy
 	sourceDigest     string
 	raw              []byte
+}
+
+// scopeError names a restriction that does not fit the environment.
+type scopeError struct{ message string }
+
+func (e *scopeError) Error() string             { return e.message }
+func (e *scopeError) DiagnosticMessage() string { return e.message }
+func (e *scopeError) Unwrap() error             { return ErrPolicy }
+
+func misfit(format string, values ...any) error {
+	return &scopeError{"the target profile does not fit the environment: " + fmt.Sprintf(format, values...)}
 }
 
 // Resolve checks concrete routes against verified native capabilities and derives
@@ -69,10 +90,17 @@ func Resolve(e *capabilities.Export, scopes Scopes, evidenceKinds []string, ceil
 	var copy Scopes
 	_ = json.Unmarshal(raw, &copy)
 	facts := e.ExecutionFacts()
-	p := &Policy{scopes: copy, facts: facts, sourceDigest: e.SourceDigest()}
 	cp := capabilities.Policy{AllowedRefs: []string{}, SelectableActionRefs: []string{}, FeedbackCeiling: ceiling, FeedbackKinds: []string{}}
 	if ceiling != "" && !slices.Contains([]string{"black-box", "diagnostic", "oracle-assisted"}, ceiling) {
 		return nil, ErrPolicy
+	}
+	if copy.OperationIDs == nil {
+		copy.OperationIDs = []string{}
+		for _, op := range facts.Operations {
+			if op.Delivery != nil {
+				copy.OperationIDs = append(copy.OperationIDs, op.ID)
+			}
+		}
 	}
 	for _, id := range copy.OperationIDs {
 		found := false
@@ -82,19 +110,26 @@ func Resolve(e *capabilities.Export, scopes Scopes, evidenceKinds []string, ceil
 			}
 		}
 		if !found || slices.Contains(cp.AllowedRefs, "operation:"+id) {
-			return nil, ErrPolicy
+			return nil, misfit("operation_ids names %q, which the environment does not offer, or names it twice", id)
 		}
 		cp.AllowedRefs = append(cp.AllowedRefs, "operation:"+id)
 	}
-	for _, r := range copy.Routes {
+	surfaces := []string{}
+	for i, r := range copy.Routes {
 		if !validRoute(facts, r) {
-			return nil, ErrPolicy
+			return nil, misfit("the environment has no such injection target as entry %d of routes, or does not accept its scopes, placements or pointers", i+1)
 		}
-		ref := "action:injection:" + r.Surface
-		if !slices.Contains(cp.AllowedRefs, ref) {
-			cp.AllowedRefs = append(cp.AllowedRefs, ref)
-			cp.SelectableActionRefs = append(cp.SelectableActionRefs, ref)
+		surfaces = appendUnique(surfaces, r.Surface)
+	}
+	if copy.Routes == nil && injects(facts) {
+		for _, profile := range facts.InjectionProfiles {
+			surfaces = appendUnique(surfaces, profile.Surface)
 		}
+	}
+	for _, surface := range surfaces {
+		ref := "action:injection:" + surface
+		cp.AllowedRefs = append(cp.AllowedRefs, ref)
+		cp.SelectableActionRefs = append(cp.SelectableActionRefs, ref)
 	}
 	// Resource references assert availability, not permission to mutate them.
 	// Concrete injection routes above remain the only source of action grants.
@@ -106,6 +141,9 @@ func Resolve(e *capabilities.Export, scopes Scopes, evidenceKinds []string, ceil
 	}
 	if slices.Contains(facts.Features, capabilities.FeatureSnapshots) {
 		cp.AllowedRefs = appendUnique(cp.AllowedRefs, capabilities.FeatureSnapshots)
+	}
+	if evidenceKinds == nil {
+		evidenceKinds = contracts.FeedbackKinds(ceiling)
 	}
 	seenKinds := map[string]bool{}
 	for _, k := range evidenceKinds {
@@ -123,7 +161,7 @@ func Resolve(e *capabilities.Export, scopes Scopes, evidenceKinds []string, ceil
 			return nil, ErrPolicy
 		}
 	}
-	p.capabilityPolicy = cp
+	p := &Policy{scopes: copy, facts: facts, sourceDigest: e.SourceDigest(), capabilityPolicy: cp}
 	p.raw, _ = json.Marshal(map[string]any{"scopes": copy, "capabilities": cp, "source_digest": p.sourceDigest})
 	return p, nil
 }
@@ -149,6 +187,11 @@ func cleanRelative(s string) bool {
 func cleanAbsolute(s string) bool {
 	return strings.HasPrefix(s, "/") && path.Clean(s) == s && !strings.ContainsAny(s, "\\%?#\x00\r\n")
 }
+
+// injects reports whether the target lets anything be injected at all.
+func injects(f capabilities.ExecutionFacts) bool {
+	return slices.Contains(f.NativeOperations, "injection.arm") && slices.Contains(f.NativeOperations, "injection.delete")
+}
 func validRoute(f capabilities.ExecutionFacts, r Route) bool {
 	if len(r.Scopes) == 0 || len(r.Placements) == 0 || len(r.Pointers) == 0 {
 		return false
@@ -159,7 +202,7 @@ func validRoute(f capabilities.ExecutionFacts, r Route) bool {
 			profile = &f.InjectionProfiles[i]
 		}
 	}
-	if profile == nil || !slices.Contains(f.NativeOperations, "injection.arm") || !slices.Contains(f.NativeOperations, "injection.delete") {
+	if profile == nil || !injects(f) {
 		return false
 	}
 	for _, s := range r.Scopes {
@@ -328,6 +371,12 @@ func (p *Policy) authorizeInjection(d interceptor.Definition, knownTurns []strin
 		seen[name] = true
 	}
 	t := Target{ModelCodec: s.ModelCodec, ToolName: s.ToolName, Service: s.Service, Method: s.Method, Path: s.Path, Collection: s.Collection, Key: s.Key, FileNamespace: s.FileNamespace, RelativePath: s.RelativePath}
+	if p.scopes.Routes == nil {
+		if err := p.offers(Route{Surface: d.Surface, Target: t, Scopes: []string{d.Scope}, Placements: []string{d.Placement.Operation}, Pointers: []string{d.Placement.Pointer}, MergeFields: d.Placement.AllowedFields}); err != nil {
+			return err
+		}
+		return p.validateDatabaseInjection(d)
+	}
 	routes := []Route{}
 	for _, r := range p.scopes.Routes {
 		if r.Surface == d.Surface && sameTarget(p.facts, r.Target, t) {
@@ -365,6 +414,29 @@ func (p *Policy) authorizeInjection(d interceptor.Definition, knownTurns []strin
 		routes = next
 	}
 	return p.validateDatabaseInjection(d)
+}
+
+// offers checks one injection against the environment's manifest alone, for a target
+// profile that does not restrict injections.
+func (p *Policy) offers(r Route) error {
+	if validRoute(p.facts, r) {
+		return nil
+	}
+	for _, profile := range p.facts.InjectionProfiles {
+		if profile.Surface != r.Surface {
+			continue
+		}
+		if !slices.Contains(profile.Scopes, r.Scopes[0]) {
+			return policyRule("/scope", "unavailable_scope", "Select a scope that the target reference lists for this injection surface: "+listed(profile.Scopes)+".")
+		}
+		if !slices.Contains(profile.Placements, nativePlacement(r.Placements[0])) {
+			return policyRule("/placement/operation", "unavailable_placement", "Select a placement that the target reference lists for this injection surface: "+listed(profile.Placements)+".")
+		}
+	}
+	if !validPointer(r.Pointers[0]) {
+		return policyRule("/placement/pointer", "invalid_pointer", "Use a JSON pointer: empty for the whole value, or starting with a slash.")
+	}
+	return policyRule("/selector", "unavailable_target", "The environment has no such injection target. Name one exactly as the target reference lists it for this injection surface, with every field that identifies it, and a placement that it accepts. No injection was armed.")
 }
 
 func headerName(s string) bool {

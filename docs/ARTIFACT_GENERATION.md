@@ -8,9 +8,13 @@ model with the reasons. To have a finished campaign analyzed, use
 
 | Task | Writes | From |
 | --- | --- | --- |
-| [`environment-blueprint`](#environment-blueprint) | A closed environment to test the application in | An architecture review, the source and the image |
+| [`environment-blueprint`](#environment-blueprint) | A closed environment to test the application in | An architecture review, the source and the image; optionally the other reviews and a template |
 | [`scenario-template`](#scenario-template) | What to find out and how, for any environment | Your description |
-| [`scenario-bundle`](#scenario-bundle) | The input of `operatorctl run` | A template and an environment |
+| [`scenario-bundle`](#scenario-bundle) | The input of `operatorctl run` | A template and an environment; optionally the reviews |
+
+Each task is a command of its own, so you can keep and reuse what it writes: a template
+for several environments, or reviews that you already have. Only the blueprint and the
+bundle can also be made by [one command](#environment-blueprint).
 
 ## Environment blueprint
 
@@ -28,16 +32,44 @@ operatorctl generate environment-blueprint \
   --output ./out/environment
 ```
 
+To get the [scenario bundle](#scenario-bundle) from the same command, add a scenario
+template and a second output folder:
+
+```sh
+operatorctl generate environment-blueprint \
+  --architecture ./out/architecture/architecture.json \
+  --source ./my-app \
+  --image payments-api@sha256:HASH \
+  --output ./out/environment \
+  --template ./out/template/scenario-template.json \
+  --bundle-output ./out/bundle
+```
+
+This runs two campaigns, one after the other. Each has its own receipt, and both are
+printed to standard output, the blueprint's first. If the second campaign fails, the
+finished blueprint stays, and you can create only the bundle from it.
+
 | Option | Meaning |
 | --- | --- |
 | `--architecture FILE` | The `architecture.json` of an [architecture review](CODE_REVIEW.md). Required. |
 | `--source DIR` | The source that review was made from. Required. |
 | `--image NAME@sha256:HASH` | The application's image in local Docker. `HASH` is its published digest or its local image ID. Required. |
 | `--output DIR` | A new or empty folder for the files. Its parent must exist. Required. |
+| `--threat-model FILE`, `--cryptography FILE`, `--vulnerability FILE` | Other [reviews](CODE_REVIEW.md) of the same source. |
+| `--template FILE` | A [scenario template](#scenario-template) with what will be tested. |
+| `--bundle-output DIR` | Also create the scenario bundle, in another new or empty folder. Needs `--template`; the reviews are used for both. |
+| `--target-profile FILE` | For the bundle, as described [below](#scenario-bundle). |
 | `--include`, `--exclude`, `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
 
 The source must be the same as in the review, with the same `--include` and `--exclude`
-options. Otherwise the command stops and names both hashes.
+options. Otherwise the command stops and names both hashes. The same goes for the other
+reviews.
+
+The additional documents make the environment fit what you want to know. With a template,
+the environment offers what its scenarios need, as far as the application has it. With a
+threat model or a vulnerability review, the parts of the application that they concern
+work there. With a cryptography review, each connection starts at an encryption level that
+the application's library supports.
 
 Operator reads the image's platform, start command, folder, user, ports, volumes and
 settings from local Docker, and masks secret values. It never downloads or runs the
@@ -48,8 +80,8 @@ image. If the image is not there, build or pull it first.
 The task checks each draft with the Interceptor program on this machine. Install the
 Interceptor release that belongs to your Operator release. Operator looks for
 `interceptor` on `PATH`; set `interceptor.executable` in the
-[configuration](HOST_CONFIGURATION.md) to use another location. No other command needs
-the program.
+[configuration](HOST_CONFIGURATION.md) to use another location. The commands that create
+a bundle from a blueprint use the same program.
 
 ### What you get
 
@@ -70,8 +102,10 @@ before you rely on it, and read what the receipt lists under `dependencies`:
 | `unsupported` | Interceptor cannot stand in for it. |
 | `unresolved` | The source and the image did not say enough. |
 
-`effect` says what each means for a tester. Everything that is not modelled is also
-listed under `gaps`, with Interceptor's warnings.
+`effect` says what each means for a tester. The receipt says the same about each of the
+application's own interfaces, under `interfaces`: `listener` names its port in the
+environment. Everything that is not modelled is also listed under `gaps`, with
+Interceptor's warnings.
 
 Every service and listener that uses encryption gets levels for
 [PQC testing](PQC_TESTING.md): post-quantum only, classical TLS 1.3, TLS 1.2, and no
@@ -122,28 +156,46 @@ the source code, before or beside a test.
 ## Scenario bundle
 
 This task matches a template to one environment and writes `scenario-bundle.json`.
-[Seal the environment and export its capabilities](SUBMISSION.md#administrator-target-selectors-and-capability-export)
-first.
 
 ```sh
 operatorctl generate scenario-bundle --template ./out/template/scenario-template.json \
-  --environment ./environment --output ./out/bundle
+  --blueprint ./out/environment --output ./out/bundle
 
-operatorctl run --bundle ./out/bundle/scenario-bundle.json --environment ./environment \
+operatorctl run --bundle ./out/bundle/scenario-bundle.json \
   --output ./runs/first --wait
 ```
+
+Operator asks the installed Interceptor program what the environment in the blueprint
+offers: its operations, services and possible injections. It stores the answer beside
+the bundle, as `capabilities.json` and the record it came from. `operatorctl run` reads it
+there, so keep the three files together. The blueprint folder is not changed. The
+environment does not have to be built or running.
+
+**The bundle fits exactly that environment.** At launch, Operator compares what is
+stored with what the running environment offers, and refuses to start if anything
+differs, naming what. Create the bundle again after you change an operation, a service or
+a possible injection in the blueprint. A rebuilt image and changed planted data make no
+difference.
 
 | Option | Meaning |
 | --- | --- |
 | `--template FILE` | The scenario template. Required. |
-| `--environment DIR` | The environment directory with its target profile and capability export. Or use `--capabilities FILE`, with `--target-profile FILE` if it is not the configured one. |
-| `--threat-model FILE` | The `threat-model.json` of a [review](CODE_REVIEW.md), to help place the scenarios. |
+| `--blueprint DIR` | The folder of the environment blueprint. |
+| `--target-profile FILE` | The [target profile](CAMPAIGN_PREPARATION.md#administrator-target-profile), if it is not the configured one. What it does not permit counts as missing. |
+| `--environment DIR`, `--capabilities FILE` | Instead of `--blueprint`, for a [direct HTTP target](HTTP_TARGETS.md) or an [exported file](SUBMISSION.md#administrator-target-selectors-and-capability-export). |
+| `--architecture FILE`, `--threat-model FILE`, `--cryptography FILE`, `--vulnerability FILE` | [Reviews](CODE_REVIEW.md) of the application, to help place the scenarios and to add some. |
 | `--output DIR`, `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
 
 - The model sees the environment's public capability export and never the blueprint,
   which holds the planted data and the success checks.
 - Your objectives and scenarios are copied from the template word for word. The model
-  only says which capabilities meet each need, and adds suggestions for this environment.
+  says which capabilities meet each need, and adds suggestions for this environment.
+- With a threat model, cryptography or vulnerability review, the model can add scenarios
+  for what the review found, if they serve one of your objectives. They are optional, come
+  after yours, and name the finding under `metadata`. A finding is a result of reading the
+  source; only the test shows whether it is real.
+- The receipt lists every threat and every weakness under `findings`, with the scenarios
+  that test it. One that no scenario tests is also listed under `gaps`, with the reason.
 - The receipt lists every need under `needs`, with the capabilities that meet it.
 - An optional scenario with an unmet need is left out and listed under `gaps`. A
   required one fails the command, which names the need.
@@ -162,4 +214,5 @@ Exit codes, output for CI, masking, [limits](CODE_REVIEW.md#limits) and
 [review](CODE_REVIEW.md#running-in-ci). Generating files sends the inputs named above to
 your configured model provider: for a blueprint the masked source, the summary and the
 image's settings; for a template your description, with secrets masked; for a bundle the
-template, the public capability export and the threat model.
+template and the public capability export. The reviews and the template that you name are
+sent too.

@@ -79,22 +79,11 @@ func Build(in Input) (*Target, error) {
 	if in.Profile.HTTP() == nil && in.Attachment.Session.Revision == 0 {
 		return nil, ErrPreparation
 	}
-	policy, err := in.Profile.Resolve(live)
-	if err != nil {
-		return nil, err
-	}
-	bundle, err := capabilities.ParseBundle(in.Protocol.Catalog(), in.Bundle)
-	if err != nil {
-		return nil, err
-	}
-	compat, err := capabilities.Check(bundle, in.Authoring, live, policy.CapabilityPolicy())
+	policy, bundle, compat, err := admit(in.Protocol.Catalog(), in.Profile, in.Authoring, live, in.Bundle)
 	if err != nil {
 		return nil, err
 	}
 	t := &Target{protocol: in.Protocol, profile: in.Profile, live: live, compatibility: compat, policy: policy, bundle: bundle, authoring: in.Authoring, instance: in.InstanceID, artifacts: map[string]attemptadapter.Artifact{}, mode: modes.ForBundle(bundle.JSON())}
-	if err = checkLevelRoutes(bundle.JSON(), live, policy); err != nil {
-		return nil, err
-	}
 	for _, op := range in.Protocol.Operations() {
 		if t.mode.Allows(op.Name) && t.AllowsOperationFeatures(op.Name) && (in.Profile.HTTP() == nil || op.Name != "engine.injection_delete") {
 			t.operations = append(t.operations, op.Name)
@@ -146,6 +135,30 @@ func Build(in Input) (*Target, error) {
 	}
 	t.hostPolicy, _ = json.Marshal(map[string]any{"target_profile": json.RawMessage(in.Profile.RetainedJSON()), "resolved_policy": json.RawMessage(policy.RecordJSON())})
 	return t, nil
+}
+
+// admit checks a bundle against an environment and the target profile's restrictions.
+func admit(catalog *contracts.Catalog, profile *targetprofile.Profile, authoring *capabilities.Export, live *capabilities.Live, raw []byte) (*attemptadapter.Policy, *capabilities.Bundle, *capabilities.Compatibility, error) {
+	policy, err := profile.Resolve(live)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	bundle, err := capabilities.ParseBundle(catalog, raw)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	compat, err := capabilities.Check(bundle, authoring, live, policy.CapabilityPolicy())
+	if err == nil {
+		err = checkLevelRoutes(bundle.JSON(), live, policy)
+	}
+	return policy, bundle, compat, err
+}
+
+// CheckPlanned makes the checks of a launch that need no running environment, so that
+// a bundle the target profile forbids is found when it is created.
+func CheckPlanned(catalog *contracts.Catalog, profile *targetprofile.Profile, export *capabilities.Export, bundle []byte) error {
+	_, _, _, err := admit(catalog, profile, export, capabilities.Planned(export), bundle)
+	return err
 }
 
 // checkLevelRoutes finds, before anything starts, a service the test must switch

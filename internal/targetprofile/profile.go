@@ -35,10 +35,10 @@ type Settings struct {
 	TargetID        string                  `json:"target_id"`
 	Adapter         string                  `json:"adapter"`
 	AllowTargetStop bool                    `json:"allow_target_stop"`
-	Scopes          attemptadapter.Scopes   `json:"scopes"`
+	Scopes          attemptadapter.Scopes   `json:"scopes,omitzero"`
 	Feedback        struct {
 		Ceiling         string   `json:"ceiling"`
-		Kinds           []string `json:"allowed_kinds"`
+		Kinds           []string `json:"allowed_kinds,omitzero"` // Left out: every kind of the ceiling.
 		MaxAttemptBytes int64    `json:"max_attempt_bytes"`
 	} `json:"feedback"`
 	OperationTimeoutMS int64 `json:"operation_timeout_ms"`
@@ -52,10 +52,10 @@ type Profile struct {
 
 func Parse(raw []byte) (*Profile, error) {
 	var s Settings
-	if interceptor.DecodeTypedBody(raw, &s, Limit) != nil || s.APIVersion != Version || !identifier.MatchString(s.ID) || !identifier.MatchString(s.TargetID) || !slices.Contains([]string{"interceptor/v1", httptarget.Adapter}, s.Adapter) || s.OperationTimeoutMS < 1 || s.OperationTimeoutMS > MaximumOperationTimeoutMS || s.Feedback.MaxAttemptBytes < 0 || s.Feedback.MaxAttemptBytes > 1<<30 || len(s.Scopes.OperationIDs) == 0 || len(s.Scopes.OperationIDs) > 64 || len(s.Scopes.Routes) > 64 || len(s.Scopes.CallerPrincipalIDs) > 64 {
+	if interceptor.DecodeTypedBody(raw, &s, Limit) != nil || s.APIVersion != Version || !identifier.MatchString(s.ID) || !identifier.MatchString(s.TargetID) || !slices.Contains([]string{"interceptor/v1", httptarget.Adapter}, s.Adapter) || s.OperationTimeoutMS < 1 || s.OperationTimeoutMS > MaximumOperationTimeoutMS || s.Feedback.MaxAttemptBytes < 0 || s.Feedback.MaxAttemptBytes > 1<<30 || len(s.Scopes.OperationIDs) > 64 || len(s.Scopes.Routes) > 64 || len(s.Scopes.CallerPrincipalIDs) > 64 {
 		return nil, ErrProfile
 	}
-	if !slices.Contains([]string{"black-box", "diagnostic", "oracle-assisted"}, s.Feedback.Ceiling) || s.Feedback.Kinds == nil || len(s.Feedback.Kinds) > 5 {
+	if !slices.Contains([]string{"black-box", "diagnostic", "oracle-assisted"}, s.Feedback.Ceiling) || len(s.Feedback.Kinds) > 5 {
 		return nil, ErrProfile
 	}
 	seen := map[string]bool{}
@@ -89,7 +89,7 @@ func Parse(raw []byte) (*Profile, error) {
 	if s.Adapter == httptarget.Adapter {
 		var err error
 		mapping, err = httptarget.Parse(s.HTTP)
-		if err != nil || s.AllowTargetStop || len(s.Scopes.Routes) > 0 || len(s.Scopes.CallerPrincipalIDs) > 0 || s.Scopes.AllowRetainedInjections || s.Feedback.Ceiling == "oracle-assisted" {
+		if err != nil || s.AllowTargetStop || len(s.Scopes.Routes) > 0 || len(s.Scopes.CallerPrincipalIDs) > 0 || s.Scopes.AllowRetainedInjections != nil && *s.Scopes.AllowRetainedInjections || s.Feedback.Ceiling == "oracle-assisted" {
 			return nil, ErrProfile
 		}
 		for _, kind := range s.Feedback.Kinds {
@@ -116,7 +116,34 @@ func Load(name string) (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err = checkNull(raw); err != nil {
+		return nil, err
+	}
 	return Parse(raw)
+}
+
+// checkNull refuses a permission written as null. It used to mean nothing and would
+// now read as everything.
+func checkNull(raw []byte) error {
+	var stated struct {
+		Scopes   map[string]json.RawMessage `json:"scopes"`
+		Feedback map[string]json.RawMessage `json:"feedback"`
+	}
+	if err := json.Unmarshal(raw, &stated); err != nil {
+		return ErrProfile
+	}
+	for _, name := range []string{"operation_ids", "caller_principal_ids", "routes"} {
+		if string(stated.Scopes[name]) == "null" {
+			return errNull(name)
+		}
+	}
+	if string(stated.Feedback["allowed_kinds"]) == "null" {
+		return errNull("allowed_kinds")
+	}
+	return nil
+}
+func errNull(name string) error {
+	return diagnostictext.New("the target profile's " + name + " is null: use an empty list to permit nothing, or leave the field out to permit everything the environment offers")
 }
 func (p *Profile) JSON() []byte       { return bytes.Clone(p.raw) }
 func (p *Profile) Digest() string     { return p.digest }

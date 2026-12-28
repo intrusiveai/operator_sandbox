@@ -24,7 +24,8 @@ Export also writes the verified native bytes beside the public JSON as
 `sha256-<source.raw_digest hex>.json`. `--capabilities` imports the public file and
 this deterministic companion (or an already verified host-retained copy with the
 same raw hash). Each is a bounded regular file; use no-follow reads and reject
-links or hash mismatches. The companion is at most 4 MiB and stays in host
+links or hash mismatches. Operator writes the same two files, the public one as
+`capabilities.json`, beside every bundle it creates. The companion is at most 4 MiB and stays in host
 provenance storage, outside the Attack Harness input projection. Authors copy references
 and source hashes from the public file; they never construct this companion or
 calculate hashes themselves. No URL lookup or arbitrary source pathname is used.
@@ -40,8 +41,8 @@ native omission semantics. `http-route-set` allowlists are independent exact
 selectors, with empty/omitted lists unrestricted at the capability layer.
 `state-collection` lists existing record keys and writable top-level fields;
 its delivery schemas describe whole records. These fields remain available in
-compact-context detail references. Concrete host authorization is still required;
-discovery does not permit wildcard selection, creation, or immutable-field writes.
+compact-context detail references. The host's target profile may restrict them further;
+discovery does not permit creation or immutable-field writes.
 Absent optional fields stay absent. Normalize native null collections to empty
 arrays only in the public projection, never when verifying the native source.
 No volatile session, worker, revision, readiness, active profile or remaining

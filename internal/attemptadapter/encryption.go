@@ -61,6 +61,9 @@ func LevelSwitches(setup any) int {
 
 // AllowsLevelSwitch reports whether the target profile lets a service change level.
 func (p *Policy) AllowsLevelSwitch(service string) bool {
+	if p.scopes.Routes == nil {
+		return validRoute(p.facts, Route{Surface: "environment_state", Target: Target{Service: LevelService, Collection: LevelCollection, Key: service}, Scopes: []string{"standing"}, Placements: []string{"replace"}, Pointers: []string{LevelPointer}})
+	}
 	return slices.ContainsFunc(p.scopes.Routes, func(r Route) bool {
 		return r.Surface == "environment_state" && r.Target.Service == LevelService && r.Target.Collection == LevelCollection && r.Target.Key == service &&
 			slices.Contains(r.Scopes, "standing") && slices.Contains(r.Placements, "replace") && slices.Contains(r.Pointers, LevelPointer)

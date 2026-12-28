@@ -96,7 +96,7 @@
         "properties": {
           "role": {
             "type": "string",
-            "description": "source, architecture, context, image, intent, template, threat-model, capabilities or campaign."
+            "description": "source, architecture, context, image, intent, template, threat-model, cryptography, vulnerability, capabilities or campaign."
           },
           "name": {
             "type": "string",
@@ -219,6 +219,47 @@
       "type": "string",
       "description": "The check that generated files passed. It never means that they were tested."
     },
+    "interfaces": {
+      "description": "Where an environment blueprint has each of the application's interfaces.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "result",
+          "effect"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "modelled",
+              "left-out",
+              "unsupported",
+              "unresolved"
+            ]
+          },
+          "listener": {
+            "type": "string",
+            "description": "The application's listener in the environment: interface for its main one, or the listener's ID."
+          },
+          "service": {
+            "type": "string",
+            "description": "The simulated service that the application reads this input from."
+          },
+          "effect": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "dependencies": {
       "description": "What an environment blueprint does with each dependency.",
       "type": "array",
@@ -277,6 +318,47 @@
           },
           "capability_refs": {
             "description": "Empty if nothing meets it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "findings": {
+      "description": "Which scenarios of the bundle test what the reviews found.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "review",
+          "id",
+          "name",
+          "scenario_ids",
+          "explanation"
+        ],
+        "properties": {
+          "review": {
+            "enum": [
+              "threat-model",
+              "cryptography",
+              "vulnerability"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The entry's ID in the review document."
+          },
+          "name": {
+            "type": "string"
+          },
+          "scenario_ids": {
+            "description": "Empty if no scenario tests it.",
             "type": "array",
             "items": {
               "type": "string"

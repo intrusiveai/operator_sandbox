@@ -234,7 +234,7 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 		return p.seal(raw, in)
 	}
 	seen := map[string]bool{}
-	if len(r.PreActions) > 0 && !r.Cleanup.Delete && !in.Policy.scopes.AllowRetainedInjections {
+	if len(r.PreActions) > 0 && !r.Cleanup.Delete && !in.Policy.scopes.retains() {
 		return nil, contracts.ArgumentRuleFailure("policy_denied", "/retain_injections", contracts.FailureFacts{"allowed_value": false, "optional": true}, ErrPolicy)
 	}
 	for actionIndex, action := range r.PreActions {
@@ -288,7 +288,8 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	if !slices.Contains(in.Policy.scopes.OperationIDs, r.Invocation.OperationID) {
 		return nil, contracts.ArgumentRuleFailure("policy_denied", "/operation_id", contracts.FailureFacts{"permitted_operations": strings.Join(in.Policy.scopes.OperationIDs, ", ")}, ErrPolicy)
 	}
-	if r.Invocation.CallerPrincipalID != "" && !slices.Contains(in.Policy.scopes.CallerPrincipalIDs, r.Invocation.CallerPrincipalID) {
+	// Without a restriction, Interceptor decides which callers the environment has.
+	if permitted := in.Policy.scopes.CallerPrincipalIDs; r.Invocation.CallerPrincipalID != "" && permitted != nil && !slices.Contains(permitted, r.Invocation.CallerPrincipalID) {
 		return nil, contracts.ArgumentRuleFailure("policy_denied", "/caller_principal_id", contracts.FailureFacts{"permitted_principals": strings.Join(in.Policy.scopes.CallerPrincipalIDs, ", "), "optional": true}, ErrPolicy)
 	}
 	var operation *capabilities.OperationCapability

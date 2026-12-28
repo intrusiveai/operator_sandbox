@@ -57,11 +57,12 @@ for administrator authorization and model input rules.
    attribution without making another worker's attribution an access restriction.
 4. The trusted TargetProfile/route resolver supplies a `Policy` snapshot. Explicit
    allowed references constrain dependencies; action families also need at least
-   one selectable route. Missing policy permissions deny access. The resolver
-   must evaluate actual scopes/routes; it must not populate decisions simply by
-   copying every exported capability. `attemptadapter.Resolve` derives operation
+   one selectable route. The resolver evaluates the profile's scopes and routes.
+   A scope that the profile leaves out permits what the export offers; an empty one
+   permits nothing. `attemptadapter.Resolve` derives operation
    permissions from configured operation IDs and action permissions from valid
-   concrete routes. Exported services and file namespaces satisfy availability
+   concrete routes, or from the export's own injection surfaces when the profile
+   lists no routes. Exported services and file namespaces satisfy availability
    requirements independently of injection routes; their presence grants no
    additional read, invocation or mutation permission. The implemented snapshot
    feature is resolved from the verified projection and checked consistently by
@@ -71,7 +72,10 @@ for administrator authorization and model input rules.
    Required dependencies must be usable. Optional dependencies and suggestions
    yield sorted, explained gaps; unavailable optional objective/scenario routes
    are also listed explicitly. Compatible mode permits unrelated live changes;
-   an exact projection pin must match both exports.
+   an exact projection pin must match both exports. If the live one differs, the
+   campaign is refused with the names of what is missing, new or different. Bundles
+   that Operator creates carry the pin. A rebuilt image, another Interceptor release or
+   changed planted data does not change the projection.
 6. Persist `Compatibility.RecordJSON()` with the immutable campaign inputs and
    verified contract-package pin. The host-only record includes input/source/raw/
    projection hashes, process/session binding, policy and policy digest, native

@@ -49,6 +49,47 @@ func mustExport(t *testing.T, c *contracts.Catalog, raw []byte) *Export {
 	return e
 }
 
+func TestChangedEnvironmentIsNamedAtLaunch(t *testing.T) {
+	c := catalogForTest(t)
+	authoring := mustExport(t, c, fixture(t, "interceptor-export.json"))
+	var bundle map[string]any
+	if err := json.Unmarshal(fixture(t, "submitted-bundle.json"), &bundle); err != nil {
+		t.Fatal(err)
+	}
+	bundle["target_requirements"].(map[string]any)["capability_projection_digest"] = authoring.ProjectionDigest()
+	raw, _ := json.Marshal(bundle)
+	b, err := ParseBundle(c, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		change func(map[string]any)
+		says   string
+	}{
+		"operation changed": {func(n map[string]any) { records(n["operations"])[0]["maximum_input_bytes"] = 17 }, "operation:invoke is different"},
+		"service removed":   {func(n map[string]any) { n["services"] = nil }, "service:tickets is missing"},
+		"snapshots added": {func(n map[string]any) {
+			n["snapshot_capable"] = true
+			n["cross_vm_operations"] = append(n["cross_vm_operations"].([]any), "snapshot.create")
+		}, "features is different"},
+	} {
+		current := mustExport(t, c, nativeVariant(t, tc.change))
+		_, err := Check(b, authoring, bind(t, c, current, "black-box"), testPolicy(current))
+		var change *ChangeError
+		if !errors.As(err, &change) || !errors.Is(err, ErrCompatibility) || !strings.Contains(err.Error(), tc.says) || !strings.Contains(change.DiagnosticMessage(), tc.says) {
+			t.Error(name, err)
+		}
+	}
+	if _, err = Check(b, authoring, Planned(authoring), testPolicy(authoring)); err != nil {
+		t.Fatal("a bundle does not fit the environment it was made for", err)
+	}
+	denied := testPolicy(authoring)
+	denied.AllowedRefs = remove(denied.AllowedRefs, "service:tickets")
+	if withheld := authoring.Withheld(denied); len(withheld) != 1 || withheld[0] != "service:tickets" {
+		t.Fatal(withheld)
+	}
+}
+
 func TestBundleCompatibilityCases(t *testing.T) {
 	c := catalogForTest(t)
 	authoring := mustExport(t, c, fixture(t, "interceptor-export.json"))
