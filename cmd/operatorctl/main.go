@@ -134,7 +134,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "       operatorctl skill build|import|check|set|remove [options]")
 		fmt.Fprintln(stderr, "       operatorctl run --bundle FILE [--environment DIR | [--capabilities FILE] [--target-profile FILE]] --output DIR [--collection ID] [--service] [--wait]")
 		fmt.Fprintln(stderr, "       operatorctl capabilities export (--native FILE | --environment DIR | --capabilities FILE) --output FILE [--target-profile FILE]")
-		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--blueprint DIR [--target-profile FILE] | --environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR")
+		fmt.Fprintln(stderr, "       operatorctl pqc-bundle create --requirements FILE (--blueprint DIR [--target-profile FILE] | --environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--cryptography FILE]")
 		fmt.Fprintf(stderr, "       operatorctl review %s [--architecture FILE] --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
 		fmt.Fprintln(stderr, "       "+blueprintUsage)
 		fmt.Fprintf(stderr, "       %s\n       %s\n       %s\n", templateUsage, bundleUsage, reportUsage)

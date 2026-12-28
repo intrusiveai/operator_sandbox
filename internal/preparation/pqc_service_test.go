@@ -58,7 +58,7 @@ func pqcInput(t *testing.T, routes, kinds, certificates string) func(*preparatio
 		if err != nil {
 			t.Fatal(err)
 		}
-		if in.Bundle, _, err = pqc.Create(wanted, export.PublicJSON()); err != nil {
+		if in.Bundle, _, err = pqc.Create(wanted, export.PublicJSON(), nil); err != nil {
 			t.Fatal(err)
 		}
 		in.Artifacts = nil

@@ -185,7 +185,8 @@ func TestGenerateBlueprintAndBundle(t *testing.T) {
 		tasks = append(tasks, b.task)
 		return campaign(ctx, root, id, digest)
 	}
-	flags := []string{"--template", template, "--bundle-output", bundle, "--target-profile", profile, "--collection", "nightly"}
+	found := b.review(t, "vulnerability", `{"findings":[],"open_questions":[]}`)
+	flags := []string{"--template", template, "--bundle-output", bundle, "--target-profile", profile, "--collection", "nightly", "--vulnerability", found}
 	code, _, stdout, stderr := b.run(flags...)
 	if code != 0 || strings.Join(tasks, " ") != "environment-blueprint scenario-bundle" {
 		t.Fatal(code, tasks, stderr)
@@ -201,7 +202,15 @@ func TestGenerateBlueprintAndBundle(t *testing.T) {
 	if len(receipts) != 2 || receipts[0].Mode != "artifact-generation" || receipts[0].Task != "environment-blueprint" || receipts[1].Mode != "artifact-generation" || receipts[1].Task != "scenario-bundle" || receipts[0].CampaignID == receipts[1].CampaignID {
 		t.Fatal(stdout)
 	}
-	if in := receipts[1].Inputs; len(in) != 2 || in[1].Role != "capabilities" || in[1].Name != "delivery-example" {
+	roles := func(r taskReceipt) string {
+		out := []string{}
+		for _, in := range r.Inputs {
+			out = append(out, in.Role)
+		}
+		return strings.Join(out, " ")
+	}
+	// Both campaigns get the reviews and the template.
+	if roles(receipts[0]) != "source architecture template vulnerability image" || roles(receipts[1]) != "template architecture vulnerability capabilities" || receipts[1].Inputs[3].Name != "delivery-example" {
 		t.Fatal(stdout)
 	}
 	// This profile permits one operation and no injections: the model is told.
@@ -234,6 +243,7 @@ func TestGenerateBlueprintAndBundle(t *testing.T) {
 	}{
 		"no template":     {[]string{"--template", ""}, "usage: operatorctl generate environment-blueprint"},
 		"no bundle":       {[]string{"--bundle-output", ""}, "usage: operatorctl generate environment-blueprint"},
+		"another review":  {[]string{"--threat-model", found}, "cannot use the threat model"},
 		"bad template":    {[]string{"--template", profile}, "cannot use the scenario template"},
 		"no profile":      {[]string{"--target-profile", ""}, "name one with --target-profile"},
 		"same directory":  {[]string{"--bundle-output", b.output}, "must be another directory than --output"},

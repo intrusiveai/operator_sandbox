@@ -53,8 +53,10 @@ type Outcome struct {
 	Failure string `json:"failure,omitempty"`
 	// Verification names the check that generated files passed. It is never "tested".
 	Verification string       `json:"verification,omitempty"`
+	Interfaces   []Dependency `json:"interfaces,omitempty"`
 	Dependencies []Dependency `json:"dependencies,omitempty"`
 	Needs        []Need       `json:"needs,omitempty"`
+	Findings     []Finding    `json:"findings,omitempty"`
 	Gaps         []string     `json:"gaps"`
 }
 
@@ -66,13 +68,15 @@ type Need struct {
 	Explanation  string   `json:"explanation"`
 }
 
-// Dependency says what became of one thing the application depends on.
+// Dependency says what became of one thing the application depends on, or of one
+// interface that it offers.
 type Dependency struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Result  string `json:"result"` // modelled, left-out, unsupported or unresolved
-	Service string `json:"service,omitempty"`
-	Effect  string `json:"effect"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Result   string `json:"result"` // modelled, left-out, unsupported or unresolved
+	Service  string `json:"service,omitempty"`
+	Listener string `json:"listener,omitempty"`
+	Effect   string `json:"effect"`
 }
 
 func All() []Mode { return slices.Clone(all) }

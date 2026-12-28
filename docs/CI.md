@@ -70,6 +70,10 @@ operatorctl report --run "$OUT/runs/first" \
 
 Notes:
 
+- The other [reviews](CODE_REVIEW.md) are optional. Run `operatorctl review threat-model`,
+  `cryptography` or `vulnerability` after the architecture review, and name their files
+  when you generate the environment: the blueprint and the bundle then take them into
+  account. A review or a template that you already have works too.
 - Leave out the four model options of `interceptor run` if the application uses no
   model. For other providers, see Interceptor's documentation.
 - The script stops at the first command that does not finish. The
@@ -87,4 +91,5 @@ Notes:
 - Two jobs cannot test on one machine at the same time, because Interceptor uses a fixed
   port.
 - For a [PQC test](PQC_TESTING.md), leave out the template, `--template` and
-  `--bundle-output`, and use `operatorctl pqc-bundle create --blueprint "$OUT/environment"`.
+  `--bundle-output`, and use `operatorctl pqc-bundle create --blueprint "$OUT/environment"`,
+  with `--cryptography` to compare the test with a cryptography review.

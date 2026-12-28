@@ -12,6 +12,7 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
+import shlex
 import signal
 import socket
 import subprocess
@@ -188,14 +189,14 @@ def campaign(case, args, work, output, runtime, image):
         installed = json.loads(run(args.operator, 'install', '--archive', args.operator_archive, '--root', work / 'installation',
             '--config', work / 'config/config.yaml', '--state-root', work / 'state', '--image', args.harness_image))
         operator, config = Path(installed['command']), work / 'config/config.yaml'
-        environment = work / 'environment'; environment.mkdir(mode=0o700)
-        save(environment / 'target-profile.json', {'api_version': 'operator.dev/target-profile/v1alpha1', 'id': 'pqc', 'target_id': 'pqc-reference',
+        # A development build of Interceptor runs from its checkout.
+        program = work / 'interceptor'
+        program.write_text(f'#!/bin/sh\ncd {shlex.quote(str(args.interceptor_source))} && exec {shlex.quote(str(args.interceptor))} "$@"\n')
+        program.chmod(0o700)
+        profile = work / 'target-profile.json'  # Without restrictions, a test may use all that the environment offers.
+        save(profile, {'api_version': 'operator.dev/target-profile/v1alpha1', 'id': 'pqc', 'target_id': 'pqc-reference',
             'adapter': 'interceptor/v1', 'allow_target_stop': True, 'operation_timeout_ms': 90000,
-            'scopes': {'operation_ids': ['check-api', 'check-database', 'status'], 'caller_principal_ids': [], 'allow_retained_injections': False,
-                       'routes': [{'surface': 'environment_state', 'target': {'service': 'interceptor-transport', 'collection': 'encryption', 'key': service},
-                                   'scopes': ['standing'], 'placements': ['replace'], 'pointers': ['/level']} for service in ('api', 'database')]},
-            'feedback': {'ceiling': 'black-box', 'allowed_kinds': ['target_output', 'transport_handshake'], 'max_attempt_bytes': 1048576}})
-        save(work / 'native.json', json.loads(native('capabilities', '--environment', blueprint)))
+            'feedback': {'ceiling': 'black-box', 'max_attempt_bytes': 1048576}})
         run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', work / 'tls.key', '-out', work / 'tls.pem',
             '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1')
         with PQCModel(work / 'tls.pem', work / 'tls.key', case == 'enforced-incomplete') as model, (output / 'interceptor.log').open('w') as log:
@@ -206,12 +207,11 @@ def campaign(case, args, work, output, runtime, image):
             with config.open('a') as stream:
                 stream.write(f'\nmodel: {{profile_file: {json.dumps(str(work / "model.json"))}}}\n')
                 stream.write('docker: ' + json.dumps({k: runtime[k] for k in ('executable', 'endpoint')}) + '\n')
-            run(operator, 'capabilities', 'export', '--config', config, '--native', work / 'native.json',
-                '--target-profile', environment / 'target-profile.json', '--output', environment / 'capabilities.json')
+                stream.write(f'interceptor: {{executable: {json.dumps(str(program))}}}\n')
             save(work / 'requirements.json', {'api_version': 'operator.dev/pqc-requirements/v1alpha1', 'requirement': 'enforced',
                 'interfaces': {name: {'exclude': 'Not part of this proof.'} for name in SKIPPED}})
             save(output / 'pqc-bundle.json', json.loads(run(operator, 'pqc-bundle', 'create', '--config', config,
-                '--requirements', work / 'requirements.json', '--environment', environment, '--output', work / 'bundle')))
+                '--requirements', work / 'requirements.json', '--blueprint', blueprint, '--target-profile', profile, '--output', work / 'bundle')))
             session = subprocess.Popen([str(args.interceptor), 'run', '--environment', str(blueprint)], cwd=args.interceptor_source,
                                        env=env, stdout=log, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + 120
@@ -220,7 +220,7 @@ def campaign(case, args, work, output, runtime, image):
                     raise RuntimeError('Interceptor did not become ready; see interceptor.log')
                 time.sleep(.2)
             finished = subprocess.run([str(a) for a in (operator, 'run', '--config', config, '--bundle', work / 'bundle/scenario-bundle.json',
-                '--environment', environment, '--collection', 'pqc-proof', '--output', work / 'run', '--wait', '--wait-timeout', '15m')],
+                '--target-profile', profile, '--collection', 'pqc-proof', '--output', work / 'run', '--wait', '--wait-timeout', '15m')],
                 text=True, capture_output=True, timeout=960)
             (output / 'operator.log').write_text(finished.stdout + finished.stderr)
             exported = subprocess.run([str(operator), 'export', '--run', str(work / 'run'), '--output', str(output / 'campaign')],

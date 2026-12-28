@@ -116,6 +116,32 @@ func (r *reviewFixture) summarize(t *testing.T) {
 	}
 }
 
+// review writes the document of another review of the same source.
+func (r *reviewFixture) review(t *testing.T, id, text string) string {
+	t.Helper()
+	copied, err := source.Freeze(context.Background(), r.source, source.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := modes.TaskOf(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := modes.ReviewMaterial("architecture", readFile(t, r.architecture), copied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := (&modes.Work{Task: task, Source: copied, Materials: []modes.Material{summary}}).Finish(context.Background(), []modes.Output{{Name: id + ".json", Content: []byte(text)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(t.TempDir(), id+".json")
+	if err = os.WriteFile(name, result.Files[0].Content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
 func (r *reviewFixture) run(args ...string) (code int, receipt taskReceipt, stdout, stderr string) {
 	var out, diagnostic bytes.Buffer
 	code = reviewCommandWith(context.Background(), append([]string{r.task, "--source", r.source, "--output", r.output}, args...), &out, &diagnostic, r.paths, r.deps)

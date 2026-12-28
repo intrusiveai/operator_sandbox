@@ -111,6 +111,15 @@ its [report](REPORTING.md) uses the same scenario IDs. So you can compare what t
 suggests with what a running copy did. `supported` in a review is still only a reading of
 the code; `supported` in a report rests on a test.
 
+## Use a review in a test
+
+The reviews also help Operator prepare a test. Give them to
+`operatorctl generate environment-blueprint` and `operatorctl generate scenario-bundle`,
+as described in [Generate artifacts](ARTIFACT_GENERATION.md): the environment then has
+what the findings concern, and the bundle can add scenarios for them. A cryptography
+review also shows [what a PQC test covers](PQC_TESTING.md#compare-it-with-the-source).
+The reviews never reach the campaign that runs the test.
+
 ## What is copied and what is sent
 
 Operator copies the source once, masks secrets in the copy, and never opens your

@@ -27,6 +27,8 @@ type pqcBundleReceipt struct {
 	TargetID     string          `json:"target_id"`
 	Tested       []string        `json:"tested"`
 	NotTested    []pqc.NotTested `json:"not_tested"`
+	// Connections are those that the cryptography review lists.
+	Connections []pqc.Connection `json:"connections,omitempty"`
 }
 
 // createPQCBundle writes the test plan for an environment without a model: the
@@ -40,11 +42,16 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	var selection targetFlags
 	selection.bind(f)
 	selection.bindBlueprint(f)
+	cryptography := f.String("cryptography", "", "cryptography.json written by operatorctl review cryptography; needs --blueprint with its receipt.json")
 	if f.Parse(args) != nil {
 		return 2
 	}
 	if f.NArg() != 0 || *config == "" || *requirements == "" || *output == "" || !selection.valid() || !selection.named() {
 		fmt.Fprintln(stderr, "pqc-bundle create requires --requirements, --output and one of --blueprint, --environment and --capabilities")
+		return 2
+	}
+	if *cryptography != "" && selection.blueprint == "" {
+		fmt.Fprintln(stderr, "--cryptography needs --blueprint, because the blueprint's receipt.json says what stands for each connection")
 		return 2
 	}
 	fail := func(what string, err error) int {
@@ -76,7 +83,13 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
-	bundle, notTested, err := pqc.Create(wanted, export.PublicJSON())
+	var connections []pqc.Connection
+	if *cryptography != "" {
+		if connections, err = reviewedConnections(*cryptography, selection.blueprint); err != nil {
+			return fail("cannot use the cryptography review", err)
+		}
+	}
+	bundle, notTested, err := pqc.Create(wanted, export.PublicJSON(), connections)
 	if err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
@@ -95,7 +108,7 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return fail("cannot read the scenario bundle", err)
 	}
-	receipt := pqcBundleReceipt{APIVersion: "operator.dev/pqc-bundle-receipt/v1alpha1", BundleFile: filepath.Join(directory, bundleFile), BundleDigest: contracts.RawDigest(bundle), TargetID: export.TargetID(), Tested: []string{}, NotTested: notTested}
+	receipt := pqcBundleReceipt{APIVersion: "operator.dev/pqc-bundle-receipt/v1alpha1", BundleFile: filepath.Join(directory, bundleFile), BundleDigest: contracts.RawDigest(bundle), TargetID: export.TargetID(), Tested: []string{}, NotTested: notTested, Connections: connections}
 	for _, scenario := range plan.Scenarios {
 		receipt.Tested = append(receipt.Tested, scenario.Test.Interface)
 	}
@@ -103,4 +116,18 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 		return 1
 	}
 	return 0
+}
+
+// reviewedConnections matches the review's connections with the environment, by what the
+// blueprint's receipt says about each.
+func reviewedConnections(review, blueprint string) ([]pqc.Connection, error) {
+	raw, err := readInput(review)
+	if err != nil {
+		return nil, err
+	}
+	receipt, err := readInput(filepath.Join(blueprint, receiptFile))
+	if err != nil {
+		return nil, fmt.Errorf("the blueprint's receipt: %w", err)
+	}
+	return modes.Connections(raw, receipt)
 }

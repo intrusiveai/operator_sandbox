@@ -17,7 +17,9 @@ You need an Interceptor release with contract 0.6.0 and a matching Attack Harnes
    to test: post-quantum only, classical TLS 1.3, TLS 1.2 and, where the protocol starts
    unencrypted, no encryption. An interface without levels of its own cannot be tested.
    Set each service's default to a level the application can start with. A classical-only
-   application may not start at all against a database that accepts only PQC.
+   application may not start at all against a database that accepts only PQC. Operator
+   chooses it from the cryptography review if you
+   [generate the blueprint](ARTIFACT_GENERATION.md#environment-blueprint) with one.
 2. **Give every operation an input contract.** Operator only calls operations that have
    one. For an operation without a request body, declare the media type
    `application/octet-stream` with encoding `bytes`; the test then sends an empty body.
@@ -77,6 +79,27 @@ operatorctl report --run ./runs/pqc --output ./out/pqc-report
 [bundle that Operator creates](ARTIFACT_GENERATION.md#scenario-bundle), what the
 environment offers is stored beside the bundle and compared with the running environment
 at launch.
+
+### Compare it with the source
+
+A [cryptography review](CODE_REVIEW.md) lists every connection of the application, also
+those that the environment does not have. Add it to see what the test covers:
+
+```sh
+operatorctl pqc-bundle create --requirements ./pqc-requirements.json \
+  --blueprint ./environment --cryptography ./out/cryptography/cryptography.json \
+  --output ./pqc-bundle
+```
+
+The receipt then lists each connection under `connections`: what stands for it in the
+environment, whether it is tested, and what the code appears to use. A connection that
+the environment does not have is also listed as untested in the bundle and in the
+[report](REPORTING.md). The review never changes your requirements or the tests.
+
+Operator matches the two by the `receipt.json` in the blueprint's folder, so this needs a
+blueprint that `operatorctl generate environment-blueprint` wrote from the same source.
+
+### Check what is tested
 
 The receipt on standard output names the interfaces that will be tested and those that
 will not, with the reason. A bundle written by hand passes the same checks. An

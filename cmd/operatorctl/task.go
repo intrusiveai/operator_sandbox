@@ -136,6 +136,7 @@ func freezeStart(ctx context.Context, file string, paths hostconfig.Paths, selec
 // taskFlags are the options that every review and generation command shares.
 type taskFlags struct {
 	config, output, collection, source, architecture, context, template string
+	threats, cryptography, vulnerabilities                              string
 	include, exclude                                                    stringsFlag
 	print                                                               bool
 }
@@ -155,6 +156,29 @@ func (t *taskFlags) bindSource(f *flag.FlagSet) {
 
 func (t *taskFlags) bindArchitecture(f *flag.FlagSet) {
 	f.StringVar(&t.architecture, "architecture", "", "architecture.json written by operatorctl review architecture")
+}
+
+// bindReviews adds the other reviews, which a generation task can take into account.
+func (t *taskFlags) bindReviews(f *flag.FlagSet) {
+	f.StringVar(&t.threats, "threat-model", "", "threat-model.json written by operatorctl review threat-model")
+	f.StringVar(&t.cryptography, "cryptography", "", "cryptography.json written by operatorctl review cryptography")
+	f.StringVar(&t.vulnerabilities, "vulnerability", "", "vulnerability.json written by operatorctl review vulnerability")
+}
+
+// addReviews gives the task the review documents that the customer names, each by the
+// name of its review task.
+func (t *taskFlags) addReviews(p *preparedTask) error {
+	for _, r := range []struct{ task, file string }{{"architecture", t.architecture}, {"threat-model", t.threats}, {"cryptography", t.cryptography}, {"vulnerability", t.vulnerabilities}} {
+		if r.file == "" || p.work.Material(r.task) != nil {
+			continue
+		}
+		if err := p.add(r.task, "--"+r.task, r.file, func(raw []byte) (modes.Material, error) {
+			return modes.ReviewMaterial(r.task, raw, p.work.Source)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func taskNames(mode string) string {
@@ -246,7 +270,7 @@ func (t *taskFlags) readSource(ctx context.Context, task modes.Task, stderr io.W
 		out.masked = mask.Masked()
 	}
 	if task.Architecture {
-		described, err := modes.ArchitectureMaterial(summary, copied)
+		described, err := modes.ReviewMaterial("architecture", summary, copied)
 		if err != nil {
 			return preparedTask{}, err
 		}
@@ -257,6 +281,9 @@ func (t *taskFlags) readSource(ctx context.Context, task modes.Task, stderr io.W
 		if err := out.add("template", "--template", t.template, modes.TemplateMaterial); err != nil {
 			return preparedTask{}, err
 		}
+	}
+	if err := t.addReviews(&out); err != nil {
+		return preparedTask{}, err
 	}
 	return out, nil
 }

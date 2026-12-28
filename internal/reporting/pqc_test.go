@@ -24,7 +24,7 @@ func pqcEvidence(t *testing.T, conclusion string) *pqcFacts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, _, err := pqc.Create(wanted, public)
+	bundle, _, err := pqc.Create(wanted, public, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

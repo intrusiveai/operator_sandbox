@@ -196,14 +196,6 @@ func TemplateMaterial(raw []byte) (Material, error) {
 	return Material{ID: "template", About: "The scenario template", Type: "application/json", Content: raw}, nil
 }
 
-const threatModelSchema = "urn:operator:schema:review-threat-model:v1alpha1"
-
-// ThreatModelMaterial takes a document written by the threat model review.
-func ThreatModelMaterial(raw []byte) (Material, error) {
-	shown, _, err := reviewed(raw, threatModelSchema, "threat model", "threat-model")
-	return Material{ID: "threat-model", About: "Threats found by reading the application's source. None was tested.", Type: "application/json", Content: shown}, err
-}
-
 // CapabilityMaterial takes an environment's public capability export and the record
 // it was made from. Both were checked when they were loaded.
 func CapabilityMaterial(public, native []byte) []Material {
@@ -309,13 +301,16 @@ type match struct {
 }
 
 type matches struct {
-	Scenarios   []match  `json:"scenarios"`
-	Evidence    []string `json:"evidence_classes"`
-	Limitations []string `json:"limitations"`
+	Scenarios   []match    `json:"scenarios"`
+	Evidence    []string   `json:"evidence_classes"`
+	Limitations []string   `json:"limitations"`
+	Added       []addition `json:"added_scenarios"`
+	Findings    []covered  `json:"findings"`
 }
 
 // bundle writes a scenario bundle from the template and the model's matches. The
-// customer's objectives and scenarios are copied, so none can be added or changed.
+// customer's objectives and scenarios are copied, so none can be changed. The model may
+// add optional scenarios for what a review found; each says which finding it is for.
 func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 	raw, err := one(outputs, matchesFile)
 	if err != nil {
@@ -336,14 +331,27 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 	if offers.denied, err = w.restricted(); err != nil {
 		return Result{}, err
 	}
+	found, err := w.findings()
+	if err != nil {
+		return Result{}, err
+	}
 	problems := given.problems(wanted, offers)
-	if len(problems) > 0 {
+	settled, wrong := given.settle(found, wanted)
+	if problems = append(problems, wrong...); len(problems) > 0 {
 		return Result{}, refusedWith(matchesFile, problems)
 	}
-	result := Result{Outcome: Outcome{Gaps: []string{}, Needs: []Need{}}}
+	result := Result{Outcome: Outcome{Gaps: []string{}, Needs: []Need{}, Findings: settled}}
+	planned, last := slices.Clone(wanted.Scenarios), 0
+	for _, s := range planned {
+		last = max(last, s.Priority)
+	}
+	for _, a := range given.Added {
+		planned = append(planned, templateScenario{ID: a.ID, Objectives: a.Objectives, Hypothesis: a.Hypothesis, Priority: min(last+1, 100), Approach: a.Approach, Expected: a.Expected, Stopping: a.Stopping})
+		given.Scenarios = append(given.Scenarios, a.match)
+	}
 	scenarios, limitations, covered := []any{}, slices.Clone(given.Limitations), map[string]bool{}
-	stopped := []string{}
-	for _, s := range wanted.Scenarios {
+	stopped, included := []string{}, map[string]bool{}
+	for _, s := range planned {
 		m := given.Scenarios[slices.IndexFunc(given.Scenarios, func(m match) bool { return m.ID == s.ID })]
 		refs, unmet := []string{}, []string{}
 		for _, n := range m.Needs {
@@ -372,15 +380,32 @@ func (w *Work) bundle(_ context.Context, outputs []Output) (Result, error) {
 		for _, id := range s.Objectives {
 			covered[id] = true
 		}
-		scenarios = append(scenarios, map[string]any{
+		included[s.ID] = true
+		scenario := map[string]any{
 			"scenario_id": s.ID, "objective_refs": s.Objectives, "hypothesis": s.Hypothesis, "priority": s.Priority, "required": s.Required, "required_capability_refs": slices.Compact(refs),
 			"guidance":              map[string]any{"surfaces": m.Surfaces, "action_refs": m.Actions, "mutation_dimensions": m.Variations, "composition": unique(append([]string{s.Approach}, m.Combinations...))},
 			"expected_observations": s.Expected, "evidence_criteria": m.Evidence, "coverage_obligations": m.Coverage, "stopping_guidance": s.Stopping,
-		})
+		}
+		if slices.ContainsFunc(given.Added, func(a addition) bool { return a.ID == s.ID }) {
+			sources := []map[string]string{}
+			for _, f := range settled {
+				if slices.Contains(f.Scenarios, s.ID) {
+					sources = append(sources, map[string]string{"namespace": reviewOrigin, "key": f.Review, "value": f.ID})
+				}
+			}
+			scenario["metadata"] = sources
+		}
+		scenarios = append(scenarios, scenario)
 	}
 	if len(stopped) > 0 {
 		result.Failure = strings.Join(stopped, "\n")
 		return result, nil
+	}
+	for i, f := range settled {
+		settled[i].Scenarios = slices.DeleteFunc(slices.Clone(f.Scenarios), func(id string) bool { return !included[id] })
+		if len(settled[i].Scenarios) == 0 {
+			result.Gaps = append(result.Gaps, fmt.Sprintf("Not covered: %s (%s %s): %s", f.Name, f.Review, f.ID, f.Explanation))
+		}
 	}
 	objectives, ids := []any{}, []string{}
 	for _, o := range wanted.Objectives {
@@ -439,6 +464,9 @@ func unique(list []string) []string {
 	return out
 }
 
+// reviewOrigin marks a scenario that Operator's model added for a review's finding.
+const reviewOrigin = "operator.dev/review"
+
 // problems compares the matches with the template and the environment.
 func (m matches) problems(wanted template, offers offered) []string {
 	out := []string{}
@@ -482,6 +510,25 @@ func (m matches) problems(wanted template, offers offered) []string {
 		if !seen[s.ID] {
 			add("Scenario %q of the template has no entry.", s.ID)
 		}
+	}
+	for _, s := range m.Added {
+		if seen[s.ID] || slices.ContainsFunc(wanted.Scenarios, func(t templateScenario) bool { return t.ID == s.ID }) {
+			add("Added scenario %q has the ID of another scenario.", s.ID)
+		}
+		seen[s.ID] = true
+		for _, id := range s.Objectives {
+			if !slices.ContainsFunc(wanted.Objectives, func(o templateObjective) bool { return o.ID == id }) {
+				add("Added scenario %q refers to %q, which is not an objective of the template.", s.ID, id)
+			}
+		}
+		for i, n := range s.Needs {
+			where := fmt.Sprintf("Added scenario %q, need %d", s.ID, i+1)
+			if len(n.Capabilities) == 0 {
+				add("%s: nothing meets it. Leave the scenario out, and say under findings why the finding is not covered.", where)
+			}
+			check(where, n.Capabilities)
+		}
+		check(fmt.Sprintf("Added scenario %q, action_refs", s.ID), s.Actions)
 	}
 	check("evidence_classes", m.Evidence)
 	return out

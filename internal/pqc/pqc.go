@@ -19,9 +19,9 @@ const (
 	// defaultLevel is Interceptor's own level for an interface that declares none.
 	defaultLevel = "interceptor-default"
 	newest       = "TLS1.3"
-	// mainInterface is the application's own HTTPS listener. It is tested by
+	// MainInterface is the application's own HTTPS listener. It is tested by
 	// invoking an operation; other listeners are probed.
-	mainInterface = "interface"
+	MainInterface = "interface"
 )
 
 var ErrBundle = diagnostictext.New("the scenario bundle cannot run a post-quantum cryptography test")
@@ -274,7 +274,7 @@ func (e *Environment) Check(p Plan) error {
 		if !i.Testable() {
 			return problem("%s: the environment declares no encryption levels for it", where)
 		}
-		if !e.invocable && (!i.Listener || i.ID == mainInterface) {
+		if !e.invocable && (!i.Listener || i.ID == MainInterface) {
 			return problem("%s: no operation has an input contract, so nothing can make the application connect", where)
 		}
 		for _, level := range s.Test.Levels {

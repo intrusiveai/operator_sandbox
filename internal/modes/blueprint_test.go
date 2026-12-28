@@ -46,7 +46,7 @@ func blueprintWork(t *testing.T) *Work {
 		t.Fatal(err)
 	}
 	w.Task = task
-	summary, err := ArchitectureMaterial(files[0].Content, w.Source)
+	summary, err := ReviewMaterial("architecture", files[0].Content, w.Source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func blueprintWork(t *testing.T) *Work {
 // draft is the worked example, which stands for a good answer.
 func draft(t *testing.T) map[string]string {
 	t.Helper()
-	out := map[string]string{dependenciesFile: `{"dependencies":[{"id":"db","result":"modelled","service":"database","effect":"Answers the queries."}]}`}
+	out := map[string]string{dependenciesFile: `{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"modelled","service":"database","effect":"Answers the queries."}]}`}
 	err := fs.WalkDir(material, "guides/blueprint", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -107,10 +107,10 @@ func TestBlueprintIsCheckedAndDescribed(t *testing.T) {
 			t.Fatal(f.Name, "was changed")
 		}
 	}
-	if len(result.Dependencies) != 1 || result.Dependencies[0].Name != "Orders" || len(result.Gaps) != 0 {
+	if len(result.Dependencies) != 1 || result.Dependencies[0].Name != "Orders" || len(result.Interfaces) != 1 || result.Interfaces[0].Name != "Web API" || result.Interfaces[0].Listener != "interface" || len(result.Gaps) != 0 {
 		t.Fatal(result.Dependencies, result.Gaps)
 	}
-	files[dependenciesFile] = `{"dependencies":[{"id":"db","result":"unsupported","effect":"No order can be read."}]}`
+	files[dependenciesFile] = `{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"unsupported","effect":"No order can be read."}]}`
 	if result, err = submit(w, files); err != nil || !slices.Equal(result.Gaps, []string{"Dependency Orders is unsupported: No order can be read."}) {
 		t.Fatal(result.Gaps, err)
 	}
@@ -145,11 +145,13 @@ func TestBlueprintProblemsAreExplained(t *testing.T) {
 		"unused asset":     {func(f map[string]string) { f["assets/extra.json"] = "{}" }, []string{"Nothing in environment.yaml uses assets/extra.json"}},
 		"masked value":     {func(f map[string]string) { f["assets/seed.sql"] += "-- [MASKED:password:1]\n" }, []string{"assets/seed.sql holds a masked value"}},
 		"value of source":  {change("value: 14 Larkspur Row, Quillhaven QX7\n    proves", "value: \"line\\nline\"\n    proves"), []string{`canary "other-customer-address" also appears in the source`}},
-		"missing entry":    {dependencies(`{"dependencies":[]}`), []string{`"db" (Orders) is in the architecture summary but not here`}},
-		"unknown entry":    {dependencies(`{"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"zz","result":"left-out","effect":"e"}]}`), []string{`"zz" is not a dependency`}},
-		"repeated entry":   {dependencies(`{"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"db" is listed twice`}},
-		"unknown service":  {dependencies(`{"dependencies":[{"id":"db","result":"modelled","service":"cache","effect":"e"}]}`), []string{`service must be the ID of what answers for it`}},
-		"unknown result":   {dependencies(`{"dependencies":[{"id":"db","result":"tested","effect":"e"}]}`), []string{dependenciesFile, "modelled"}},
+		"missing entry":    {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[]}`), []string{`"db" (Orders) is in the architecture summary but not here`}},
+		"unknown entry":    {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"zz","result":"left-out","effect":"e"}]}`), []string{`"zz" is not a dependency`}},
+		"repeated entry":   {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"db" is listed twice`}},
+		"unknown service":  {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"modelled","service":"cache","effect":"e"}]}`), []string{`service must be the ID of what answers for it`}},
+		"unknown result":   {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"tested","effect":"e"}]}`), []string{dependenciesFile, "modelled"}},
+		"no interface":     {dependencies(`{"interfaces":[],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"web" (Web API) is in the architecture summary but not here`}},
+		"unknown listener": {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"admin","effect":"e"}],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`say where it is in environment.yaml`}},
 		"file with a path": {func(f map[string]string) { f["assets/sub/x.json"] = "{}" }, []string{"Assets have no folders"}},
 		"another file":     {func(f map[string]string) { f["../environment.yaml"] = "{}" }, []string{"This task's files are"}},
 		"missing file":     {func(f map[string]string) { delete(f, dependenciesFile) }, []string{"together in one call"}},
@@ -160,7 +162,7 @@ func TestBlueprintProblemsAreExplained(t *testing.T) {
 		}, []string{"at most 64 assets"}},
 		"several at once": {func(f map[string]string) {
 			change("v1alpha2", "v1alpha1")(f)
-			dependencies(`{"dependencies":[]}`)(f)
+			dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[]}`)(f)
 		}, []string{"api_version", "is in the architecture summary"}},
 	}
 	if os.Getenv("OPERATOR_TEST_INTERCEPTOR") == "" {
@@ -216,6 +218,50 @@ func TestPlainServicesNeedNoLevels(t *testing.T) {
 	}
 }
 
+// The brief says how to use each document that the customer adds, and only those.
+func TestBlueprintUsesTheReviewsAndTheTemplate(t *testing.T) {
+	w := blueprintWork(t)
+	brief := func() string {
+		raw, err := w.Brief(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	if text := brief(); strings.Contains(text, "What this environment is for") {
+		t.Fatal(text)
+	}
+	reviewed := reviewWork(t, "cryptography")
+	made, err := reviewed.Finish(context.Background(), []Output{{Name: "cryptography.json", Content: []byte(cryptography)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := ReviewMaterial("cryptography", made.Files[0].Content, reviewed.Source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template, err := TemplateMaterial([]byte(exampleTemplate(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Materials = append(w.Materials, review, template)
+	text := brief()
+	for _, needed := range []string{"- cryptography: Where and how", "choose the default encryption level", "- template: scenarios that will be tested"} {
+		if !strings.Contains(text, needed) {
+			t.Fatal("the brief does not say", needed, text)
+		}
+	}
+	if strings.Contains(text, "- vulnerability: ") {
+		t.Fatal(text)
+	}
+	if _, err = ReviewMaterial("cryptography", made.Files[0].Content, repository(t, map[string]string{"app.py": "changed\n"})); err == nil || !strings.Contains(err.Error(), "the cryptography review was made from different source") {
+		t.Fatal(err)
+	}
+	if _, err = ReviewMaterial("report", made.Files[0].Content, nil); err != ErrTask {
+		t.Fatal(err)
+	}
+}
+
 func TestArchitectureMustDescribeTheSameSource(t *testing.T) {
 	w := work(t)
 	read(t, w, "f1", 1, 5)
@@ -223,16 +269,16 @@ func TestArchitectureMustDescribeTheSameSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := ArchitectureMaterial(files[0].Content, w.Source)
+	m, err := ReviewMaterial("architecture", files[0].Content, w.Source)
 	if err != nil || !json.Valid(m.Content) || strings.Contains(string(m.Content), "coverage") || !strings.Contains(string(m.Content), "DATABASE_URL") {
 		t.Fatal(string(m.Content), err)
 	}
 	other := repository(t, map[string]string{"app.py": "changed\n"})
-	_, err = ArchitectureMaterial(files[0].Content, other)
+	_, err = ReviewMaterial("architecture", files[0].Content, other)
 	if err == nil || !strings.Contains(err.Error(), w.Source.Index().Digest) || !strings.Contains(err.Error(), other.Index().Digest) {
 		t.Fatal(err)
 	}
-	if _, err = ArchitectureMaterial([]byte(`{"purpose": 1}`), w.Source); err == nil || !strings.Contains(err.Error(), "operatorctl review architecture") {
+	if _, err = ReviewMaterial("architecture", []byte(`{"purpose": 1}`), w.Source); err == nil || !strings.Contains(err.Error(), "operatorctl review architecture") {
 		t.Fatal(err)
 	}
 }

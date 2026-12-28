@@ -21,6 +21,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/diagnostictext"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptorcli"
+	"github.com/intrusiveai/operator_sandbox/internal/pqc"
 	"github.com/intrusiveai/operator_sandbox/internal/source"
 )
 
@@ -248,17 +249,22 @@ func (w *Work) blueprint(ctx context.Context, outputs []Output) (Result, error) 
 			}
 		}
 	}
-	listed, wrong, err := w.dependencies(dependencies, draft)
+	interfaces, listed, wrong, err := w.accounted(dependencies, draft)
 	if err != nil {
 		return Result{}, err
 	}
 	if problems = append(problems, wrong...); len(problems) > 0 {
 		return Result{}, refusedWith("The blueprint", problems)
 	}
-	result := Result{Files: files, Outcome: Outcome{Gaps: []string{}, Verification: "validated", Dependencies: listed}}
-	for _, d := range listed {
-		if d.Result != "modelled" {
-			result.Gaps = append(result.Gaps, fmt.Sprintf("Dependency %s is %s: %s", d.Name, d.Result, d.Effect))
+	result := Result{Files: files, Outcome: Outcome{Gaps: []string{}, Verification: "validated", Interfaces: interfaces, Dependencies: listed}}
+	for _, list := range []struct {
+		what    string
+		entries []Dependency
+	}{{"Interface", interfaces}, {"Dependency", listed}} {
+		for _, d := range list.entries {
+			if d.Result != "modelled" {
+				result.Gaps = append(result.Gaps, fmt.Sprintf("%s %s is %s: %s", list.what, d.Name, d.Result, d.Effect))
+			}
 		}
 	}
 	for _, warning := range report.Warnings {
@@ -380,25 +386,32 @@ const (
 	withheld    = "no encryption (behavior: withhold)"
 )
 
-// dependencies checks that the model accounted for everything the summary lists.
-func (w *Work) dependencies(raw []byte, d drafted) ([]Dependency, []string, error) {
+// accounted checks that the model says what became of everything through which the
+// application is reached, and of everything it depends on.
+func (w *Work) accounted(raw []byte, d drafted) (interfaces, dependencies []Dependency, problems []string, err error) {
 	catalog, err := handovers()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if _, err = catalog.Validate(dependenciesSchema, raw, contracts.OrdinaryLimit); err != nil {
 		var issue *contracts.ArgumentError
 		if !errors.As(err, &issue) {
-			return nil, nil, refused("", dependenciesFile+" is not valid: "+err.Error())
+			return nil, nil, nil, refused("", dependenciesFile+" is not valid: "+err.Error())
 		}
-		return nil, nil, refused(issue.FieldPath, dependenciesFile+": "+issue.Correction)
+		return nil, nil, nil, refused(issue.FieldPath, dependenciesFile+": "+issue.Correction)
 	}
-	var given struct{ Dependencies []Dependency }
-	var summary struct{ Dependencies []struct{ ID, Name string } }
+	var given struct{ Interfaces, Dependencies []Dependency }
+	var summary struct{ Interfaces, Dependencies []struct{ ID, Name string } }
 	if err = errors.Join(json.Unmarshal(raw, &given), json.Unmarshal(w.Material("architecture"), &summary)); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	services := []string{"model-proxy"}
+	services, listeners := []string{"model-proxy"}, []string{}
+	if d.Application.Interface.HTTP != nil {
+		listeners = append(listeners, pqc.MainInterface)
+	}
+	for _, l := range d.Application.Listeners {
+		listeners = append(listeners, l.ID)
+	}
 	for _, s := range d.Services {
 		services = append(services, s.ID)
 	}
@@ -408,32 +421,42 @@ func (w *Work) dependencies(raw []byte, d drafted) ([]Dependency, []string, erro
 	for _, s := range d.Network.Seams {
 		services = append(services, s.ID)
 	}
-	out, problems := []Dependency{}, []string{}
 	add := func(format string, values ...any) {
 		problems = append(problems, dependenciesFile+": "+fmt.Sprintf(format, values...))
 	}
-	seen := map[string]bool{}
-	for _, known := range summary.Dependencies {
-		at := slices.IndexFunc(given.Dependencies, func(g Dependency) bool { return g.ID == known.ID })
-		if at < 0 {
-			add("%q (%s) is in the architecture summary but not here.", known.ID, known.Name)
-			continue
+	compare := func(what string, given []Dependency, wanted []struct{ ID, Name string }, check func(Dependency)) []Dependency {
+		out, seen := []Dependency{}, map[string]bool{}
+		for _, known := range wanted {
+			at := slices.IndexFunc(given, func(g Dependency) bool { return g.ID == known.ID })
+			if at < 0 {
+				add("%q (%s) is in the architecture summary but not here.", known.ID, known.Name)
+				continue
+			}
+			g := given[at]
+			if g.Result == "modelled" {
+				check(g)
+			}
+			seen[g.ID], g.Name = true, known.Name
+			out = append(out, g)
 		}
-		g := given.Dependencies[at]
-		if g.Result == "modelled" && !slices.Contains(services, g.Service) {
-			add("%q is modelled, so service must be the ID of what answers for it in environment.yaml: a service, an identity issuer, or model-proxy.", known.ID)
-		}
-		seen[g.ID], g.Name = true, known.Name
-		out = append(out, g)
-	}
-	if len(given.Dependencies) != len(seen) {
-		for i, g := range given.Dependencies {
+		for i, g := range given {
 			if !seen[g.ID] {
-				add("%q is not a dependency in the architecture summary.", g.ID)
-			} else if slices.IndexFunc(given.Dependencies, func(o Dependency) bool { return o.ID == g.ID }) != i {
+				add("%q is not %s in the architecture summary.", g.ID, what)
+			} else if slices.IndexFunc(given, func(o Dependency) bool { return o.ID == g.ID }) != i {
 				add("%q is listed twice.", g.ID)
 			}
 		}
+		return out
 	}
-	return out, problems, nil
+	interfaces = compare("an interface", given.Interfaces, summary.Interfaces, func(g Dependency) {
+		if !slices.Contains(listeners, g.Listener) && !slices.Contains(services, g.Service) {
+			add("%q is modelled, so say where it is in environment.yaml: listener is %s for application.interface.http or the ID of an application listener; service is the ID of the service that it reads from.", g.ID, pqc.MainInterface)
+		}
+	})
+	dependencies = compare("a dependency", given.Dependencies, summary.Dependencies, func(g Dependency) {
+		if !slices.Contains(services, g.Service) {
+			add("%q is modelled, so service must be the ID of what answers for it in environment.yaml: a service, an identity issuer, or model-proxy.", g.ID)
+		}
+	})
+	return interfaces, dependencies, problems, nil
 }

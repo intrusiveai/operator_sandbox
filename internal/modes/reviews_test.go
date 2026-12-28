@@ -22,7 +22,7 @@ func reviewWork(t *testing.T, id string) *Work {
 	if err != nil {
 		t.Fatal(err)
 	}
-	summary, err := ArchitectureMaterial(files[0].Content, w.Source)
+	summary, err := ReviewMaterial("architecture", files[0].Content, w.Source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestReviewAnswersTheScenariosOfATemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = ThreatModelMaterial(made.Files[0].Content); err != nil {
+	if _, err = ReviewMaterial("threat-model", made.Files[0].Content, nil); err != nil {
 		t.Fatal(err)
 	}
 }

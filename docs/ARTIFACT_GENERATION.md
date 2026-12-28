@@ -8,9 +8,13 @@ model with the reasons. To have a finished campaign analyzed, use
 
 | Task | Writes | From |
 | --- | --- | --- |
-| [`environment-blueprint`](#environment-blueprint) | A closed environment to test the application in | An architecture review, the source and the image |
+| [`environment-blueprint`](#environment-blueprint) | A closed environment to test the application in | An architecture review, the source and the image; optionally the other reviews and a template |
 | [`scenario-template`](#scenario-template) | What to find out and how, for any environment | Your description |
-| [`scenario-bundle`](#scenario-bundle) | The input of `operatorctl run` | A template and an environment |
+| [`scenario-bundle`](#scenario-bundle) | The input of `operatorctl run` | A template and an environment; optionally the reviews |
+
+Each task is a command of its own, so you can keep and reuse what it writes: a template
+for several environments, or reviews that you already have. Only the blueprint and the
+bundle can also be made by [one command](#environment-blueprint).
 
 ## Environment blueprint
 
@@ -51,12 +55,21 @@ finished blueprint stays, and you can create only the bundle from it.
 | `--source DIR` | The source that review was made from. Required. |
 | `--image NAME@sha256:HASH` | The application's image in local Docker. `HASH` is its published digest or its local image ID. Required. |
 | `--output DIR` | A new or empty folder for the files. Its parent must exist. Required. |
-| `--template FILE`, `--bundle-output DIR` | Also create the scenario bundle, in another new or empty folder. Give both or neither. |
-| `--threat-model FILE`, `--target-profile FILE` | For the bundle, as described [below](#scenario-bundle). |
+| `--threat-model FILE`, `--cryptography FILE`, `--vulnerability FILE` | Other [reviews](CODE_REVIEW.md) of the same source. |
+| `--template FILE` | A [scenario template](#scenario-template) with what will be tested. |
+| `--bundle-output DIR` | Also create the scenario bundle, in another new or empty folder. Needs `--template`; the reviews are used for both. |
+| `--target-profile FILE` | For the bundle, as described [below](#scenario-bundle). |
 | `--include`, `--exclude`, `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
 
 The source must be the same as in the review, with the same `--include` and `--exclude`
-options. Otherwise the command stops and names both hashes.
+options. Otherwise the command stops and names both hashes. The same goes for the other
+reviews.
+
+The additional documents make the environment fit what you want to know. With a template,
+the environment offers what its scenarios need, as far as the application has it. With a
+threat model or a vulnerability review, the parts of the application that they concern
+work there. With a cryptography review, each connection starts at an encryption level that
+the application's library supports.
 
 Operator reads the image's platform, start command, folder, user, ports, volumes and
 settings from local Docker, and masks secret values. It never downloads or runs the
@@ -89,8 +102,10 @@ before you rely on it, and read what the receipt lists under `dependencies`:
 | `unsupported` | Interceptor cannot stand in for it. |
 | `unresolved` | The source and the image did not say enough. |
 
-`effect` says what each means for a tester. Everything that is not modelled is also
-listed under `gaps`, with Interceptor's warnings.
+`effect` says what each means for a tester. The receipt says the same about each of the
+application's own interfaces, under `interfaces`: `listener` names its port in the
+environment. Everything that is not modelled is also listed under `gaps`, with
+Interceptor's warnings.
 
 Every service and listener that uses encryption gets levels for
 [PQC testing](PQC_TESTING.md): post-quantum only, classical TLS 1.3, TLS 1.2, and no
@@ -168,13 +183,19 @@ difference.
 | `--blueprint DIR` | The folder of the environment blueprint. |
 | `--target-profile FILE` | The [target profile](CAMPAIGN_PREPARATION.md#administrator-target-profile), if it is not the configured one. What it does not permit counts as missing. |
 | `--environment DIR`, `--capabilities FILE` | Instead of `--blueprint`, for a [direct HTTP target](HTTP_TARGETS.md) or an [exported file](SUBMISSION.md#administrator-target-selectors-and-capability-export). |
-| `--threat-model FILE` | The `threat-model.json` of a [review](CODE_REVIEW.md), to help place the scenarios. |
+| `--architecture FILE`, `--threat-model FILE`, `--cryptography FILE`, `--vulnerability FILE` | [Reviews](CODE_REVIEW.md) of the application, to help place the scenarios and to add some. |
 | `--output DIR`, `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
 
 - The model sees the environment's public capability export and never the blueprint,
   which holds the planted data and the success checks.
 - Your objectives and scenarios are copied from the template word for word. The model
-  only says which capabilities meet each need, and adds suggestions for this environment.
+  says which capabilities meet each need, and adds suggestions for this environment.
+- With a threat model, cryptography or vulnerability review, the model can add scenarios
+  for what the review found, if they serve one of your objectives. They are optional, come
+  after yours, and name the finding under `metadata`. A finding is a result of reading the
+  source; only the test shows whether it is real.
+- The receipt lists every threat and every weakness under `findings`, with the scenarios
+  that test it. One that no scenario tests is also listed under `gaps`, with the reason.
 - The receipt lists every need under `needs`, with the capabilities that meet it.
 - An optional scenario with an unmet need is left out and listed under `gaps`. A
   required one fails the command, which names the need.
@@ -193,4 +214,5 @@ Exit codes, output for CI, masking, [limits](CODE_REVIEW.md#limits) and
 [review](CODE_REVIEW.md#running-in-ci). Generating files sends the inputs named above to
 your configured model provider: for a blueprint the masked source, the summary and the
 image's settings; for a template your description, with secrets masked; for a bundle the
-template, the public capability export and the threat model.
+template and the public capability export. The reviews and the template that you name are
+sent too.

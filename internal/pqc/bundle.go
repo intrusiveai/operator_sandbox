@@ -33,6 +33,43 @@ type NotTested struct {
 	Reason    string `json:"reason"`
 }
 
+// Connection is one of the application's own connections, as a cryptography review of
+// its source describes it. It never changes what is required or tested.
+type Connection struct {
+	Component string `json:"component"` // Its ID in the architecture summary.
+	Name      string `json:"name"`
+	// Interface is what stands for it in the environment, if anything does.
+	Interface  string `json:"interface,omitempty"`
+	Tested     bool   `json:"tested"`
+	Reason     string `json:"reason,omitempty"` // Why it is not tested.
+	Encryption string `json:"encryption"`       // Whether the code turns encryption on.
+	Uses       []Use  `json:"uses"`
+}
+
+// Use is what the code appears to use for a connection. Only a test shows what is.
+type Use struct {
+	Name           string `json:"name"`
+	Algorithm      string `json:"algorithm"`
+	Classification string `json:"classification"`
+}
+
+// unmatched describes a connection that no interface of the environment stands for.
+func (c Connection) unmatched() NotTested {
+	reason := c.Name + ": " + c.Reason
+	if uses := []string{}; len(c.Uses) > 0 {
+		for _, u := range c.Uses {
+			uses = append(uses, fmt.Sprintf("%s (%s, %s)", u.Name, u.Algorithm, u.Classification))
+		}
+		reason += " In the source it appears to use " + strings.Join(uses, "; ") + "."
+	}
+	if short := []rune(reason); len(short) > reasonLimit {
+		reason = string(short[:reasonLimit-1]) + "…"
+	}
+	return NotTested{"connection:" + c.Component, reason}
+}
+
+const reasonLimit = 1024
+
 func requirementProblem(format string, values ...any) error {
 	return &BundleError{ErrRequirements, fmt.Sprintf(format, values...)}
 }
@@ -69,8 +106,9 @@ func ParseRequirements(raw []byte) (Requirements, error) {
 // Create writes the scenario bundle for an environment: one scenario for every
 // interface that declares levels, covering each of them. The bundle can only be run
 // against an environment that offers the same. The same inputs always give the same
-// bytes.
-func Create(r Requirements, public []byte) ([]byte, []NotTested, error) {
+// bytes. Connections are optional: each is told whether it is tested, and one that is
+// not in the environment is listed in the bundle as untested.
+func Create(r Requirements, public []byte, connections []Connection) ([]byte, []NotTested, error) {
 	e, err := Read(public)
 	if err != nil {
 		return nil, nil, err
@@ -123,6 +161,21 @@ func Create(r Requirements, public []byte) ([]byte, []NotTested, error) {
 	}
 	if len(scenarios) == 0 {
 		return nil, notTested, requirementProblem("no interface is left to test")
+	}
+	for i := range connections {
+		c := &connections[i]
+		at := slices.IndexFunc(notTested, func(n NotTested) bool { return n.Interface == c.Interface })
+		if _, known := e.Interface(c.Interface); known && at < 0 {
+			c.Tested = true
+			continue
+		} else if known {
+			c.Reason = notTested[at].Reason
+			continue
+		}
+		if c.Interface != "" {
+			c.Reason = fmt.Sprintf("the environment records no encryption for %s, which stands for it.", c.Interface)
+		}
+		notTested = append(notTested, c.unmatched())
 	}
 	accepted := e.Criteria(Plan{Accepted: Accepted{KeyExchanges: r.KeyExchanges, Certificates: r.Certificates}})
 	if len(accepted.KeyExchanges) == 0 {

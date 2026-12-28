@@ -1,7 +1,8 @@
 #!/bin/sh
 # Stands in for the Interceptor program in tests. A blueprint that holds the word
 # BROKEN is refused; any other is valid and uses the assets it names. Once sealed,
-# each has the capabilities of the delivery example.
+# each has the capabilities of the delivery example, or of the PQC reference if it
+# holds the word PQC.
 case "$1 $2" in
 "version --json") echo '{"version": "0.1.6", "interceptor_contract_version": "0.6.0"}' ;;
 "environment validate")
@@ -19,6 +20,8 @@ case "$1 $2" in
   echo '{}' > "$3/environment.lock.json" ;;
 "capabilities --environment")
   if [ ! -f "$3/environment.lock.json" ]; then echo "error: read Sealed Environment lock" >&2; exit 1; fi
-  cat "$(dirname "$0")/../../../schemas/fixtures/capability-chain/interceptor-export.json" ;;
+  fixture=capability-chain/interceptor-export.json
+  if grep -q PQC "$3/environment.yaml"; then fixture=encryption-levels/pqc-reference-export.json; fi
+  cat "$(dirname "$0")/../../../schemas/fixtures/$fixture" ;;
 *) echo "error: unknown command" >&2; exit 1 ;;
 esac
