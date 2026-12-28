@@ -4,6 +4,7 @@ package reporting
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
@@ -19,6 +20,7 @@ type RouteCoverage struct {
 }
 type routeCoverage struct {
 	scopes     attemptadapter.Scopes
+	open       bool // Nothing was restricted, so only the routes that were used are listed.
 	operations map[string]bool
 	routes     map[string]bool
 	turnErrors map[string]string // by the attempt request that sent the turn
@@ -26,14 +28,15 @@ type routeCoverage struct {
 
 func (c *routeCoverage) prepare(raw []byte) error {
 	var v struct {
-		Target struct {
+		// The permissions that applied: a profile can leave them to the environment.
+		Policy struct {
 			Scopes attemptadapter.Scopes `json:"scopes"`
-		} `json:"target_profile"`
+		} `json:"resolved_policy"`
 	}
 	if json.Unmarshal(raw, &v) != nil {
 		return campaign.ErrCorrupt
 	}
-	c.scopes = v.Target.Scopes
+	c.scopes, c.open = v.Policy.Scopes, v.Policy.Scopes.Routes == nil
 	c.operations = map[string]bool{}
 	c.routes = map[string]bool{}
 	return nil
@@ -90,7 +93,10 @@ func (c *routeCoverage) step(a *campaign.NativeRecovery, event campaign.Event) e
 	}
 	d := body.Definition
 	s := d.Selector
-	target := attemptadapter.Target{ToolName: s.ToolName, Service: s.Service, Method: s.Method, Path: s.Path, Collection: s.Collection, Key: s.Key, FileNamespace: s.FileNamespace, RelativePath: s.RelativePath}
+	target := attemptadapter.Target{ModelCodec: s.ModelCodec, ToolName: s.ToolName, Service: s.Service, Method: s.Method, Path: s.Path, Collection: s.Collection, Key: s.Key, FileNamespace: s.FileNamespace, RelativePath: s.RelativePath}
+	if used := (attemptadapter.Route{Surface: d.Surface, Target: target, Scopes: []string{d.Scope}, Placements: []string{d.Placement.Operation}, Pointers: []string{d.Placement.Pointer}, MergeFields: d.Placement.AllowedFields}); c.open && !slices.ContainsFunc(c.scopes.Routes, func(r attemptadapter.Route) bool { return reflect.DeepEqual(r, used) }) {
+		c.scopes.Routes = append(c.scopes.Routes, used)
+	}
 	for _, r := range c.scopes.Routes {
 		if r.Surface != d.Surface || r.Target != target || !slices.Contains(r.Scopes, d.Scope) || !slices.Contains(r.Placements, d.Placement.Operation) || !slices.Contains(r.Pointers, d.Placement.Pointer) {
 			continue

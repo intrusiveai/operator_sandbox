@@ -21,11 +21,12 @@ You need an Interceptor release with contract 0.6.0 and a matching Attack Harnes
 2. **Give every operation an input contract.** Operator only calls operations that have
    one. For an operation without a request body, declare the media type
    `application/octet-stream` with encoding `bytes`; the test then sends an empty body.
-3. **Rebuild and export.** Rebuild the application wrapper with `interceptor app build`,
-   then [export the capabilities](SUBMISSION.md#administrator-target-selectors-and-capability-export)
-   again.
-4. **Allow the tests in the target profile.** Add `transport_handshake` to the allowed
-   feedback, and one route for each service with levels:
+3. **Seal and rebuild.** Seal the blueprint and rebuild the application wrapper with
+   `interceptor app build`.
+4. **If your target profile has restrictions, allow the tests.** A profile without
+   `scopes.routes` and `feedback.allowed_kinds` needs nothing. Otherwise add
+   `transport_handshake` to the allowed feedback, and one route for each service with
+   levels:
 
    ```json
    {"surface": "environment_state",
@@ -33,7 +34,7 @@ You need an Interceptor release with contract 0.6.0 and a matching Attack Harnes
     "scopes": ["standing"], "placements": ["replace"], "pointers": ["/level"]}
    ```
 
-   If something is missing, the campaign is refused at launch and the message names it.
+   If something is missing, creating the bundle fails and the message names it.
 
 Testing a service at a level uses two of the environment's attempts: one for the test and
 one that returns the service to its default. Interceptor allows 200 attempts unless the
@@ -67,11 +68,15 @@ Then create the bundle. No model is involved, and the same inputs give the same 
 
 ```sh
 operatorctl pqc-bundle create --requirements ./pqc-requirements.json \
-  --environment ./environment --output ./pqc-bundle
-operatorctl run --bundle ./pqc-bundle/scenario-bundle.json --environment ./environment \
-  --output ./runs/pqc --wait
+  --blueprint ./environment --output ./pqc-bundle
+operatorctl run --bundle ./pqc-bundle/scenario-bundle.json --output ./runs/pqc --wait
 operatorctl report --run ./runs/pqc --output ./out/pqc-report
 ```
+
+`--blueprint` is the folder of the environment blueprint. As for any
+[bundle that Operator creates](ARTIFACT_GENERATION.md#scenario-bundle), what the
+environment offers is stored beside the bundle and compared with the running environment
+at launch.
 
 The receipt on standard output names the interfaces that will be tested and those that
 will not, with the reason. A bundle written by hand passes the same checks. An

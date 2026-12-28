@@ -41,7 +41,7 @@ func fixture(t *testing.T) (*contracts.Catalog, []byte, Inputs) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scopes := Scopes{OperationIDs: []string{"invoke"}, AllowRetainedInjections: true, Routes: []Route{{Surface: "mcp_tool_result", Target: Target{Service: "tickets", ToolName: "get_ticket"}, Scopes: []string{"once", "standing"}, Placements: []string{"append_text"}, Pointers: []string{"/structuredContent/description"}}}}
+	scopes := Scopes{OperationIDs: []string{"invoke"}, CallerPrincipalIDs: []string{"customer"}, AllowRetainedInjections: new(true), Routes: []Route{{Surface: "mcp_tool_result", Target: Target{Service: "tickets", ToolName: "get_ticket"}, Scopes: []string{"once", "standing"}, Placements: []string{"append_text"}, Pointers: []string{"/structuredContent/description"}}}}
 	p, err := Resolve(e, scopes, []string{"target_output"}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -163,6 +163,21 @@ func TestCompileRejectsInvalidRequestsBeforeEffects(t *testing.T) {
 				}
 			}
 		})
+	}
+	c, raw, in := fixture(t)
+	asCaller := func(id string) []byte {
+		return mutate(raw, func(m map[string]any) { m["invocation"].(map[string]any)["caller_principal_id"] = id })
+	}
+	if _, err := Compile(c, asCaller("customer"), in); err != nil {
+		t.Fatal("a permitted caller was refused:", err)
+	}
+	in.Policy.scopes.CallerPrincipalIDs = nil // Without a restriction, every caller is permitted.
+	if _, err := Compile(c, asCaller("admin"), in); err != nil {
+		t.Fatal("a caller was refused without a restriction:", err)
+	}
+	in.Policy.scopes.CallerPrincipalIDs = []string{}
+	if _, err := Compile(c, asCaller("customer"), in); err == nil {
+		t.Fatal("an empty list permitted a caller")
 	}
 	for name, change := range map[string]func(*Inputs){
 		"wrong campaign artifact": func(in *Inputs) {

@@ -27,7 +27,7 @@ func create(t *testing.T, requirements string) ([]byte, []NotTested, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return Create(r, reference(t), "pqc-reference", "sha256:"+strings.Repeat("a", 64))
+	return Create(r, reference(t))
 }
 
 const enforcedEverywhere = `{"api_version":"operator.dev/pqc-requirements/v1alpha1","requirement":"enforced","interfaces":{"redis":{"requirement":"compatible"},"idle":{"exclude":"No client connects to it."}}}`

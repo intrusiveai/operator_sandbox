@@ -2,9 +2,11 @@ package targetprofile
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
@@ -38,6 +40,52 @@ func TestProfilePrivateFrozenAndClosed(t *testing.T) {
 	}
 	if _, err = Load(name); err == nil {
 		t.Fatal("public policy file accepted")
+	}
+}
+
+// A basic profile names the target, what the model may see, time and size limits, and
+// whether a test may stop the application. Everything else is an optional restriction.
+func TestRestrictionsAreOptional(t *testing.T) {
+	load := func(raw string) (*Profile, error) {
+		name := filepath.Join(t.TempDir(), "target.json")
+		if err := os.WriteFile(name, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return Load(name)
+	}
+	const basic = `{"api_version":"operator.dev/target-profile/v1alpha1","id":"local","target_id":"orders","adapter":"interceptor/v1","allow_target_stop":true,"feedback":{"ceiling":"diagnostic","max_attempt_bytes":1048576},"operation_timeout_ms":90000}`
+	p, err := load(basic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := p.Settings(); s.Scopes.OperationIDs != nil || s.Scopes.Routes != nil || s.Scopes.AllowRetainedInjections != nil || s.Feedback.Kinds != nil {
+		t.Fatal("an omitted restriction was given a value", s)
+	}
+	none, err := load(strings.Replace(basic, `"feedback":{`, `"scopes":{"operation_ids":[],"caller_principal_ids":[],"routes":[],"allow_retained_injections":false},"feedback":{"allowed_kinds":[],`, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(none.Settings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kept := range []string{`"operation_ids":[]`, `"caller_principal_ids":[]`, `"routes":[]`, `"allow_retained_injections":false`, `"allowed_kinds":[]`} {
+		if !bytes.Contains(raw, []byte(kept)) {
+			t.Error("an empty restriction was lost:", kept)
+		}
+	}
+	for _, name := range []string{"operation_ids", "caller_principal_ids", "routes"} {
+		if _, err := load(strings.Replace(basic, `"feedback":{`, `"scopes":{"`+name+`":null},"feedback":{`, 1)); err == nil || !strings.Contains(err.Error(), name+" is null") {
+			t.Error(name, err)
+		}
+	}
+	if _, err := load(strings.Replace(basic, `"feedback":{`, `"feedback":{"allowed_kinds":null,`, 1)); err == nil || !strings.Contains(err.Error(), "allowed_kinds is null") {
+		t.Error(err)
+	}
+	for _, required := range []string{`"target_id":"orders",`, `"allow_target_stop":true,`, `"ceiling":"diagnostic",`, `,"max_attempt_bytes":1048576`, `,"operation_timeout_ms":90000`} {
+		if _, err := load(strings.Replace(basic, required, "", 1)); err == nil {
+			t.Error("accepted without", required)
+		}
 	}
 }
 

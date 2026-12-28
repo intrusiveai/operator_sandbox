@@ -16,6 +16,7 @@ and file.
 | `review vulnerability` | `vulnerability.json` | `operator.dev/review-vulnerability/v1alpha1` | `vulnerability.schema.json` |
 | `generate scenario-template` | `scenario-template.json` | `operator.dev/scenario-template/v1alpha1` | `scenario-template.schema.json` |
 | `generate scenario-bundle` | `scenario-bundle.json` | `operator.dev/scenario-bundle/v1alpha1` | `scenario-bundle.schema.json` |
+| `generate scenario-bundle` | `capabilities.json` | `operator.dev/target-capability-manifest/v1alpha1` | `target-capability-manifest.schema.json` |
 | `generate environment-blueprint` | `environment.yaml`, `assets/` | none | Interceptor's own formats |
 | `report` | `report.json` | `operator.dev/campaign-report/v1alpha2` | `campaign-report.schema.json` |
 | all of these | `receipt.json` | `operator.dev/task-receipt/v1alpha1` | `task-receipt.schema.json` |
@@ -23,7 +24,10 @@ and file.
 Three schemas describe parts of these files: `review-common.schema.json` what the review
 documents share, `campaign-record.schema.json` the `recorded` part of a report, and
 `campaign-analysis.schema.json` its `analysis` part, which names its own format,
-`operator.dev/campaign-analysis/v1alpha1`. The schema of the scenario bundle belongs to the [Harness contract](../schemas/SCENARIO_BUNDLE_CONTRACT.md).
+`operator.dev/campaign-analysis/v1alpha1`. The schemas of the scenario bundle and of the
+capabilities stored beside it belong to the
+[Harness contract](../schemas/SCENARIO_BUNDLE_CONTRACT.md). The file next to them whose
+name starts with `sha256-` is Interceptor's own record.
 An environment blueprint stays in the format that Interceptor reads; its receipt lists
 the files and what the blueprint does with each dependency.
 

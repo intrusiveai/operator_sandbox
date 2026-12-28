@@ -133,7 +133,7 @@ func TestPythonProcessRestoredInjectionCleanupAndLineage(t *testing.T) {
 			r := newProcessRun(t, processCase{transport: transport, prompt: "default", reply: reply, change: func(in *preparation.Input) {
 				snapshotInput(t)(in)
 				s := in.Profile.Settings()
-				s.Scopes.AllowRetainedInjections = true
+				s.Scopes.AllowRetainedInjections = new(true)
 				s.Scopes.Routes = []attemptadapter.Route{{Surface: "mcp_tool_result", Target: attemptadapter.Target{Service: "tickets", ToolName: "get_ticket"}, Scopes: []string{"once"}, Placements: []string{"replace"}, Pointers: []string{"/structuredContent/description"}}}
 				var e error
 				in.Profile, e = targetprofile.Parse(encode(s))

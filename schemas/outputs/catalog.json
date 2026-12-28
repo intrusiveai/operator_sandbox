@@ -9,5 +9,6 @@
   "urn:operator:schema:campaign-record:v1alpha1": "campaign-record.schema.json",
   "urn:operator:schema:campaign-report:v1alpha2": "campaign-report.schema.json",
   "urn:operator:schema:scenario-bundle:v1alpha1": "scenario-bundle.schema.json",
+  "urn:operator:schema:target-capability-manifest:v1alpha1": "target-capability-manifest.schema.json",
   "urn:operator:schema:task-receipt:v1alpha1": "task-receipt.schema.json"
 }

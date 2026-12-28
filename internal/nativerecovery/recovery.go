@@ -116,6 +116,11 @@ func finalize(ctx context.Context, a *campaign.NativeRecovery, f facts, peer Pee
 		var compatibility *interceptor.CompatibilityError
 		if errors.As(err, &compatibility) {
 			out.Reason = "interceptor_" + compatibility.Reason
+			// An environment that is gone cannot be cleaned up, and new work does not
+			// depend on it. The pass stays unclaimed for a start that can reach it.
+			if compatibility.Reason == "transport_failure" || compatibility.Reason == "timeout" {
+				return out, nil
+			}
 		}
 		return out, err
 	}

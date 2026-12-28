@@ -180,6 +180,7 @@ live-target pin. Without `capability_projection_digest`, admission checks the li
 logical target and explicit dependencies under current policy. Unrelated capability
 changes do not reject the bundle. When supplied, the projection digest must match
 both the authoring and current static projection: this is opt-in exact matching.
+Bundles that Operator creates always have it.
 Exclude volatile session, worker, revision, readiness and remaining budgets from
 static identity. Record authoring and accepted live bindings separately; Attack Harness uses
 the live execution projection with the unchanged bundle. A healthy restore uses

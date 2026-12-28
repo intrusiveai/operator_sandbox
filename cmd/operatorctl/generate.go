@@ -4,18 +4,22 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
 	"github.com/intrusiveai/operator_sandbox/internal/dockercontrol"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/source"
+	"github.com/intrusiveai/operator_sandbox/internal/staging"
 )
 
 func generateCommand(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {
@@ -40,8 +44,9 @@ func generateCommandWith(ctx context.Context, args []string, stdout, stderr io.W
 }
 
 const (
-	templateUsage = "operatorctl generate scenario-template --intent FILE --output DIR [--collection ID] [--print] [--config PATH]"
-	bundleUsage   = "operatorctl generate scenario-bundle --template FILE (--environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--threat-model FILE] [--collection ID] [--print] [--config PATH]"
+	blueprintUsage = "operatorctl generate environment-blueprint --architecture FILE --source DIR --image NAME@sha256:HASH --output DIR [--template FILE --bundle-output DIR [--threat-model FILE] [--target-profile FILE]] [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]"
+	templateUsage  = "operatorctl generate scenario-template --intent FILE --output DIR [--collection ID] [--print] [--config PATH]"
+	bundleUsage    = "operatorctl generate scenario-bundle --template FILE (--blueprint DIR [--target-profile FILE] | --environment DIR | --capabilities FILE [--target-profile FILE]) --output DIR [--threat-model FILE] [--collection ID] [--print] [--config PATH]"
 )
 
 func generateTemplate(ctx context.Context, task modes.Task, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies) int {
@@ -68,40 +73,98 @@ func generateTemplate(ctx context.Context, task modes.Task, args []string, stdou
 	})
 }
 
+// bundleInputs are what a scenario bundle is made from.
+type bundleInputs struct {
+	template, threats string
+	target            targetFlags
+}
+
+// documents reads and checks the files that do not depend on the environment.
+func (b bundleInputs) documents(task modes.Task) (preparedTask, error) {
+	out := preparedTask{work: &modes.Work{Task: task}}
+	err := out.add("template", "--template", b.template, modes.TemplateMaterial)
+	if err == nil && b.threats != "" {
+		err = out.add("threat-model", "--threat-model", b.threats, modes.ThreatModelMaterial)
+	}
+	return out, err
+}
+
+func (b bundleInputs) prepare(ctx context.Context, task modes.Task) func(hostconfig.Config) (preparedTask, error) {
+	return func(config hostconfig.Config) (preparedTask, error) {
+		out, err := b.documents(task)
+		if err != nil {
+			return out, err
+		}
+		_, profile, export, err := b.target.loadTarget(ctx, config)
+		if err != nil {
+			return out, err
+		}
+		policy, err := profile.Resolve(capabilities.Planned(export))
+		if err != nil {
+			return out, err
+		}
+		out.work.Materials = append(out.work.Materials, modes.CapabilityMaterial(export.PublicJSON(), export.NativeJSON())...)
+		if refs := export.Withheld(policy.CapabilityPolicy()); len(refs) > 0 {
+			restrictions, err := modes.RestrictionMaterial(refs)
+			if err != nil {
+				return out, err
+			}
+			out.work.Materials = append(out.work.Materials, restrictions)
+		}
+		out.inputs = append(out.inputs, inputReceipt{Role: "capabilities", Name: export.TargetID(), Digest: contracts.RawDigest(export.PublicJSON())})
+		return out, nil
+	}
+}
+
+// check finds, before a blueprint campaign that a bundle follows, what would stop the
+// bundle whatever the blueprint turns out to be.
+func (b bundleInputs) check(task modes.Task, options taskFlags, defaults hostconfig.Paths) error {
+	if _, err := b.documents(task); err != nil {
+		return err
+	}
+	loaded, err := hostconfig.Load(options.config, defaults)
+	if err != nil {
+		return err
+	}
+	if _, err = b.target.loadProfile(loaded.Config); err != nil {
+		return err
+	}
+	directory, err := filepath.Abs(options.output)
+	if err != nil {
+		return err
+	}
+	blueprint, err := filepath.Abs(b.target.blueprint)
+	if err != nil {
+		return err
+	}
+	if inside, err := filepath.Rel(directory, blueprint); err != nil || filepath.IsLocal(inside) {
+		return errors.New("--bundle-output must be another directory than --output, and not hold it")
+	}
+	destination, err := staging.OpenDestination(directory)
+	if err != nil {
+		return fmt.Errorf("--bundle-output: %w", err)
+	}
+	return destination.Abandon()
+}
+
 func generateBundle(ctx context.Context, task modes.Task, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies) int {
 	f := flag.NewFlagSet("generate "+task.ID, flag.ContinueOnError)
 	f.SetOutput(stderr)
 	var options taskFlags
 	options.bind(f, defaults)
-	var selection targetFlags
-	selection.bind(f)
-	template := f.String("template", "", "scenario-template.json")
-	threats := f.String("threat-model", "", "threat-model.json written by operatorctl review threat-model")
+	var inputs bundleInputs
+	inputs.target.bind(f)
+	inputs.target.bindBlueprint(f)
+	f.StringVar(&inputs.template, "template", "", "scenario-template.json")
+	f.StringVar(&inputs.threats, "threat-model", "", "threat-model.json written by operatorctl review threat-model")
 	if f.Parse(args) != nil {
 		return 2
 	}
-	if f.NArg() != 0 || options.output == "" || options.config == "" || *template == "" || !selection.valid() || selection.environment == "" && selection.capabilities == "" {
+	if f.NArg() != 0 || options.output == "" || options.config == "" || inputs.template == "" || !inputs.target.valid() || !inputs.target.named() {
 		fmt.Fprintln(stderr, "usage:", bundleUsage)
 		return 2
 	}
-	return runTask(ctx, options, stdout, stderr, defaults, deps, func(config hostconfig.Config) (preparedTask, error) {
-		out := preparedTask{work: &modes.Work{Task: task}}
-		if err := out.add("template", "--template", *template, modes.TemplateMaterial); err != nil {
-			return out, err
-		}
-		if *threats != "" {
-			if err := out.add("threat-model", "--threat-model", *threats, modes.ThreatModelMaterial); err != nil {
-				return out, err
-			}
-		}
-		_, export, err := selection.loadExport(ctx, config)
-		if err != nil {
-			return out, err
-		}
-		out.work.Materials = append(out.work.Materials, modes.CapabilityMaterial(export.PublicJSON(), export.NativeJSON())...)
-		out.inputs = append(out.inputs, inputReceipt{Role: "capabilities", Name: export.TargetID(), Digest: contracts.RawDigest(export.PublicJSON())})
-		return out, nil
-	})
+	return runTask(ctx, options, stdout, stderr, defaults, deps, inputs.prepare(ctx, task))
 }
 
 func generateBlueprint(ctx context.Context, task modes.Task, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths, deps taskDependencies) int {
@@ -112,14 +175,31 @@ func generateBlueprint(ctx context.Context, task modes.Task, args []string, stdo
 	options.bindSource(f)
 	options.bindArchitecture(f)
 	image := f.String("image", "", "the application's image in local Docker, as NAME@sha256:HASH")
+	bundle, next := bundleInputs{}, taskFlags{}
+	f.StringVar(&next.output, "bundle-output", "", "also create the scenario bundle, in this new or empty directory; needs --template")
+	f.StringVar(&bundle.template, "template", "", "scenario-template.json for the bundle")
+	f.StringVar(&bundle.threats, "threat-model", "", "threat-model.json for the bundle")
+	f.StringVar(&bundle.target.profile, "target-profile", "", "private TargetProfile file for the bundle")
 	if f.Parse(args) != nil {
 		return 2
 	}
-	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" || options.architecture == "" || *image == "" {
-		fmt.Fprintln(stderr, "usage: operatorctl generate environment-blueprint --architecture FILE --source DIR --image NAME@sha256:HASH --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print] [--config PATH]")
+	if f.NArg() != 0 || options.source == "" || options.output == "" || options.config == "" || options.architecture == "" || *image == "" || (next.output == "") != (bundle.template == "") || next.output == "" && bundle != (bundleInputs{}) {
+		fmt.Fprintln(stderr, "usage:", blueprintUsage)
 		return 2
 	}
-	return runTask(ctx, options, stdout, stderr, defaults, deps, func(config hostconfig.Config) (preparedTask, error) {
+	then, err := modes.TaskOf("scenario-bundle")
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	bundle.target.blueprint, next.config, next.collection, next.print = options.output, options.config, options.collection, options.print
+	if next.output != "" {
+		if err := bundle.check(then, next, defaults); err != nil {
+			fmt.Fprintln(stderr, "cannot use the inputs for the scenario bundle:", err)
+			return 2
+		}
+	}
+	code := runTask(ctx, options, stdout, stderr, defaults, deps, func(config hostconfig.Config) (preparedTask, error) {
 		none := preparedTask{}
 		validator, err := modes.NewValidator(ctx, config.Interceptor.Executable)
 		if err != nil {
@@ -146,6 +226,14 @@ func generateBlueprint(ctx context.Context, task modes.Task, args []string, stdo
 		prepared.inputs, prepared.masked = append(prepared.inputs, inputReceipt{Role: "image", Name: name, Digest: digest}), masked
 		return prepared, nil
 	})
+	if code != 0 || next.output == "" {
+		return code
+	}
+	// A second campaign of the same mode, with its own receipt.
+	if code = runTask(ctx, next, stdout, stderr, defaults, deps, bundle.prepare(ctx, then)); code != 0 {
+		fmt.Fprintf(stderr, "The blueprint is finished and stays in %s. To create only the bundle, use operatorctl generate scenario-bundle with --blueprint and that directory.\n", options.output)
+	}
+	return code
 }
 
 // readText reads a file that the customer wrote in their own words.

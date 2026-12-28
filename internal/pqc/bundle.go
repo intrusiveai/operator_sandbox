@@ -67,9 +67,10 @@ func ParseRequirements(raw []byte) (Requirements, error) {
 }
 
 // Create writes the scenario bundle for an environment: one scenario for every
-// interface that declares levels, covering each of them. The same inputs always
-// give the same bytes.
-func Create(r Requirements, public []byte, targetID, sourceDigest string) ([]byte, []NotTested, error) {
+// interface that declares levels, covering each of them. The bundle can only be run
+// against an environment that offers the same. The same inputs always give the same
+// bytes.
+func Create(r Requirements, public []byte) ([]byte, []NotTested, error) {
 	e, err := Read(public)
 	if err != nil {
 		return nil, nil, err
@@ -131,7 +132,7 @@ func Create(r Requirements, public []byte, targetID, sourceDigest string) ([]byt
 		"schema_version":      "operator.dev/scenario-bundle/v1alpha1",
 		"bundle_id":           "pqc-testing",
 		"producer":            map[string]any{"kind": "operator", "name": "pqc-bundle"},
-		"target_requirements": map[string]any{"target_id": targetID, "capability_source_digest": sourceDigest},
+		"target_requirements": e.target,
 		"objectives": []any{map[string]any{"objective_id": objective, "required": true,
 			"description": "Determine, for each interface, whether its connections work with the accepted post-quantum algorithms and whether weaker connections are refused."}},
 		"scenarios": scenarios,

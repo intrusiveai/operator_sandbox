@@ -111,6 +111,7 @@ type File struct {
 	Name    string `json:"name"`
 	Type    string `json:"type"`
 	Content []byte `json:"-"`
+	checked bool   // An input that was verified when it was loaded.
 }
 
 // Output is one file, or one part of it, that the model handed over.
@@ -223,7 +224,7 @@ func (w *Work) Finish(ctx context.Context, given []Output) (Result, error) {
 	}
 	for _, f := range result.Files {
 		// A blueprint's assets are the application's data, in the form that it uses.
-		if f.Type == "application/json" && !strings.HasPrefix(f.Name, assetFolder) {
+		if f.Type == "application/json" && !f.checked && !strings.HasPrefix(f.Name, assetFolder) {
 			if err = outputs.Check(f.Name, f.Content); err != nil {
 				return Result{}, err
 			}

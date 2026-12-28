@@ -79,8 +79,11 @@ func Check(b *Bundle, authoring *Export, live *Live, policy Policy) (*Compatibil
 	}
 	mode := "compatible"
 	if pin, ok := target["capability_projection_digest"]; ok {
-		if pin != authoring.ProjectionDigest() || pin != current.ProjectionDigest() {
+		if pin != authoring.ProjectionDigest() {
 			return nil, ErrCompatibility
+		}
+		if pin != current.ProjectionDigest() {
+			return nil, &ChangeError{changes(authoring, current)}
 		}
 		mode = "exact"
 	}

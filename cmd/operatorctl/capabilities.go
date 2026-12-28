@@ -17,20 +17,29 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
 	"github.com/intrusiveai/operator_sandbox/internal/contractstore"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
+	"github.com/intrusiveai/operator_sandbox/internal/interceptorcli"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
 	"github.com/intrusiveai/operator_sandbox/internal/targetprofile"
 )
 
-type targetFlags struct{ environment, profile, capabilities string }
+// targetFlags name the environment. Only commands that generate a bundle take a
+// blueprint; the others work with the export that was stored beside the bundle.
+type targetFlags struct{ environment, profile, capabilities, blueprint string }
 
 func (s *targetFlags) bind(f *flag.FlagSet) {
 	f.StringVar(&s.environment, "environment", "", "administrator environment directory")
 	f.StringVar(&s.profile, "target-profile", "", "private TargetProfile file")
 	f.StringVar(&s.capabilities, "capabilities", "", "public capability export with source companion")
 }
-func (s targetFlags) valid() bool {
-	return s.environment == "" || (s.profile == "" && s.capabilities == "")
+func (s *targetFlags) bindBlueprint(f *flag.FlagSet) {
+	f.StringVar(&s.blueprint, "blueprint", "", "directory of the environment blueprint; Operator gets its capabilities from the installed Interceptor program")
 }
+func (s targetFlags) valid() bool {
+	return (s.environment == "" || (s.profile == "" && s.capabilities == "")) && (s.blueprint == "" || (s.environment == "" && s.capabilities == ""))
+}
+
+// named reports whether the command line says which environment is meant.
+func (s targetFlags) named() bool { return s.environment+s.capabilities+s.blueprint != "" }
 
 // Selection is explicit CLI input. Nothing in a scenario chooses a host path.
 func (s targetFlags) resolve() (profile, public string, err error) {
@@ -64,30 +73,72 @@ func (s targetFlags) resolve() (profile, public string, err error) {
 	return
 }
 
-// loadExport verifies the selected environment's public capability export against the
-// installed contract and, where one is selected, its target profile.
-func (s targetFlags) loadExport(ctx context.Context, config hostconfig.Config) (*contracts.Catalog, *capabilities.Export, error) {
+// loadProfile reads the selected target profile, or else the installed one.
+func (s targetFlags) loadProfile(config hostconfig.Config) (*targetprofile.Profile, error) {
+	file, _, err := s.resolve()
+	if err != nil {
+		return nil, fmt.Errorf("invalid target selection: %w", err)
+	}
+	if file == "" {
+		file = config.Target.ProfileFile
+	}
+	if file == "" {
+		return nil, errors.New("cannot load target profile: name one with --target-profile, or set target.profile_file in the Operator configuration")
+	}
+	profile, err := targetprofile.LoadWithLimit(file, config.Target.MaxOperationTimeoutMS)
+	if err != nil {
+		return nil, fmt.Errorf("cannot load target profile: %w", err)
+	}
+	return profile, nil
+}
+
+// loadTarget returns what the selected environment offers, verified against the
+// installed contract, and the target profile that restricts its use.
+func (s targetFlags) loadTarget(ctx context.Context, config hostconfig.Config) (*contracts.Catalog, *targetprofile.Profile, *capabilities.Export, error) {
 	installed, err := contractstore.LoadRuntime(ctx, config.Contract.Directory, contracts.PackageIdentity{Version: config.Contract.Version, Digest: config.Contract.Digest})
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot verify installed contract: %w", err)
+		return nil, nil, nil, fmt.Errorf("cannot verify installed contract: %w", err)
 	}
-	profileFile, public, err := s.resolve()
+	profile, err := s.loadProfile(config)
 	if err != nil {
-		return nil, nil, fmt.Errorf("invalid target selection: %w", err)
+		return nil, nil, nil, err
 	}
-	if profileFile == "" {
-		profileFile = config.Target.ProfileFile
+	catalog, id := installed.Protocol().Catalog(), profile.Settings().TargetID
+	var export *capabilities.Export
+	if s.blueprint != "" {
+		export, err = describe(ctx, catalog, config, profile, s.blueprint)
+	} else if _, public, e := s.resolve(); e != nil {
+		err = e
+	} else {
+		export, err = capabilities.LoadExport(ctx, catalog, public, id)
 	}
-	profile, err := targetprofile.LoadWithLimit(profileFile, config.Target.MaxOperationTimeoutMS)
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot load target profile: %w", err)
+		return nil, nil, nil, fmt.Errorf("cannot load the environment's capabilities: %w", err)
 	}
-	catalog := installed.Protocol().Catalog()
-	export, err := capabilities.LoadExport(ctx, catalog, public, profile.Settings().TargetID)
+	return catalog, profile, export, nil
+}
+
+// describe has the installed Interceptor program say what a blueprint offers.
+func describe(ctx context.Context, catalog *contracts.Catalog, config hostconfig.Config, profile *targetprofile.Profile, blueprint string) (*capabilities.Export, error) {
+	if profile.HTTP() != nil {
+		return nil, errors.New("--blueprint needs a target profile for Interceptor; the selected one describes a direct HTTP target")
+	}
+	directory, err := filepath.Abs(blueprint)
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot load the environment's capability export: %w", err)
+		return nil, err
 	}
-	return catalog, export, nil
+	program, err := interceptorcli.New(config.Interceptor.Executable)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = program.Version(ctx); err != nil {
+		return nil, err
+	}
+	native, err := program.Manifest(ctx, directory)
+	if err != nil {
+		return nil, err
+	}
+	return capabilities.FromNative(catalog, native, profile.Settings().TargetID)
 }
 
 func exportCapabilities(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {

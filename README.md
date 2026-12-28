@@ -77,7 +77,25 @@ live model credentials.
 
 ### 2. Prepare a campaign
 
-Create an Operator environment directory containing `target-profile.json`,
+For an application that you can run in a container, Operator prepares most of this
+from its source and image:
+
+```sh
+operatorctl review architecture --source ./my-app --output ./out/architecture
+operatorctl generate scenario-template --intent ./intent.md --output ./out/template
+operatorctl generate environment-blueprint --source ./my-app --image my-app@sha256:HASH \
+  --architecture ./out/architecture/architecture.json --output ./out/environment \
+  --template ./out/template/scenario-template.json --bundle-output ./out/bundle
+```
+
+You write `intent.md`, which says what to find out, and a basic
+[target profile](docs/CAMPAIGN_PREPARATION.md#administrator-target-profile). Then build and
+start the environment with Interceptor Sandbox and run the bundle.
+[From repository to report in CI](docs/CI.md) shows every command, and
+[Generating test material](docs/ARTIFACT_GENERATION.md) explains them.
+
+You can also write the bundle yourself, which a direct HTTP target needs. Create an
+Operator environment directory containing `target-profile.json`,
 `capabilities.json`, and the capability export's native companion file. The
 [submission guide](docs/SUBMISSION.md#administrator-target-selectors-and-capability-export)
 explains how to export capabilities and assemble this directory. It is separate
@@ -98,9 +116,10 @@ With the configuration, target, and inputs prepared:
 
 ```sh
 mkdir -p runs
-operatorctl run --bundle ./scenario-bundle.json \
-  --environment ./environment --output ./runs/example
+operatorctl run --bundle ./out/bundle/scenario-bundle.json --output ./runs/example
 ```
+
+For a bundle that you wrote yourself, add `--environment ./environment`.
 
 This validates the submission and runs the campaign in the foreground. Add
 `--artifacts ./bundle-artifacts` if the bundle references supporting files.

@@ -96,7 +96,7 @@ func typedFields(m map[string]json.RawMessage, t reflect.Type) bool {
 		}
 		v, exists := m[tag[0]]
 		if !exists {
-			if len(tag) < 2 || tag[1] != "omitempty" {
+			if len(tag) < 2 || tag[1] != "omitempty" && tag[1] != "omitzero" {
 				return false
 			}
 			continue

@@ -179,7 +179,7 @@ func levelFixture(t *testing.T) (*contracts.Catalog, []byte, Inputs) {
 	}
 	mysql, database := levelRoute("mysql"), levelRoute("database")
 	mysql.Scopes, database.Scopes = []string{"standing"}, []string{"standing"}
-	if in.Policy, err = Resolve(export, Scopes{OperationIDs: []string{"check-mysql", "status"}, Routes: []Route{mysql, database}, AllowRetainedInjections: true}, []string{"target_output", contracts.HandshakeKind}, ""); err != nil {
+	if in.Policy, err = Resolve(export, Scopes{OperationIDs: []string{"check-mysql", "status"}, Routes: []Route{mysql, database}, AllowRetainedInjections: new(true)}, []string{"target_output", contracts.HandshakeKind}, ""); err != nil {
 		t.Fatal(err)
 	}
 	bundleRaw, err := os.ReadFile("../../schemas/fixtures/capability-chain/submitted-bundle.json")
@@ -397,6 +397,22 @@ func TestProbeIsARecordedAttemptWhateverTheHandshakeDid(t *testing.T) {
 
 // Operator refuses everything the manifest does not declare before it contacts
 // Interceptor, and says what is allowed.
+func TestUnrestrictedProfileAllowsEveryLevelSwitch(t *testing.T) {
+	_, _, in := levelFixture(t)
+	open, err := Resolve(in.Live.Export(), Scopes{}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for service := range open.switchable() {
+		if !open.AllowsLevelSwitch(service) {
+			t.Error("cannot switch", service)
+		}
+	}
+	if len(open.switchable()) < 2 || open.AllowsLevelSwitch("missing") {
+		t.Fatal(open.switchable())
+	}
+}
+
 func TestUndeclaredConnectionTestsAreCorrectable(t *testing.T) {
 	parameters := func(m map[string]any) map[string]any {
 		return m["pre_actions"].([]any)[0].(map[string]any)["parameters"].(map[string]any)

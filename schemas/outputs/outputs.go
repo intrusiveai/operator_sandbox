@@ -25,11 +25,11 @@ const (
 //go:embed catalog.json *.schema.json
 var files embed.FS
 
-// published adds the one output format that belongs to the Harness contract.
+// published adds the output formats that belong to the Harness contract.
 type published struct{}
 
 func (published) Open(name string) (fs.File, error) {
-	if name == "scenario-bundle.schema.json" {
+	if name == "scenario-bundle.schema.json" || name == "target-capability-manifest.schema.json" {
 		return schemas.Files.Open(name)
 	}
 	return files.Open(name)

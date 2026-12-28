@@ -11,9 +11,10 @@ import (
 	"path/filepath"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
-	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
+	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/pqc"
+	"github.com/intrusiveai/operator_sandbox/internal/preparation"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
 )
 
@@ -38,11 +39,12 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	output := f.String("output", "", "new directory for the scenario bundle; parent must exist")
 	var selection targetFlags
 	selection.bind(f)
+	selection.bindBlueprint(f)
 	if f.Parse(args) != nil {
 		return 2
 	}
-	if f.NArg() != 0 || *config == "" || *requirements == "" || *output == "" || !selection.valid() || (selection.environment == "" && selection.capabilities == "") {
-		fmt.Fprintln(stderr, "pqc-bundle create requires --requirements, --environment and --output")
+	if f.NArg() != 0 || *config == "" || *requirements == "" || *output == "" || !selection.valid() || !selection.named() {
+		fmt.Fprintln(stderr, "pqc-bundle create requires --requirements, --output and one of --blueprint, --environment and --capabilities")
 		return 2
 	}
 	fail := func(what string, err error) int {
@@ -61,7 +63,7 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return fail("cannot load host configuration", err)
 	}
-	catalog, export, err := selection.loadExport(ctx, loaded.Config)
+	catalog, profile, export, err := selection.loadTarget(ctx, loaded.Config)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -74,15 +76,19 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
-	bundle, notTested, err := pqc.Create(wanted, export.PublicJSON(), export.TargetID(), export.SourceDigest())
+	bundle, notTested, err := pqc.Create(wanted, export.PublicJSON())
 	if err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
-	// The same checks as `operatorctl validate`, before anything is written.
-	if err = capabilities.CheckGenerated(catalog, bundle, export.PublicJSON(), export.NativeJSON(), export.TargetID()); err != nil {
+	// The checks of a launch that need no running target, before anything is written.
+	if err = preparation.CheckPlanned(catalog, profile, export, bundle); err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
-	if err = staging.SaveDirectory(ctx, directory, nil, map[string][]byte{bundleFile: bundle}, bundleFile); err != nil {
+	files := map[string][]byte{bundleFile: bundle}
+	for _, f := range modes.CapabilityFiles(export.PublicJSON(), export.NativeJSON()) {
+		files[f.Name] = f.Content
+	}
+	if err = staging.SaveDirectory(ctx, directory, nil, files, bundleFile); err != nil {
 		return fail("cannot write the output directory", err)
 	}
 	plan, err := pqc.ReadPlan(bundle)

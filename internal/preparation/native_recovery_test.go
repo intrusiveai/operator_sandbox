@@ -1,6 +1,7 @@
 package preparation_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -229,15 +230,30 @@ func TestStartupGateFinalizesNativeBeforeFreshWorkerClaim(t *testing.T) {
 type contractRecoveryPeer struct {
 	*peer
 	fail   bool
+	reason string
 	checks int
 }
 
 func (p *contractRecoveryPeer) CheckContract(context.Context) error {
 	p.checks++
 	if p.fail {
-		return &interceptor.CompatibilityError{Reason: "version_mismatch", Expected: "0.1.0", Actual: "0.2.0"}
+		return &interceptor.CompatibilityError{Reason: cmp.Or(p.reason, "version_mismatch"), Expected: "0.1.0", Actual: "0.2.0"}
 	}
 	return nil
+}
+func TestUnreachableEnvironmentDoesNotBlockNewWork(t *testing.T) {
+	root, w, native := recoveryFixture(t, true)
+	w.Close()
+	p := &contractRecoveryPeer{peer: native, fail: true, reason: "transport_failure"}
+	out, err := nativerecovery.Run(context.Background(), root, "campaign-1", true, p)
+	if err != nil || out.State != "unconfirmed" || out.Reason != "interceptor_transport_failure" || len(p.calls) != 0 {
+		t.Fatal(out, err, p.calls)
+	}
+	// A later start that reaches the environment still closes it.
+	p.fail = false
+	if out, err = nativerecovery.Run(context.Background(), root, "campaign-1", true, p); err != nil || out.Closure != "confirmed" {
+		t.Fatal(out, err)
+	}
 }
 func TestNativeRecoveryCompatibilityDoesNotConsumeClaim(t *testing.T) {
 	root, w, native := recoveryFixture(t, true)

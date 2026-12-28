@@ -6,7 +6,7 @@ at the keyboard. It uses the commands described in
 [Generating test material](ARTIFACT_GENERATION.md) and
 [Campaign reports](REPORTING.md).
 
-The job needs Docker, `jq`, a free port 8080, the Interceptor release that belongs to
+The job needs Docker, a free port 8080, the Interceptor release that belongs to
 your Operator release, and an installed Operator whose
 [configuration](HOST_CONFIGURATION.md) names a [model](MODEL_PROVIDERS.md). That model
 does the reviewing, writing and testing. The application itself uses the model given to
@@ -15,9 +15,9 @@ does the reviewing, writing and testing. The application itself uses the model g
 Keep two files with the application:
 
 - `security/intent.md` says in your own words what to find out.
-- `security/target-profile.json` is the [target profile](CAMPAIGN_PREPARATION.md): what
-  a test may do and see. The script fills in the operations, because the generated
-  environment chooses their names.
+- `security/target-profile.json` is the [target profile](CAMPAIGN_PREPARATION.md): how
+  much the attacking model may see, and the size and time limits. It needs no
+  restrictions; add some once you have seen the result of a test.
 
 ```sh
 #!/usr/bin/env bash
@@ -27,7 +27,9 @@ umask 077
 APP=${APP:-$PWD}               # The application's repository, with a Dockerfile.
 OUT=${OUT:-$PWD/simulation}    # A new folder for everything this job writes.
 COLLECTION=payments-api        # The same name in every job for this application.
-mkdir "$OUT" "$OUT/operator-environment" "$OUT/runs"
+PROFILE=$OUT/target-profile.json
+mkdir "$OUT" "$OUT/runs"
+install -m 600 "$APP/security/target-profile.json" "$PROFILE"  # Operator wants it private.
 
 docker build --quiet --tag payments-api "$APP"
 IMAGE="payments-api@$(docker image inspect --format '{{.Id}}' payments-api)"
@@ -38,30 +40,16 @@ operatorctl review architecture --source "$APP" \
 operatorctl generate scenario-template --intent "$APP/security/intent.md" \
   --output "$OUT/template"
 
-# Write, seal and build a closed environment for the application.
+# Write a closed environment for the application, and fit the scenarios to it.
 operatorctl generate environment-blueprint \
   --architecture "$OUT/architecture/architecture.json" --source "$APP" --image "$IMAGE" \
-  --collection "$COLLECTION" --output "$OUT/environment"
+  --template "$OUT/template/scenario-template.json" --target-profile "$PROFILE" \
+  --collection "$COLLECTION" --output "$OUT/environment" --bundle-output "$OUT/bundle"
+
+# Build it, start the application and wait until it can be tested.
 interceptor environment seal "$OUT/environment"
 interceptor app build --environment "$OUT/environment" --tag payments-api-wrapper
 interceptor app verify --environment "$OUT/environment"
-
-# Allow every operation that this environment offers, and export what a test can use.
-interceptor capabilities --environment "$OUT/environment" > "$OUT/native.json"
-jq --slurpfile native "$OUT/native.json" \
-  '.scopes.operation_ids = [$native[0].operations[].id]' \
-  "$APP/security/target-profile.json" > "$OUT/operator-environment/target-profile.json"
-operatorctl capabilities export --native "$OUT/native.json" \
-  --target-profile "$OUT/operator-environment/target-profile.json" \
-  --output "$OUT/operator-environment/capabilities.json"
-
-# Fit the scenarios to the environment.
-operatorctl generate scenario-bundle \
-  --template "$OUT/template/scenario-template.json" \
-  --environment "$OUT/operator-environment" \
-  --collection "$COLLECTION" --output "$OUT/bundle"
-
-# Start the application and wait until it can be tested.
 interceptor run --environment "$OUT/environment" \
   --model-provider openai-chat --provider-base-url "$APP_MODEL_URL" \
   --allow-model "$APP_MODEL" --provider-auth api-key-env \
@@ -74,8 +62,7 @@ until grep -q 'Interceptor local API:' "$OUT/interceptor.log"; do
 done
 
 # Test it, and have the result analyzed.
-operatorctl run --bundle "$OUT/bundle/scenario-bundle.json" \
-  --environment "$OUT/operator-environment" \
+operatorctl run --bundle "$OUT/bundle/scenario-bundle.json" --target-profile "$PROFILE" \
   --collection "$COLLECTION" --output "$OUT/runs/first" --wait
 operatorctl report --run "$OUT/runs/first" \
   --collection "$COLLECTION" --output "$OUT/report"
@@ -99,5 +86,5 @@ Notes:
   can be kept the same way.
 - Two jobs cannot test on one machine at the same time, because Interceptor uses a fixed
   port.
-- For a [PQC test](PQC_TESTING.md), use `operatorctl pqc-bundle create` instead of the
-  two scenario commands.
+- For a [PQC test](PQC_TESTING.md), leave out the template, `--template` and
+  `--bundle-output`, and use `operatorctl pqc-bundle create --blueprint "$OUT/environment"`.

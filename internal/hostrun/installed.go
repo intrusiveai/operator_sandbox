@@ -298,7 +298,11 @@ func (i *InstalledInputs) loadTarget(ctx context.Context, stage *string) (err er
 	if i.profile.Settings().TargetID != i.submitted.TargetID() {
 		return ErrSession
 	}
-	return nil
+	// An environment serves one campaign, so find what the profile forbids before
+	// attaching to it.
+	*stage = "target compatibility"
+	bundle, export, _ := i.submitted.Inputs()
+	return preparation.CheckPlanned(i.protocol.Catalog(), i.profile, export, bundle)
 }
 
 // Open consumes these frozen inputs, acquires startup ownership, validates the

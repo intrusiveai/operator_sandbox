@@ -179,9 +179,9 @@ func diagnosticFixture(t *testing.T) (hostconfig.Paths, string) {
 		t.Fatal(e)
 	}
 	p := installed.Protocol()
-	if os.Getenv("OPERATOR_DIAGNOSTIC_FAULT") == "capability-policy" {
-		// Use a real database-capable export and an offline-valid submission.
-		// Live admission must deny injection without an installed route.
+	if os.Getenv("OPERATOR_DIAGNOSTIC_FAULT") == "capability-missing" {
+		// A valid submission for a database-capable environment. The running one has
+		// no database, which only live admission can find out.
 		native, err := os.ReadFile("../../schemas/fixtures/postgresql-capability-chain/interceptor-export.json")
 		if err != nil {
 			t.Fatal(err)
@@ -191,7 +191,7 @@ func diagnosticFixture(t *testing.T) (hostconfig.Paths, string) {
 			t.Fatal(err)
 		}
 		environment := filepath.Dir(args[1])
-		if err := os.WriteFile(filepath.Join(environment, "target-profile.json"), []byte(strings.Replace(adminTarget, `"operation_ids":["invoke"]`, `"operation_ids":["ask"]`, 1)), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(environment, "target-profile.json"), []byte(strings.Replace(adminTarget, `"scopes":{"operation_ids":["invoke"],"caller_principal_ids":[],"routes":[],"allow_retained_injections":false},`, "", 1)), 0600); err != nil {
 			t.Fatal(err)
 		}
 		for name, data := range map[string][]byte{"capabilities.json": exported.PublicJSON(), exported.CompanionName(): native} {
@@ -284,10 +284,10 @@ func diagnosticFixture(t *testing.T) (hostconfig.Paths, string) {
 }
 
 func TestPreparationFailureCLIThenSeparateInspection(t *testing.T) {
-	for _, fault := range []string{"image", "image-missing", "image-timeout", "attach", "contract", "contract-hash", "capability-policy"} {
+	for _, fault := range []string{"image", "image-missing", "image-timeout", "attach", "contract", "contract-hash", "capability-missing"} {
 		t.Run(fault, func(t *testing.T) {
 			var requests atomic.Int64
-			if fault == "attach" || fault == "capability-policy" || strings.HasPrefix(fault, "contract") {
+			if fault == "attach" || fault == "capability-missing" || strings.HasPrefix(fault, "contract") {
 				listener, e := net.Listen("tcp4", "127.0.0.1:8080")
 				if e != nil {
 					t.Skip("controlled attachment test requires unused localhost port 8080:", e)
@@ -312,7 +312,7 @@ func TestPreparationFailureCLIThenSeparateInspection(t *testing.T) {
 						return
 					}
 					requests.Add(1)
-					if fault == "capability-policy" {
+					if fault == "capability-missing" {
 						bindingMu.Lock()
 						defer bindingMu.Unlock()
 						var request struct {
@@ -327,7 +327,7 @@ func TestPreparationFailureCLIThenSeparateInspection(t *testing.T) {
 						var body any
 						switch r.URL.Path {
 						case "/v1/attach":
-							raw, err := os.ReadFile("../../schemas/fixtures/postgresql-capability-chain/interceptor-export.json")
+							raw, err := os.ReadFile("../../schemas/fixtures/capability-chain/interceptor-export.json")
 							if err != nil {
 								t.Error(err)
 								w.WriteHeader(500)
@@ -412,8 +412,8 @@ func TestPreparationFailureCLIThenSeparateInspection(t *testing.T) {
 						if d.Stage != "Interceptor compatibility check" || d.Interceptor.Reason != reason || !strings.Contains(d.Message, interceptor.SupportedContractVersion) || d.Interceptor.ExpectedSHA256 != interceptor.SupportedContractSHA256 {
 							t.Fatal(d)
 						}
-					} else if fault == "capability-policy" {
-						if d.Stage != "target preparation" || d.Message != "Operator preparation (target preparation): scenario bundle is incompatible with the selected target: action:injection:database_response (host_policy)" {
+					} else if fault == "capability-missing" {
+						if d.Stage != "target preparation" || d.Message != "Operator preparation (target preparation): scenario bundle is incompatible with the selected target: action:injection:database_response (absent_from_live_export)" {
 							t.Fatal(d)
 						}
 					} else if d.Stage != "Interceptor attachment" || !strings.Contains(d.Message, "HTTP 409") || !strings.Contains(d.Message, "conflict") || !strings.Contains(d.Message, "permission denied") {
@@ -443,7 +443,7 @@ func TestPreparationFailureCLIThenSeparateInspection(t *testing.T) {
 					}
 					intent := filepath.Join(paths.StateRoot, "attachments", receipt.CampaignID, "intent.json")
 					_, e = os.Stat(intent)
-					if (e == nil) != (fault == "attach" || fault == "capability-policy") {
+					if (e == nil) != (fault == "attach" || fault == "capability-missing") {
 						t.Fatal("attachment intent ordering", e)
 					}
 					before, _ := os.ReadFile(filepath.Join(os.Getenv("OPERATOR_DIAGNOSTIC_FILES"), "calls"))
@@ -468,7 +468,7 @@ func TestPreparationFailureCLIThenSeparateInspection(t *testing.T) {
 			if (fault == "attach" || strings.HasPrefix(fault, "contract")) && requests.Load() != 2 {
 				t.Fatal("attachment replayed or skipped", requests.Load())
 			}
-			if fault == "capability-policy" && requests.Load() != 4 {
+			if fault == "capability-missing" && requests.Load() != 4 {
 				t.Fatal("admission dispatched or replayed native work", requests.Load())
 			}
 		})

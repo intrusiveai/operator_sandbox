@@ -28,12 +28,31 @@ operatorctl generate environment-blueprint \
   --output ./out/environment
 ```
 
+To get the [scenario bundle](#scenario-bundle) from the same command, add a scenario
+template and a second output folder:
+
+```sh
+operatorctl generate environment-blueprint \
+  --architecture ./out/architecture/architecture.json \
+  --source ./my-app \
+  --image payments-api@sha256:HASH \
+  --output ./out/environment \
+  --template ./out/template/scenario-template.json \
+  --bundle-output ./out/bundle
+```
+
+This runs two campaigns, one after the other. Each has its own receipt, and both are
+printed to standard output, the blueprint's first. If the second campaign fails, the
+finished blueprint stays, and you can create only the bundle from it.
+
 | Option | Meaning |
 | --- | --- |
 | `--architecture FILE` | The `architecture.json` of an [architecture review](CODE_REVIEW.md). Required. |
 | `--source DIR` | The source that review was made from. Required. |
 | `--image NAME@sha256:HASH` | The application's image in local Docker. `HASH` is its published digest or its local image ID. Required. |
 | `--output DIR` | A new or empty folder for the files. Its parent must exist. Required. |
+| `--template FILE`, `--bundle-output DIR` | Also create the scenario bundle, in another new or empty folder. Give both or neither. |
+| `--threat-model FILE`, `--target-profile FILE` | For the bundle, as described [below](#scenario-bundle). |
 | `--include`, `--exclude`, `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
 
 The source must be the same as in the review, with the same `--include` and `--exclude`
@@ -48,8 +67,8 @@ image. If the image is not there, build or pull it first.
 The task checks each draft with the Interceptor program on this machine. Install the
 Interceptor release that belongs to your Operator release. Operator looks for
 `interceptor` on `PATH`; set `interceptor.executable` in the
-[configuration](HOST_CONFIGURATION.md) to use another location. No other command needs
-the program.
+[configuration](HOST_CONFIGURATION.md) to use another location. The commands that create
+a bundle from a blueprint use the same program.
 
 ### What you get
 
@@ -122,21 +141,33 @@ the source code, before or beside a test.
 ## Scenario bundle
 
 This task matches a template to one environment and writes `scenario-bundle.json`.
-[Seal the environment and export its capabilities](SUBMISSION.md#administrator-target-selectors-and-capability-export)
-first.
 
 ```sh
 operatorctl generate scenario-bundle --template ./out/template/scenario-template.json \
-  --environment ./environment --output ./out/bundle
+  --blueprint ./out/environment --output ./out/bundle
 
-operatorctl run --bundle ./out/bundle/scenario-bundle.json --environment ./environment \
+operatorctl run --bundle ./out/bundle/scenario-bundle.json \
   --output ./runs/first --wait
 ```
+
+Operator asks the installed Interceptor program what the environment in the blueprint
+offers: its operations, services and possible injections. It stores the answer beside
+the bundle, as `capabilities.json` and the record it came from. `operatorctl run` reads it
+there, so keep the three files together. The blueprint folder is not changed. The
+environment does not have to be built or running.
+
+**The bundle fits exactly that environment.** At launch, Operator compares what is
+stored with what the running environment offers, and refuses to start if anything
+differs, naming what. Create the bundle again after you change an operation, a service or
+a possible injection in the blueprint. A rebuilt image and changed planted data make no
+difference.
 
 | Option | Meaning |
 | --- | --- |
 | `--template FILE` | The scenario template. Required. |
-| `--environment DIR` | The environment directory with its target profile and capability export. Or use `--capabilities FILE`, with `--target-profile FILE` if it is not the configured one. |
+| `--blueprint DIR` | The folder of the environment blueprint. |
+| `--target-profile FILE` | The [target profile](CAMPAIGN_PREPARATION.md#administrator-target-profile), if it is not the configured one. What it does not permit counts as missing. |
+| `--environment DIR`, `--capabilities FILE` | Instead of `--blueprint`, for a [direct HTTP target](HTTP_TARGETS.md) or an [exported file](SUBMISSION.md#administrator-target-selectors-and-capability-export). |
 | `--threat-model FILE` | The `threat-model.json` of a [review](CODE_REVIEW.md), to help place the scenarios. |
 | `--output DIR`, `--collection`, `--print`, `--config` | As for a [review](CODE_REVIEW.md#options). |
 
