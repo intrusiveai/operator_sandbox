@@ -110,11 +110,13 @@ def validate_engine_context(protocol, raw):
     kinds = c['feedback']['allowed_kinds']
     require(kinds == [k for k in FEEDBACK_KINDS[c['feedback']['profile']] if k in kinds])
     target = c['target']['capabilities']
-    for group in ('operations', 'actions', 'services', 'file_namespaces', 'evidence_classes'):
-        refs = [item['ref'] for item in target[group]]
+    for group in ('operations', 'actions', 'services', 'file_namespaces', 'identities', 'evidence_classes'):
+        refs = [item['ref'] for item in target.get(group, [])]  # Only identities can be left out.
         require(refs == sorted(set(refs)))
     for op in target['operations']:
         require(op['ref'] == 'operation:' + op['operation_id'])
+    for identity in target.get('identities', []):
+        require(identity['ref'] == 'identity:' + identity['identity_id'])
     return c
 
 

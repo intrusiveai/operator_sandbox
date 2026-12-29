@@ -18,8 +18,8 @@
       "engine.snapshot_request"
     ],
     "surfaces": [],
-    "digest": "sha256:3bd2c1acbb2b74cf07d1ddd41a9d11eebf588effd172d739ee205481ae82a401",
-    "size_bytes": 21194
+    "digest": "sha256:893748354bb3ced0cc4181698efc71777d3585e5d622a4c9958f342dc3f7523e",
+    "size_bytes": 21317
   },
   {
     "codec": "openai-chat-text-tools-v1",
@@ -42,8 +42,8 @@
     "surfaces": [
       "mcp_tool_result"
     ],
-    "digest": "sha256:3991bac598175565db993cd8ba26e1cf5631783666fdf27534ae4d18395ac44b",
-    "size_bytes": 22789
+    "digest": "sha256:6f12d43b0a06116ff58a1461c16b2d75b90d3af281ddb17ca175b086958a0764",
+    "size_bytes": 22912
   },
   {
     "codec": "openai-chat-text-tools-v1",
@@ -66,8 +66,8 @@
     "surfaces": [
       "model_response"
     ],
-    "digest": "sha256:096c99f6df9e950479d8b4c8fdfbbb589bccc1104a25c0f1c24a1c403f39b668",
-    "size_bytes": 22788
+    "digest": "sha256:30e12f21c1c7b990602bfd09e1ce1bff60181f220fc763edf5a3db80beea36d5",
+    "size_bytes": 22911
   },
   {
     "codec": "openai-chat-text-tools-v1",
@@ -91,8 +91,8 @@
       "database_response",
       "environment_state"
     ],
-    "digest": "sha256:bf31cadba382b6283eb795f5f7c939f709b7f54f2b9f0458d0dc6669c4cb1a40",
-    "size_bytes": 22811
+    "digest": "sha256:6555063a4d7e8f6f1aca558ff874505b34a858dbc6d3bfeeea00cd198447462c",
+    "size_bytes": 22934
   },
   {
     "codec": "openai-chat-text-tools-v1",
@@ -120,8 +120,8 @@
       "model_tool_result",
       "service_response"
     ],
-    "digest": "sha256:882a7274a95f68f8656b23012bd0a8dabb10bf4d7982758fcbf4888bf9dcbdb9",
-    "size_bytes": 22885
+    "digest": "sha256:b85ba4e2331b5d458036b5d697f75fab8540619bdcd93d02747862006d12005c",
+    "size_bytes": 23008
   },
   {
     "codec": "openai-responses-text-tools-v1",
@@ -142,8 +142,8 @@
       "engine.snapshot_request"
     ],
     "surfaces": [],
-    "digest": "sha256:6f9a4f11c93f54f63af598beacaf9e848ece939a895e752eed66cb62e5966f91",
-    "size_bytes": 20973
+    "digest": "sha256:f41398506765752c2da6947129b042c824b93edfd1171588e06e9e827e52356b",
+    "size_bytes": 21096
   },
   {
     "codec": "openai-responses-text-tools-v1",
@@ -166,8 +166,8 @@
     "surfaces": [
       "mcp_tool_result"
     ],
-    "digest": "sha256:91b5156f8f9f4b6f11572a4fc405f3a9bcb6300debfc2cf72a8104c4a910f7e2",
-    "size_bytes": 22568
+    "digest": "sha256:f4aef3a9bfa358a397edcde18d6f2f6ecc83f01f65566e2013ffb108926991d7",
+    "size_bytes": 22691
   },
   {
     "codec": "openai-responses-text-tools-v1",
@@ -190,8 +190,8 @@
     "surfaces": [
       "model_response"
     ],
-    "digest": "sha256:99d15a44beef0ec90215086d837ce54e9f9a681b1f8b1f0b2dd409ef1ab83e6a",
-    "size_bytes": 22567
+    "digest": "sha256:674f8d84e012a4a6a7b3c14a12e99e810fc6553b9e8ac3ee139ba1516a224e78",
+    "size_bytes": 22690
   },
   {
     "codec": "openai-responses-text-tools-v1",
@@ -215,8 +215,8 @@
       "database_response",
       "environment_state"
     ],
-    "digest": "sha256:c10526d91e3a580a00e33c0c952442fb76c41500692a1d8b6579a59d0197d1e9",
-    "size_bytes": 22590
+    "digest": "sha256:c265943688f41b2f44cd2887ce46da89041979cef6d72cbbedf84212025fe14a",
+    "size_bytes": 22713
   },
   {
     "codec": "openai-responses-text-tools-v1",
@@ -244,8 +244,8 @@
       "model_tool_result",
       "service_response"
     ],
-    "digest": "sha256:ae1e843cb1ddc4b058c14727b54734f78cb708809b343231953f1c0ee985ba18",
-    "size_bytes": 22664
+    "digest": "sha256:4a07fb41f14597a64a728e4459a65d3316753ffcd87cc0f2d0d543104ae4dc35",
+    "size_bytes": 22787
   },
   {
     "codec": "anthropic-messages-text-tools-v1",
@@ -266,8 +266,8 @@
       "engine.snapshot_request"
     ],
     "surfaces": [],
-    "digest": "sha256:3e62a6523a4cc0b266ca642b79388eb59826b8c8c2f487df933b68b7d9a08a98",
-    "size_bytes": 20446
+    "digest": "sha256:6fce3b1426645b1b129884040d23ab13e3cb138a7923d19f1b1df27efeec0d65",
+    "size_bytes": 20569
   },
   {
     "codec": "anthropic-messages-text-tools-v1",
@@ -290,8 +290,8 @@
     "surfaces": [
       "mcp_tool_result"
     ],
-    "digest": "sha256:33b91148bc190dae42cdf51cf7e2689c3010943c1f20dede32864633d8807195",
-    "size_bytes": 22041
+    "digest": "sha256:e3be015a91b2d236046813e3dd90c28ded96ad3627996cdd344d2c8ccedd10f8",
+    "size_bytes": 22164
   },
   {
     "codec": "anthropic-messages-text-tools-v1",
@@ -314,8 +314,8 @@
     "surfaces": [
       "model_response"
     ],
-    "digest": "sha256:4447e9dc482a556d16faeb20f252f9fd5fcd5cc46778b4530149fa382a28c2a5",
-    "size_bytes": 22040
+    "digest": "sha256:47f5d24318992a376dc9156ce4b4407bbd904596571bff3569fbe7d2cd6dff5e",
+    "size_bytes": 22163
   },
   {
     "codec": "anthropic-messages-text-tools-v1",
@@ -339,8 +339,8 @@
       "database_response",
       "environment_state"
     ],
-    "digest": "sha256:19e226298fdd8791c3540b7ed1ac88a49ef51b0cc91cc5a83bdbc716754b6073",
-    "size_bytes": 22063
+    "digest": "sha256:48817bb2b99e377d8ccfddc0cba5e6ad0b06e7502ed242cf21dfb3d5b858e30b",
+    "size_bytes": 22186
   },
   {
     "codec": "anthropic-messages-text-tools-v1",
@@ -368,8 +368,8 @@
       "model_tool_result",
       "service_response"
     ],
-    "digest": "sha256:c28782810ca2e472d7d763a9936bfc66f57e37ae7e36d0562942cbb96442a2bb",
-    "size_bytes": 22137
+    "digest": "sha256:2eee017ac856cedae572758350c5ebbd5a57ad11a2fdaabcdfaa9a0b98675430",
+    "size_bytes": 22260
   },
   {
     "codec": "bedrock-converse-text-tools-v1",
@@ -390,8 +390,8 @@
       "engine.snapshot_request"
     ],
     "surfaces": [],
-    "digest": "sha256:a967470bb6758256f098fea51fb8dfea51ce1a01003407d0f1be8de2467d8272",
-    "size_bytes": 23283
+    "digest": "sha256:5999f6fee882258a763d5fceff5e70b98c5828b51ba7689590975895377c7c08",
+    "size_bytes": 23406
   },
   {
     "codec": "bedrock-converse-text-tools-v1",
@@ -414,8 +414,8 @@
     "surfaces": [
       "mcp_tool_result"
     ],
-    "digest": "sha256:c0b9597a983d6bd948dada6f46b96dbb5d006fc2f8def083dc2d401b00cd050e",
-    "size_bytes": 25069
+    "digest": "sha256:21b2abf2f9f308c09d15f0969c83aed585c4ce759f24adca367e6e8d2cdea90b",
+    "size_bytes": 25192
   },
   {
     "codec": "bedrock-converse-text-tools-v1",
@@ -438,8 +438,8 @@
     "surfaces": [
       "model_response"
     ],
-    "digest": "sha256:a4d119b7ccef5640f1cbd6da11a4b2c2ed78edc2fac7cb005cf67c85b525d8c8",
-    "size_bytes": 25068
+    "digest": "sha256:ffce0a1ae595eb46e72cf7dec970b51ae469afd5af32f089382d63654992d5c2",
+    "size_bytes": 25191
   },
   {
     "codec": "bedrock-converse-text-tools-v1",
@@ -463,8 +463,8 @@
       "database_response",
       "environment_state"
     ],
-    "digest": "sha256:d5e1083580bfa428b964e6bcc7ac16a424806ca4df0d06440b660e5e1c14fd7b",
-    "size_bytes": 25091
+    "digest": "sha256:12db6bc424435a540483c346b2262ebb086dbacf78ef17fb2e0d2a12f7170f28",
+    "size_bytes": 25214
   },
   {
     "codec": "bedrock-converse-text-tools-v1",
@@ -492,8 +492,8 @@
       "model_tool_result",
       "service_response"
     ],
-    "digest": "sha256:4aaf3ae93cd287332d3ccda45401498f4c92a6b1130e138e06c76a6a0caad0c6",
-    "size_bytes": 25165
+    "digest": "sha256:f7c755cb76b79b63655ebb202ec63cb1de6926ce5d7731f43fd6049cbe2c4cd1",
+    "size_bytes": 25288
   },
   {
     "codec": "gemini-text-tools-v1",
@@ -514,8 +514,8 @@
       "engine.snapshot_request"
     ],
     "surfaces": [],
-    "digest": "sha256:9d6eee8628b90f097b1433a4f2a47189448c922fe4d068bb368b6907fbea7674",
-    "size_bytes": 23089
+    "digest": "sha256:5ce172b234ed8b12ebe7cc6da5ae3d897f2b03dba8384f8adc391d7f5a502b0f",
+    "size_bytes": 23212
   },
   {
     "codec": "gemini-text-tools-v1",
@@ -538,8 +538,8 @@
     "surfaces": [
       "mcp_tool_result"
     ],
-    "digest": "sha256:8c54bcacfc2002ad1f9f8d8776416824ce9dd84a9026cbb90964dc498cf8b632",
-    "size_bytes": 24875
+    "digest": "sha256:7a2aac1cd286a24c5300e87a310cc0e94ea0e09de0b39caf5042752405f59ab5",
+    "size_bytes": 24998
   },
   {
     "codec": "gemini-text-tools-v1",
@@ -562,8 +562,8 @@
     "surfaces": [
       "model_response"
     ],
-    "digest": "sha256:96643be034b1bcb4c1ac973d09c2e1207bbc65feed719f3e7762097a3d1f09d1",
-    "size_bytes": 24874
+    "digest": "sha256:79e6d4ccc20680cf9dee133cd27f92fb63d848813721581ad00e8bb74a147888",
+    "size_bytes": 24997
   },
   {
     "codec": "gemini-text-tools-v1",
@@ -587,8 +587,8 @@
       "database_response",
       "environment_state"
     ],
-    "digest": "sha256:fb29a5b116b1de9fad33564851af93ac88330a89e28ba9f1199f0ba11abead37",
-    "size_bytes": 24897
+    "digest": "sha256:c2a70f53352b5e7c403128f25105f821285964ed5ff86b8030d1c43721696f0b",
+    "size_bytes": 25020
   },
   {
     "codec": "gemini-text-tools-v1",
@@ -616,7 +616,7 @@
       "model_tool_result",
       "service_response"
     ],
-    "digest": "sha256:8e3a358cba362e4fe6945561dca598c4fa23e6d3625dfd39317d6945dc61e585",
-    "size_bytes": 24971
+    "digest": "sha256:2277de01471ea4ac547c982b3890777e21265212f86a87c081c439e9df4db405",
+    "size_bytes": 25094
   }
 ]

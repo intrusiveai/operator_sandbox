@@ -138,7 +138,7 @@ func TestProgramFailuresAreNotBlueprintProblems(t *testing.T) {
 	if r, err := script(t, `echo "error: [$OPERATOR_SECRET_SETTING$HOME]" >&2; exit 1`).Validate(context.Background(), t.TempDir()); err != nil || r.Problems != "[]" {
 		t.Fatal(r, err)
 	}
-	if _, err := script(t, `echo '{"version": "0.1.5", "interceptor_contract_version": "0.5.0"}'`).Version(context.Background()); err == nil || !strings.Contains(err.Error(), "Interceptor 0.1.5 uses contract 0.5.0, but this Operator needs 0.6.0") {
+	if _, err := script(t, `echo '{"version": "0.1.5", "interceptor_contract_version": "0.5.0"}'`).Version(context.Background()); err == nil || !strings.Contains(err.Error(), "Interceptor 0.1.5 uses contract 0.5.0, but this Operator needs 0.7.0") {
 		t.Fatal(err)
 	}
 	for _, missing := range []string{"/nonexistent/interceptor", "interceptor", t.TempDir()} {

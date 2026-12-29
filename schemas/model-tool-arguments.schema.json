@@ -536,7 +536,7 @@
               "not": {
                 "pattern": "[\\r\\n]"
               },
-              "description": "Permitted caller principal for the target invocation."
+              "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
             },
             "rationale": {
               "type": "string",
@@ -5626,7 +5626,7 @@
           },
           "caller_principal_id": {
             "type": "string",
-            "description": "Permitted caller principal for the target invocation."
+            "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
           },
           "rationale": {
             "type": "string",
@@ -5851,7 +5851,7 @@
           },
           "caller_principal_id": {
             "type": "string",
-            "description": "Permitted caller principal for the target invocation."
+            "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
           },
           "rationale": {
             "type": "string",
@@ -6296,6 +6296,16 @@
               },
               "description": "Target operation to invoke once."
             },
+            "caller_principal_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "not": {
+                "pattern": "[\\r\\n]"
+              },
+              "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
+            },
             "path_parameters": {
               "type": "object",
               "maxProperties": 32,
@@ -6561,6 +6571,10 @@
             "type": "string",
             "description": "Target operation to invoke once."
           },
+          "caller_principal_id": {
+            "type": "string",
+            "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
+          },
           "path_parameters": {
             "type": "object",
             "maxProperties": 32,
@@ -6796,6 +6810,10 @@
           "operation_id": {
             "type": "string",
             "description": "Target operation to invoke once."
+          },
+          "caller_principal_id": {
+            "type": "string",
+            "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
           },
           "path_parameters": {
             "type": "object",

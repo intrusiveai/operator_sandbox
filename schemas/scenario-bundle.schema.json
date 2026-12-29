@@ -659,7 +659,7 @@
     "capabilityRef": {
       "type": "string",
       "maxLength": 256,
-      "pattern": "^(operation|action|service|file_namespace|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "pattern": "^(operation|action|service|file_namespace|identity|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*$",
       "not": {
         "pattern": "[\\r\\n]"
       }

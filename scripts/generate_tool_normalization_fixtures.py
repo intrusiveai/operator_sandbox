@@ -81,6 +81,7 @@ finish=dict(finish_reason='objectives-addressed',summary='The observed marker wa
 scenario=lambda c:c.update(scenario_id='orders-db')
 test=dict(operation_id='get-order',path_parameters=dict(order_id='7'),query='expand=items',service_level=dict(service='orders-db',level='tls12'),interface_level='pq')
 add('connection test','connection_test',test,scenario)
+add('connection test as an identity','connection_test',dict(test,caller_principal_id='alice'),scenario)
 add('connection test content','connection_test',dict(operation_id='create-order',input=dict(json={'id':7})),scenario)
 add('connection test artifact is not offered','connection_test',dict(operation_id='create-order',input=dict(artifact='artifact-1')),scenario,'invalid_structure','/input')
 add('connection test without a scenario','connection_test',test,reason='scenario_required',path='')

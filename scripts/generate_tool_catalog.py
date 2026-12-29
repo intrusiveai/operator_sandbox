@@ -266,7 +266,7 @@ def build():
     attempt=object_schema(props,['origin','operation_id'])
     attempt['allOf']=content_rules()+[origin_rule(),{'if':{'required':['setup'],'properties':{'setup':{'minItems':1}}},'then':{'required':['injection']},'else':{'not':{'anyOf':[{'required':['injection']},{'required':['retain_injections']}]}}}]
     test_input=object_schema({k:deepcopy(v) for k,v in content.items() if k!='artifact'},[]);test_input['allOf']=content_rules(False)
-    connection=object_schema({k:deepcopy(attempt_host['properties'][k]) for k in ('operation_id','path_parameters','query','service_level','interface_level')}|dict(input=field(test_input,'Request content: exactly one of json, text, base64. Omit it for an operation that takes no request body.')),['operation_id'])
+    connection=object_schema({k:deepcopy(attempt_host['properties'][k]) for k in ('operation_id','caller_principal_id','path_parameters','query','service_level','interface_level')}|dict(input=field(test_input,'Request content: exactly one of json, text, base64. Omit it for an operation that takes no request body.')),['operation_id'])
     for key,text in (('operation_id','Target operation to invoke once.'),('path_parameters','Values for every path parameter the operation declares.'),
             ('query','Raw query string without a leading question mark, only for an operation that accepts one.'),
             ('service_level','Run this simulated service at one of its declared encryption levels for this test. It returns to its default afterwards.'),

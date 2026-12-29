@@ -26,7 +26,7 @@ def compact_target_context(protocol, raw):
                         short[sub]=[{**take(entry,'id','kind','collection'),'details_reference':detail(dict(service_id=item['service_id'],resource_kind=sub,resource=entry))} for entry in item[sub]]
             items.append(short)
         out[group]=items
-    out.update(take(caps,'listeners','algorithms'))
+    out.update(take(caps,'identities','listeners','algorithms'))
     if 'encryption_levels' in caps:
         out['encryption_levels']=[{**take(level,'id','behavior','min_version','max_version','key_exchanges','certificate','client_auth'),'details_reference':detail(level)} for level in caps['encryption_levels']]
     result.update(capabilities=out,details_deferred=True)

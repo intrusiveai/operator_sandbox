@@ -156,10 +156,17 @@ func Resolve(e *capabilities.Export, scopes Scopes, evidenceKinds []string, ceil
 			cp.FeedbackKinds = append(cp.FeedbackKinds, k)
 		}
 	}
-	for _, id := range copy.CallerPrincipalIDs {
-		if !identifier.MatchString(id) {
-			return nil, ErrPolicy
+	if copy.CallerPrincipalIDs == nil {
+		copy.CallerPrincipalIDs = []string{}
+		for _, identity := range facts.Identities {
+			copy.CallerPrincipalIDs = append(copy.CallerPrincipalIDs, identity.ID)
 		}
+	}
+	for _, id := range copy.CallerPrincipalIDs {
+		if !slices.ContainsFunc(facts.Identities, func(i capabilities.IdentityCapability) bool { return i.ID == id }) || slices.Contains(cp.AllowedRefs, "identity:"+id) {
+			return nil, misfit("caller_principal_ids names %q, which the environment does not offer, or names it twice", id)
+		}
+		cp.AllowedRefs = append(cp.AllowedRefs, "identity:"+id)
 	}
 	p := &Policy{scopes: copy, facts: facts, sourceDigest: e.SourceDigest(), capabilityPolicy: cp}
 	p.raw, _ = json.Marshal(map[string]any{"scopes": copy, "capabilities": cp, "source_digest": p.sourceDigest})

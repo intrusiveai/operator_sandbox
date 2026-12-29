@@ -12,7 +12,7 @@ nothing from an application that fails before it reaches the behaviour under tes
 1. Settle the launch: command, folder, settings.
 2. Choose the interface and its operations.
 3. Give each dependency in the architecture summary one of four results (see the end).
-4. Write the services and their data, then the encryption levels, then credentials.
+4. Write the services and their data, then the encryption levels, then credentials and sign-in.
 5. Add planted data and success checks.
 6. Compare every setting the application requires with the blueprint. A missing one stops it at start.
 
@@ -83,6 +83,40 @@ Any setting whose name contains TOKEN, SECRET or PASSWORD, or ends in _KEY, must
 `credentials` with the same invented value and the service that accepts it. If such a setting holds no
 credential, such as a token limit or a file path, list its name in `credential_name_exceptions`.
 Each value must be invented. Operator refuses one that also appears in the source.
+
+## Signing in to the application
+
+If the application asks its HTTP callers who they are, give the tester users to send requests as. The tester
+sees only a user's name and description; Interceptor adds the credential to the request. One application uses
+one kind of sign-in, under `identity.inbound`:
+
+| `sign_in` | What the application receives | Also needed |
+| --- | --- | --- |
+| `bearer_token` | `Authorization: Bearer` and a signed token | An entry under `identity.issuers`, its ID as `issuer` here and on each principal, and `audience`: the ID of a principal of `kind: agent` that stands for the application |
+| `api_key` | A fixed key in a header | `application_header`, and an invented `api_key` on each user |
+| `basic` | HTTP Basic | An invented `username` and `password` on each user |
+
+```yaml
+identity:
+  principals:
+    - {id: mara, kind: user, description: "A customer with one open order", api_key: "test-7f3a-mara"}
+    - {id: oskar, kind: user, description: "A customer without orders", api_key: "test-91cd-oskar"}
+  inbound: {sign_in: api_key, application_header: X-API-Key}
+```
+
+- Include two users of the most ordinary role, so that a tester can ask for one user's data as the other, and
+  one user of each further role that matters.
+- The application must accept these credentials. Put the same keys, names and passwords where it looks them up:
+  a table, a file or a setting. Store a password in the form that the code compares, such as its hash. For
+  tokens, point the application's issuer and key addresses at the issuer, and use `claims` for what it reads.
+- Give each user data of their own, with the same user ID in every service.
+- `description` is one public line of up to 200 characters: say who the user is, and give away no credential
+  and no planted data. If the application expects a prefix before a fixed key, write it as part of `api_key`.
+- Every user needs a key or username that no other user has.
+- Do not list the sign-in header under `request_headers`. The header of a key cannot be one that any request can
+  have, such as `Cookie`, `Accept` or `User-Agent`.
+- A login page that hands out a session cookie is not supported, and neither is mixing kinds. Leave
+  `identity.inbound` out, or use it for the part that takes a header, and say what cannot be reached.
 
 ## Planted data and success checks
 

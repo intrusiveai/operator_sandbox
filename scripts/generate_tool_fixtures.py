@@ -64,6 +64,7 @@ for tool,good,bad in [('source_list',[{},dict(folder='d1',page=2),dict(folder='s
 test=dict(operation_id='get-order')
 arg('connection test at default levels','connection_test',test)
 arg('connection test at chosen levels','connection_test',dict(test,path_parameters=dict(order_id='7'),query='expand=items',service_level=dict(service='orders-db',level='tls12'),interface_level='pq'))
+arg('connection test as an identity','connection_test',dict(test,caller_principal_id='alice'))
 arg('connection test with content','connection_test',dict(test,input=dict(json={'a':1})))
 arg('connection test with two contents','connection_test',dict(test,input=dict(json=1,text='x')),False)
 arg('connection test level without service','connection_test',dict(test,service_level=dict(level='tls12')),False)

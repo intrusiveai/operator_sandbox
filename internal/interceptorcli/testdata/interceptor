@@ -4,7 +4,7 @@
 # each has the capabilities of the delivery example, or of the PQC reference if it
 # holds the word PQC.
 case "$1 $2" in
-"version --json") echo '{"version": "0.1.6", "interceptor_contract_version": "0.6.0"}' ;;
+"version --json") echo '{"version": "0.1.6", "interceptor_contract_version": "0.7.0"}' ;;
 "environment validate")
   if grep -q BROKEN "$3/environment.yaml"; then
     printf 'error: metadata.name is broken\nread %s/assets/x.json: not JSON\n' "$3" >&2

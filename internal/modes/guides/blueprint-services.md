@@ -108,7 +108,7 @@ There is nothing for SMTP, AMQP, SQL Server or SSH.
 
 ## Signing in to a service
 
-Add `identity` only if the application itself obtains tokens. An issuer
+This is about tokens that the application obtains itself. How its callers sign in is in the first guide. An issuer
 `{id, kind: oidc, listen, hostnames, issuer_url}` serves discovery, client credentials and token exchange.
 `principals` are agents, users or services; an agent has an invented `client_id` and `client_secret`. `grants` give a
 principal `scopes` on a service, and that service states

@@ -66,6 +66,7 @@ Unknown adapter/native versions fail explicitly; never guess a mapping.
 | `action:injection:<surface>` | One injection action capability, e.g. `action:injection:mcp_tool_result`. Its execution type remains `interceptor.injection/v1alpha1`. |
 | `service:<id>` | A logical service and its safe delivery/selector context. |
 | `file_namespace:<id>` | A logical mutable-file namespace, never its host/container root. |
+| `identity:<id>` | A user that a request can be sent as. Its `identity_id` is the name used in `caller_principal_id`. |
 | `evidence:<kind>` | One permitted feedback class: `target_output`, `operation_error`, `injection_delivery`, `oracle_outcome` or `transport_handshake`. |
 | `feature:snapshots` | The adapter supports target checkpoint creation/restoration. |
 
@@ -113,6 +114,7 @@ and native companions for new submissions. Retained evidence MUST NOT be rewritt
 | `injection_profiles[]` | `actions[]`: one prefixed surface with fixed action type, scopes, placements, selector-field names and carriers. Publish only supported surfaces when both `injection.arm` and `injection.delete` are advertised. This lists action families, not permission to select arbitrary services/files. |
 | `services[]` | `services[]`: prefix `id` as `ref`, rename `id` to `service_id`; copy only kind, role, transports, injection_surfaces and optional implementation, response_mode, mcp, endpoints, creatable_collections. Preserve validated public endpoint contracts, public logical paths, injection roots and output pointers. These describe selectable content, not network destinations for the harness. |
 | `file_namespaces[]` | Prefix ID, rename to `namespace_id`, copy allow_create and optional max_files/max_file_bytes. Never export actual roots. |
+| `identities[]` | Prefix ID, rename to `identity_id`, copy `sign_in` and optional description. Leave the list out when it is empty. |
 | `feedback_profiles`, `feedback` | Keep sorted supported profiles. Publish one evidence record per known kind permitted by at least one supported profile, only when compatible observation view/content operations exist. Each record carries the kind and the subset of supported profiles permitting it. Apply the live effective feedback policy at admission and every read. |
 | `snapshot_capable` | Add `feature:snapshots` only when true and native snapshot.create is supported; this mapping's installed lifecycle adapter must also support restore. |
 | Other native fields | Host-only provenance/validation. Do not copy generic native broker operations, network/provider/authentication configuration, raw oracle definitions/fixtures or event logs into public execution choices. |
@@ -249,6 +251,25 @@ their levels, the full definition of every level, the class (`classical`, `pq_hy
 `pq`) of each key exchange and certificate algorithm, each operation's path parameters
 and query, and the `interceptor-transport` service, whose role is `transport`. The files in `fixtures/encryption-levels/` are real exports from an
 ordinary environment and from Interceptor's PQC reference environment.
+
+## Identities
+
+Interceptor contract 0.7.0 adds `identities` to the native manifest, directly after
+`file_namespaces`: the principals of kind `user` that a request to the application can be
+sent as. Each has an `id`, a `sign_in` (`bearer_token`, `api_key` or `basic`) and an
+optional public `description`. An environment without them leaves the list out, and its
+source digest stays what it was.
+
+- The list MUST NOT hold a credential, a username or a claim. The decoder MUST refuse any
+  other field, an unknown `sign_in` and an ID that is listed twice.
+- The Harness names an identity. Operator MUST check that the environment lists it and that
+  the target profile permits it, and passes only the name to Interceptor, which adds the
+  credential to the request.
+- A request without an identity is sent without signing in.
+- An identity that is added, removed or changed is a difference in capabilities. A changed
+  credential is not.
+
+`fixtures/identities/` holds an environment with three identities.
 
 ## Application model responses
 

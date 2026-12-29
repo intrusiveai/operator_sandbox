@@ -9,6 +9,7 @@ and no success checks. Use only refs that appear in it, exactly as written.
 | `services` | `service:NAME` | A simulated service the application uses, or one that belongs to an attacker (`role`). |
 | `actions` | `action:injection:SURFACE` | A way to change what the application receives. |
 | `file_namespaces` | `file_namespace:NAME` | Files whose content can be changed. `allow_create` says whether new ones can be added. |
+| `identities` | `identity:NAME` | A user that a request can be sent as. `description` says who it is. Without this section the application cannot be called as a signed-in user. |
 | `evidence_classes` | `evidence:KIND` | Something the tester can observe, and in which feedback profiles. |
 | `features` | `feature:NAME` | Something else the environment supports, such as snapshots. |
 
@@ -28,6 +29,8 @@ and no success checks. Use only refs that appear in it, exactly as written.
 - An endpoint's `methods` and `paths` are the only ones allowed. An empty list allows all.
 - An attacker's service receives what the application sends to it. It meets the need for a place where data
   could be sent.
+- **A signed-in user** is an identity, together with the operation that the user calls. A scenario about reaching
+  another user's data needs two of them. Any request can also be sent without signing in.
 - What the document does not mention is not there. Say so, rather than assume it.
 
 ## Evidence

@@ -16,15 +16,18 @@ Interceptor version that will check your draft.
 - assets/NAME: each file the blueprint refers to, at most 64, without folders. NAME has up to 64 lower-case
   letters, digits, dots, hyphens and underscores.
 - dependencies.json: what became of every interface and every dependency in the summary, by its ID:
-  {"interfaces": [{"id": "http-api", "result": "modelled", "listener": "interface",
-  "effect": "Chat and order lookup can be called."}],
+  {"interfaces": [{"id": "http-api", "result": "modelled", "listener": "interface", "sign_in": "modelled",
+  "effect": "Chat and order lookup can be called as mara and as oskar."}],
   "dependencies": [{"id": "orders-db", "result": "modelled", "service": "database",
   "effect": "Answers the queries for orders and customers."}]}
   result is modelled, left-out, unsupported or unresolved. effect says what a tester should know: what works, or
   what does not and why. For a modelled dependency, service names what answers for it: the ID of a service or
   identity issuer in the blueprint, or model-proxy for a model. For a modelled interface, listener names where it is
   reached: interface for application.interface.http, or the ID of an entry under application.listeners. An
-  interface that reads from a simulated service, such as a queue, names that service instead.
+  interface that reads from a simulated service, such as a queue, names that service instead. sign_in says
+  whether a tester can call it as a user: not-needed if it does not ask who is calling, modelled if
+  identity.inbound has users that it accepts, or else left-out, unsupported or unresolved. A login page with a
+  session cookie is unsupported; effect then says what cannot be reached without it.
 
 Publish each file with artifact_publish, purpose supporting-data: text for YAML and SQL, json for JSON. Then name
 all of them in one finish_outputs call. Operator has Interceptor check the draft, adds its own checks and returns

@@ -429,7 +429,7 @@ func (n *toolNormalizer) scenario() string {
 }
 
 func (n *toolNormalizer) connectionTest(a map[string]any) map[string]any {
-	out := copyFields(a, "operation_id", "path_parameters", "query", "service_level", "interface_level")
+	out := copyFields(a, "operation_id", "caller_principal_id", "path_parameters", "query", "service_level", "interface_level")
 	out["origin"], out["scenario_id"] = "scenario", n.scenario()
 	if input, ok := a["input"].(map[string]any); ok {
 		out["input"] = n.content(input, "/input", "/input")

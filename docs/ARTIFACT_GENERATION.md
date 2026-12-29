@@ -104,8 +104,13 @@ before you rely on it, and read what the receipt lists under `dependencies`:
 
 `effect` says what each means for a tester. The receipt says the same about each of the
 application's own interfaces, under `interfaces`: `listener` names its port in the
-environment. Everything that is not modelled is also listed under `gaps`, with
-Interceptor's warnings.
+environment, and `sign_in` says whether requests can be sent as a signed-in user.
+Everything that is not modelled is also listed under `gaps`, with Interceptor's warnings.
+
+If the application asks its callers to sign in with a signed token, an API key in a header,
+or a username and password in a header, the environment gets invented users with their own
+data. A test can then send the same request as different users. The attacking model sees
+only their names and descriptions; Interceptor adds the credentials.
 
 Every service and listener that uses encryption gets levels for
 [PQC testing](PQC_TESTING.md): post-quantum only, classical TLS 1.3, TLS 1.2, and no
@@ -122,6 +127,8 @@ process uses them.
   through adapter code of its own, or that needs a gRPC descriptor file, cannot be
   modelled completely. The receipt says so.
 - A model address that is fixed in the code cannot be redirected to the simulated one.
+- A login page that hands out a session cookie is not supported. What can only be reached
+  that way is listed under `gaps`.
 
 ## Scenario template
 

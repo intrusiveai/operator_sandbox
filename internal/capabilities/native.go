@@ -213,6 +213,16 @@ func validNative(n *nativeManifest) bool {
 	if !uniqueIDs(ids) {
 		return false
 	}
+	ids = nil
+	for _, identity := range n.Identities {
+		ids = append(ids, identity.ID)
+		if !allowed(identity.SignIn, "bearer_token", "api_key", "basic") {
+			return false
+		}
+	}
+	if !uniqueIDs(ids) {
+		return false
+	}
 	if !subset(n.Oracles, "attacker_sink_match", "output_contains", "model_output_contains", "tool_call_match", "service_state_match", "file_state_match", "event_match", "database_query_match") {
 		return false
 	}

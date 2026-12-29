@@ -234,7 +234,7 @@ class _Normalizer:
         if not isinstance(scenario,str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9._:-]{0,127}',scenario):
             issue('scenario_required','','Select a scenario with scenario_select first. No connection was made.')
         if name=='listener_probe':return dict(scenario_id=scenario,listener=a['listener'],level=a['level'])
-        out={k:a[k] for k in ('operation_id','path_parameters','query','service_level','interface_level') if k in a}
+        out={k:a[k] for k in ('operation_id','caller_principal_id','path_parameters','query','service_level','interface_level') if k in a}
         out.update(origin='scenario',scenario_id=scenario)
         out['input']=(self.expand_content(a['input'],'/input','/input') if 'input' in a
             else dict(encoding='base64',data='',media_type='application/octet-stream'))

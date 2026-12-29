@@ -29,6 +29,7 @@ type nativeManifest struct {
 	Listeners             []ListenerCapability      `json:"listeners,omitempty"`
 	Services              []ServiceCapability       `json:"services"`
 	FileNamespaces        []FileNamespaceCapability `json:"file_namespaces,omitempty"`
+	Identities            []IdentityCapability      `json:"identities,omitempty"`
 	Oracles               []string                  `json:"oracle_types"`
 	Network               NetworkCapability         `json:"network"`
 	SnapshotCapable       bool                      `json:"snapshot_capable"`
@@ -153,6 +154,14 @@ type FileNamespaceCapability struct {
 	AllowCreate  bool   `json:"allow_create"`
 	MaxFiles     int    `json:"max_files,omitempty"`
 	MaxFileBytes int64  `json:"max_file_bytes,omitempty"`
+}
+
+// IdentityCapability is a user that a request can be sent as. Interceptor holds
+// the credential; the manifest names only the user and the kind of sign-in.
+type IdentityCapability struct {
+	ID          string `json:"id"`
+	SignIn      string `json:"sign_in"`
+	Description string `json:"description,omitempty"`
 }
 type NetworkCapability struct {
 	DNS   DNSCapability `json:"dns"`

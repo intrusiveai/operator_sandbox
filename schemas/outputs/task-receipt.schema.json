@@ -229,6 +229,7 @@
           "id",
           "name",
           "result",
+          "sign_in",
           "effect"
         ],
         "properties": {
@@ -249,6 +250,16 @@
           "listener": {
             "type": "string",
             "description": "The application's listener in the environment: interface for its main one, or the listener's ID."
+          },
+          "sign_in": {
+            "enum": [
+              "not-needed",
+              "modelled",
+              "left-out",
+              "unsupported",
+              "unresolved"
+            ],
+            "description": "Whether requests to this interface can be sent as a user of the environment."
           },
           "service": {
             "type": "string",

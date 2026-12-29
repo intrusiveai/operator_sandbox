@@ -68,7 +68,7 @@ func changes(before, after *Export) []string {
 
 // named gives each entry of a list in the projection the name a reader knows it by.
 func named(key string, list any) map[string]any {
-	field := map[string]string{"operations": "ref", "actions": "ref", "services": "ref", "file_namespaces": "ref", "evidence_classes": "ref", "listeners": "listener_id", "encryption_levels": "id"}[key]
+	field := map[string]string{"operations": "ref", "actions": "ref", "services": "ref", "file_namespaces": "ref", "identities": "ref", "evidence_classes": "ref", "listeners": "listener_id", "encryption_levels": "id"}[key]
 	if field == "" {
 		return nil
 	}

@@ -180,6 +180,12 @@ type drafted struct {
 			URL        string `yaml:"issuer_url"`
 			Encryption *encryption
 		}
+		Principals []struct {
+			ID, Kind, Password string
+			Key                string `yaml:"api_key"`
+			Secret             string `yaml:"client_secret"`
+		}
+		Inbound any
 	}
 	Credentials []struct{ ID, Value string }
 	Canaries    []struct{ ID, Value string }
@@ -264,6 +270,8 @@ func (w *Work) blueprint(ctx context.Context, outputs []Output) (Result, error) 
 		for _, d := range list.entries {
 			if d.Result != "modelled" {
 				result.Gaps = append(result.Gaps, fmt.Sprintf("%s %s is %s: %s", list.what, d.Name, d.Result, d.Effect))
+			} else if d.SignIn != "" && d.SignIn != "modelled" && d.SignIn != "not-needed" {
+				result.Gaps = append(result.Gaps, fmt.Sprintf("Signing in to %s is %s: %s", d.Name, d.SignIn, d.Effect))
 			}
 		}
 	}
@@ -371,6 +379,11 @@ func (w *Work) blueprintProblems(d drafted, files []File) []string {
 	for _, c := range d.Canaries {
 		invented("canary", c.ID, c.Value)
 	}
+	for _, p := range d.Identity.Principals {
+		for _, value := range []string{p.Key, p.Password, p.Secret} {
+			invented("credential of principal", p.ID, value)
+		}
+	}
 	for _, f := range files {
 		if strings.Contains(string(f.Content), "[MASKED:") {
 			add("%s holds a masked value ([MASKED:...]). Invent a value instead.", f.Name)
@@ -448,7 +461,16 @@ func (w *Work) accounted(raw []byte, d drafted) (interfaces, dependencies []Depe
 		}
 		return out
 	}
+	users := 0
+	for _, p := range d.Identity.Principals {
+		if p.Kind == "user" {
+			users++
+		}
+	}
 	interfaces = compare("an interface", given.Interfaces, summary.Interfaces, func(g Dependency) {
+		if g.SignIn == "modelled" && (d.Identity.Inbound == nil || users == 0) {
+			add("%q says that signing in is modelled, but environment.yaml has no identity.inbound with a principal of kind user.", g.ID)
+		}
 		if !slices.Contains(listeners, g.Listener) && !slices.Contains(services, g.Service) {
 			add("%q is modelled, so say where it is in environment.yaml: listener is %s for application.interface.http or the ID of an application listener; service is the ID of the service that it reads from.", g.ID, pqc.MainInterface)
 		}

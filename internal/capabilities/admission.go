@@ -251,8 +251,9 @@ func checkPQC(b *Bundle, exports ...*Export) error {
 }
 func referenceIndex(e *Export) map[string]map[string]any {
 	index := map[string]map[string]any{}
-	for _, group := range []string{"operations", "actions", "services", "file_namespaces", "evidence_classes"} {
-		for _, item := range e.projection[group].([]any) {
+	for _, group := range referenced {
+		items, _ := e.projection[group].([]any)
+		for _, item := range items {
 			v := item.(map[string]any)
 			index[v["ref"].(string)] = v
 		}
