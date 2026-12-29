@@ -38,8 +38,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:e5601a86bd29807f1e5f789cb8858967bb4a313fd2162ce98056e54cc313120a",
-    "size_bytes": 22885,
+    "digest": "sha256:7c8a106a7a947f9e156ad5357c1a4d5d344bd692eb9e681bf71eef6ed56762ed",
+    "size_bytes": 23008,
     "valid": true
   },
   {
@@ -91,8 +91,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:d2bfeddd30eba21285ff6ea0a6e6631014318ff6dcf9eae9b709e6cb022ba945",
-    "size_bytes": 20826,
+    "digest": "sha256:bb146b2eea53ff761b2455f9a4b86e46b1d27610d6aabdd181590e5ce289d067",
+    "size_bytes": 20949,
     "valid": true
   },
   {
@@ -132,8 +132,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:5a4615f2d72302910880a6ef85be3be84c8b5fdfa5f584458cf5e3c8e720dae2",
-    "size_bytes": 21318,
+    "digest": "sha256:073bb10ebc5d86dc90554b5b21573f1e5bdaf95d60fcc1fa9958ed5c12e2e49f",
+    "size_bytes": 21441,
     "valid": true
   },
   {
@@ -158,8 +158,8 @@
       "reference_read",
       "scenario_select"
     ],
-    "digest": "sha256:01650f1960d2199f54211b4cf28b3bfd5aa536d47b846042acb51bf206dd23c8",
-    "size_bytes": 13173,
+    "digest": "sha256:71107dc4d97ace8b44956a76569e9b54f76554f303948886ec77ed725b633b4a",
+    "size_bytes": 13406,
     "valid": true
   },
   {
@@ -253,8 +253,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:3a620e2128b42ebda8137299e54fb7c936027227b0f11603f4012d9c5b541aeb",
-    "size_bytes": 22664,
+    "digest": "sha256:b9e8533448731f6fe289f96cf19e8050c2545b69b137878ce27f06a170abd1c9",
+    "size_bytes": 22787,
     "valid": true
   },
   {
@@ -306,8 +306,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:3e7f17ed003b57e9fb452a18e532be5d3b94ef52d5a65a0b610621ae65ce06af",
-    "size_bytes": 20618,
+    "digest": "sha256:0900b585e4864e251a1a6369ea92ce72fc1e494aa11db25f2c2bee5bc95f7d14",
+    "size_bytes": 20741,
     "valid": true
   },
   {
@@ -347,8 +347,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:7142ee46d4adffca6fdf5355485c52c85ff520ae944f3104246bb12b6b30a5b2",
-    "size_bytes": 21110,
+    "digest": "sha256:f4358b6ee48bd03722e5d21dcd3351ec51d93e820ee7f424f313734cb8af9418",
+    "size_bytes": 21233,
     "valid": true
   },
   {
@@ -373,8 +373,8 @@
       "reference_read",
       "scenario_select"
     ],
-    "digest": "sha256:afa23777fb77417a69656a30d3da9311207939bc7e8e2c5486cbfa9b181caa7b",
-    "size_bytes": 13082,
+    "digest": "sha256:8f239fbee6a85feb39b77243a5adb6cb5109986601b92387dbb592f827e62024",
+    "size_bytes": 13315,
     "valid": true
   },
   {
@@ -468,8 +468,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:239b458ef2b5dc8f4e76689c0c5fee0a069f821dbd1f1cc46866968eaaa61c27",
-    "size_bytes": 22137,
+    "digest": "sha256:056c868993d00c52fa269dc456b1c3680f09386fad8cbbbe4251e9aa9c5fc70e",
+    "size_bytes": 22260,
     "valid": true
   },
   {
@@ -521,8 +521,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:b5f401dcc80510382185d2d80ab7107d52dbfa54b3772ab1e74229ad74718ddd",
-    "size_bytes": 20122,
+    "digest": "sha256:d26271ee6ef967775d512a4e1ea9ebe0a5b16f0abea2390271ea48de355397ba",
+    "size_bytes": 20245,
     "valid": true
   },
   {
@@ -562,8 +562,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:0cb953a46993f26a6fbdb31347ee2976dc727797388e270318ddd6e9b4267acf",
-    "size_bytes": 20614,
+    "digest": "sha256:1e2e6e57d68784949c1afa21d3f69c7c3824549161eeea79b82ddf949471e720",
+    "size_bytes": 20737,
     "valid": true
   },
   {
@@ -588,8 +588,8 @@
       "reference_read",
       "scenario_select"
     ],
-    "digest": "sha256:1bd41269145f7b2c46ba1eb31c74fb5f0fbb0081ba5ac1bb3157d78063171259",
-    "size_bytes": 12865,
+    "digest": "sha256:e99abf9ce6a446ed1fbd50fc93f89184f259bd4f373554149ca188c4dec4540a",
+    "size_bytes": 13098,
     "valid": true
   },
   {
@@ -683,8 +683,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:22a19fef39f91aaed279449ff39b18d3e40083f85dd324273e9f3824c7916992",
-    "size_bytes": 25165,
+    "digest": "sha256:917119754c39b6ae4c8593d1ae38f3e205f11a81410127df2f406ed0ef72031e",
+    "size_bytes": 25288,
     "valid": true
   },
   {
@@ -736,8 +736,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:120f1bb3306a84a0aa448e48ad2c8cd1c92e8d90826199feb4d0e7a2a6ac6511",
-    "size_bytes": 22938,
+    "digest": "sha256:bcc0110651d8b30ca6f9e2cf97d0bc2ab6173f4476954a17d462a41253a68d02",
+    "size_bytes": 23061,
     "valid": true
   },
   {
@@ -777,8 +777,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:247d63eb791121b67bb4fa9805e7000055e443a598d88b77bd22fb5636b18e91",
-    "size_bytes": 22806,
+    "digest": "sha256:108a788269a99d80487ef9c20f164d17f6ba367ba3a4a08cd9770a309ade1605",
+    "size_bytes": 22929,
     "valid": true
   },
   {
@@ -803,8 +803,8 @@
       "reference_read",
       "scenario_select"
     ],
-    "digest": "sha256:01a763632f3f02e6203b1e0d8963725a7bbf9087e6a8cdf5869823f85d59d92e",
-    "size_bytes": 13449,
+    "digest": "sha256:36ecb0567af344a88d2ae02fb059b05614577c629b1d49f06fa3f83e5bc98083",
+    "size_bytes": 13682,
     "valid": true
   },
   {
@@ -898,8 +898,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:18baa2b8e2729b1441abcdf9a0005346d871938b9339754bde2b5787e3517827",
-    "size_bytes": 24971,
+    "digest": "sha256:a3e08cd4668995202f2f9ae86fdc03123c2ee55dd60c7b43d6a4229c650bfe9b",
+    "size_bytes": 25094,
     "valid": true
   },
   {
@@ -951,8 +951,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:17307d28d12c952eebb9f439729073c685aa90e122f30b44e090f4786be9c863",
-    "size_bytes": 22757,
+    "digest": "sha256:4b2e086b10e5cf61a22f1a56f30c30680e140b3deefb2e0c6c274f409da15b50",
+    "size_bytes": 22880,
     "valid": true
   },
   {
@@ -992,8 +992,8 @@
       "snapshot_list",
       "snapshot_request"
     ],
-    "digest": "sha256:d20e1da075e0f852d2e9a936bb0541de531b91b99275ae9394d7593d9dcefac7",
-    "size_bytes": 22625,
+    "digest": "sha256:dcebbd1e13666e0aecbdf31f0baec9e31569312d4ca0b5ab2f743346f213ad48",
+    "size_bytes": 22748,
     "valid": true
   },
   {
@@ -1018,8 +1018,8 @@
       "reference_read",
       "scenario_select"
     ],
-    "digest": "sha256:8c752e94b2cfae70d0d345ee707a2dde48507b6eeafbf3bcede879a57ef4fe71",
-    "size_bytes": 13385,
+    "digest": "sha256:3480084f17047a8f93dde5faedebeff8b8f3a45a728b77d240da0e7491bec15b",
+    "size_bytes": 13618,
     "valid": true
   },
   {
@@ -1413,6 +1413,16 @@
         "level": "tls12"
       },
       "interface_level": "pq"
+    },
+    "valid": true
+  },
+  {
+    "name": "connection test as an identity",
+    "mode": "arguments",
+    "tool": "connection_test",
+    "arguments": {
+      "operation_id": "get-order",
+      "caller_principal_id": "alice"
     },
     "valid": true
   },

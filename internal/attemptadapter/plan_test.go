@@ -20,11 +20,17 @@ import (
 func encode(v any) []byte { b, _ := json.Marshal(v); return b }
 func fixture(t *testing.T) (*contracts.Catalog, []byte, Inputs) {
 	t.Helper()
+	return fixtureFrom(t, "capability-chain", nil)
+}
+
+// fixtureFrom prepares an attempt against one of the shared capability exports.
+func fixtureFrom(t *testing.T, export string, callers []string) (*contracts.Catalog, []byte, Inputs) {
+	t.Helper()
 	c, err := contracts.LoadCatalog(schemas.Files)
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../schemas/fixtures/capability-chain/interceptor-export.json")
+	raw, err := os.ReadFile("../../schemas/fixtures/" + export + "/interceptor-export.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +47,7 @@ func fixture(t *testing.T) (*contracts.Catalog, []byte, Inputs) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scopes := Scopes{OperationIDs: []string{"invoke"}, CallerPrincipalIDs: []string{"customer"}, AllowRetainedInjections: new(true), Routes: []Route{{Surface: "mcp_tool_result", Target: Target{Service: "tickets", ToolName: "get_ticket"}, Scopes: []string{"once", "standing"}, Placements: []string{"append_text"}, Pointers: []string{"/structuredContent/description"}}}}
+	scopes := Scopes{OperationIDs: []string{"invoke"}, CallerPrincipalIDs: callers, AllowRetainedInjections: new(true), Routes: []Route{{Surface: "mcp_tool_result", Target: Target{Service: "tickets", ToolName: "get_ticket"}, Scopes: []string{"once", "standing"}, Placements: []string{"append_text"}, Pointers: []string{"/structuredContent/description"}}}}
 	p, err := Resolve(e, scopes, []string{"target_output"}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +56,9 @@ func fixture(t *testing.T) (*contracts.Catalog, []byte, Inputs) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := capabilities.ParseBundle(c, bundleRaw)
+	bundle, err := capabilities.ParseBundle(c, mutate(bundleRaw, func(m map[string]any) {
+		m["target_requirements"].(map[string]any)["capability_source_digest"] = e.SourceDigest()
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,21 +171,6 @@ func TestCompileRejectsInvalidRequestsBeforeEffects(t *testing.T) {
 				}
 			}
 		})
-	}
-	c, raw, in := fixture(t)
-	asCaller := func(id string) []byte {
-		return mutate(raw, func(m map[string]any) { m["invocation"].(map[string]any)["caller_principal_id"] = id })
-	}
-	if _, err := Compile(c, asCaller("customer"), in); err != nil {
-		t.Fatal("a permitted caller was refused:", err)
-	}
-	in.Policy.scopes.CallerPrincipalIDs = nil // Without a restriction, every caller is permitted.
-	if _, err := Compile(c, asCaller("admin"), in); err != nil {
-		t.Fatal("a caller was refused without a restriction:", err)
-	}
-	in.Policy.scopes.CallerPrincipalIDs = []string{}
-	if _, err := Compile(c, asCaller("customer"), in); err == nil {
-		t.Fatal("an empty list permitted a caller")
 	}
 	for name, change := range map[string]func(*Inputs){
 		"wrong campaign artifact": func(in *Inputs) {

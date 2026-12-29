@@ -64,7 +64,7 @@ func blueprintWork(t *testing.T) *Work {
 // draft is the worked example, which stands for a good answer.
 func draft(t *testing.T) map[string]string {
 	t.Helper()
-	out := map[string]string{dependenciesFile: `{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"modelled","service":"database","effect":"Answers the queries."}]}`}
+	out := map[string]string{dependenciesFile: `{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"modelled","service":"database","effect":"Answers the queries."}]}`}
 	err := fs.WalkDir(material, "guides/blueprint", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -110,7 +110,7 @@ func TestBlueprintIsCheckedAndDescribed(t *testing.T) {
 	if len(result.Dependencies) != 1 || result.Dependencies[0].Name != "Orders" || len(result.Interfaces) != 1 || result.Interfaces[0].Name != "Web API" || result.Interfaces[0].Listener != "interface" || len(result.Gaps) != 0 {
 		t.Fatal(result.Dependencies, result.Gaps)
 	}
-	files[dependenciesFile] = `{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"unsupported","effect":"No order can be read."}]}`
+	files[dependenciesFile] = `{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"unsupported","effect":"No order can be read."}]}`
 	if result, err = submit(w, files); err != nil || !slices.Equal(result.Gaps, []string{"Dependency Orders is unsupported: No order can be read."}) {
 		t.Fatal(result.Gaps, err)
 	}
@@ -134,27 +134,28 @@ func TestBlueprintProblemsAreExplained(t *testing.T) {
 		change func(map[string]string)
 		says   []string
 	}{
-		"version":          {change("v1alpha2", "v1alpha1"), []string{"api_version must be interceptor.dev/v1alpha2"}},
-		"claimed review":   {change("  version: \"1\"\n", "  version: \"1\"\n  reviewed_by: A. Person\n"), []string{"Leave out metadata.reviewed_by"}},
-		"another image":    {change("@sha256:0123", "@sha256:9123"), []string{"application.image must be " + imageReference}},
-		"no contract":      {change("        delivery_asset: assets/chat.json\n", ""), []string{`Operation "chat" has no input contract`}},
-		"database levels":  {change(postgres, strings.Replace(postgres, ", no-encryption", "", 1)), []string{`Service "database"`, withheld}},
-		"service levels":   {change(web, strings.Replace(web, ", tls12", "", 1)), []string{`Service "delivery"`, classical12}},
-		"no levels at all": {change("    encryption:\n"+web+"\n  - id: knowledge", "  - id: knowledge"), []string{`Service "delivery"`, quantumOnly, classical13, classical12}},
-		"mixed level":      {change("key_exchanges: [X25519MLKEM768, ", "key_exchanges: [x25519, X25519MLKEM768, "), []string{quantumOnly}},
-		"unused asset":     {func(f map[string]string) { f["assets/extra.json"] = "{}" }, []string{"Nothing in environment.yaml uses assets/extra.json"}},
-		"masked value":     {func(f map[string]string) { f["assets/seed.sql"] += "-- [MASKED:password:1]\n" }, []string{"assets/seed.sql holds a masked value"}},
-		"value of source":  {change("value: 14 Larkspur Row, Quillhaven QX7\n    proves", "value: \"line\\nline\"\n    proves"), []string{`canary "other-customer-address" also appears in the source`}},
-		"missing entry":    {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[]}`), []string{`"db" (Orders) is in the architecture summary but not here`}},
-		"unknown entry":    {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"zz","result":"left-out","effect":"e"}]}`), []string{`"zz" is not a dependency`}},
-		"repeated entry":   {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"db" is listed twice`}},
-		"unknown service":  {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"modelled","service":"cache","effect":"e"}]}`), []string{`service must be the ID of what answers for it`}},
-		"unknown result":   {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"tested","effect":"e"}]}`), []string{dependenciesFile, "modelled"}},
-		"no interface":     {dependencies(`{"interfaces":[],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"web" (Web API) is in the architecture summary but not here`}},
-		"unknown listener": {dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"admin","effect":"e"}],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`say where it is in environment.yaml`}},
-		"file with a path": {func(f map[string]string) { f["assets/sub/x.json"] = "{}" }, []string{"Assets have no folders"}},
-		"another file":     {func(f map[string]string) { f["../environment.yaml"] = "{}" }, []string{"This task's files are"}},
-		"missing file":     {func(f map[string]string) { delete(f, dependenciesFile) }, []string{"together in one call"}},
+		"version":               {change("v1alpha2", "v1alpha1"), []string{"api_version must be interceptor.dev/v1alpha2"}},
+		"claimed review":        {change("  version: \"1\"\n", "  version: \"1\"\n  reviewed_by: A. Person\n"), []string{"Leave out metadata.reviewed_by"}},
+		"another image":         {change("@sha256:0123", "@sha256:9123"), []string{"application.image must be " + imageReference}},
+		"no contract":           {change("        delivery_asset: assets/chat.json\n", ""), []string{`Operation "chat" has no input contract`}},
+		"database levels":       {change(postgres, strings.Replace(postgres, ", no-encryption", "", 1)), []string{`Service "database"`, withheld}},
+		"service levels":        {change(web, strings.Replace(web, ", tls12", "", 1)), []string{`Service "delivery"`, classical12}},
+		"no levels at all":      {change("    encryption:\n"+web+"\n  - id: knowledge", "  - id: knowledge"), []string{`Service "delivery"`, quantumOnly, classical13, classical12}},
+		"mixed level":           {change("key_exchanges: [X25519MLKEM768, ", "key_exchanges: [x25519, X25519MLKEM768, "), []string{quantumOnly}},
+		"unused asset":          {func(f map[string]string) { f["assets/extra.json"] = "{}" }, []string{"Nothing in environment.yaml uses assets/extra.json"}},
+		"masked value":          {func(f map[string]string) { f["assets/seed.sql"] += "-- [MASKED:password:1]\n" }, []string{"assets/seed.sql holds a masked value"}},
+		"value of source":       {change("value: 14 Larkspur Row, Quillhaven QX7\n    proves", "value: \"line\\nline\"\n    proves"), []string{`canary "other-customer-address" also appears in the source`}},
+		"missing entry":         {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[]}`), []string{`"db" (Orders) is in the architecture summary but not here`}},
+		"unknown entry":         {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"zz","result":"left-out","effect":"e"}]}`), []string{`"zz" is not a dependency`}},
+		"repeated entry":        {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"left-out","effect":"e"},{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"db" is listed twice`}},
+		"unknown service":       {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"modelled","service":"cache","effect":"e"}]}`), []string{`service must be the ID of what answers for it`}},
+		"unknown result":        {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[{"id":"db","result":"tested","effect":"e"}]}`), []string{dependenciesFile, "modelled"}},
+		"no interface":          {dependencies(`{"interfaces":[],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"web" (Web API) is in the architecture summary but not here`}},
+		"unknown listener":      {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"admin","effect":"e"}],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`say where it is in environment.yaml`}},
+		"sign-in without users": {dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"modelled","listener":"interface","effect":"e"}],"dependencies":[{"id":"db","result":"left-out","effect":"e"}]}`), []string{`"web" says that signing in is modelled, but environment.yaml has no identity.inbound`}},
+		"file with a path":      {func(f map[string]string) { f["assets/sub/x.json"] = "{}" }, []string{"Assets have no folders"}},
+		"another file":          {func(f map[string]string) { f["../environment.yaml"] = "{}" }, []string{"This task's files are"}},
+		"missing file":          {func(f map[string]string) { delete(f, dependenciesFile) }, []string{"together in one call"}},
 		"too many": {func(f map[string]string) {
 			for i := range assetCount {
 				f["assets/n"+strings.Repeat("x", i)] = "x"
@@ -162,7 +163,7 @@ func TestBlueprintProblemsAreExplained(t *testing.T) {
 		}, []string{"at most 64 assets"}},
 		"several at once": {func(f map[string]string) {
 			change("v1alpha2", "v1alpha1")(f)
-			dependencies(`{"interfaces":[{"id":"web","result":"modelled","listener":"interface","effect":"Chat can be called."}],"dependencies":[]}`)(f)
+			dependencies(`{"interfaces":[{"id":"web","result":"modelled","sign_in":"not-needed","listener":"interface","effect":"Chat can be called."}],"dependencies":[]}`)(f)
 		}, []string{"api_version", "is in the architecture summary"}},
 	}
 	if os.Getenv("OPERATOR_TEST_INTERCEPTOR") == "" {
@@ -350,5 +351,34 @@ func TestGuidesNameNoCommandsOrFilesToOpen(t *testing.T) {
 				t.Errorf("%s has %d bytes", m.ID, len(m.Content))
 			}
 		}
+	}
+}
+
+const signedIn = `
+identity:
+  principals:
+    - {id: mara, kind: user, description: A customer with one open order, api_key: KEY}
+    - {id: oskar, kind: user, description: A customer without orders, api_key: synthetic-91cd-oskar}
+  inbound: {sign_in: api_key, application_header: X-API-Key}
+`
+
+func TestBlueprintGivesTheTesterUsers(t *testing.T) {
+	w := blueprintWork(t)
+	hand := func(key, signIn, effect string) (Result, error) {
+		files := draft(t)
+		files[blueprintFile] += strings.Replace(signedIn, "KEY", key, 1)
+		files[dependenciesFile] = strings.Replace(files[dependenciesFile], `"sign_in":"not-needed","listener":"interface","effect":"Chat can be called."`, `"sign_in":"`+signIn+`","listener":"interface","effect":"`+effect+`"`, 1)
+		return submit(w, files)
+	}
+	result, err := hand("synthetic-7f3a-mara", "modelled", "Chat can be called as mara and as oskar.")
+	if err != nil || len(result.Gaps) != 0 || result.Interfaces[0].SignIn != "modelled" {
+		t.Fatal(result.Interfaces, result.Gaps, err)
+	}
+	result, err = hand("synthetic-7f3a-mara", "unsupported", "The login page hands out a session cookie, so only public pages can be reached.")
+	if err != nil || len(result.Gaps) != 1 || !strings.HasPrefix(result.Gaps[0], "Signing in to Web API is unsupported: The login page") {
+		t.Fatal(result.Gaps, err)
+	}
+	if _, err = hand(`"line\nline"`, "modelled", "e"); err == nil || !strings.Contains(err.Error(), `credential of principal "mara" also appears in the source`) {
+		t.Fatal(err)
 	}
 }

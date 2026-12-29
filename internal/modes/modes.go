@@ -76,6 +76,7 @@ type Dependency struct {
 	Result   string `json:"result"` // modelled, left-out, unsupported or unresolved
 	Service  string `json:"service,omitempty"`
 	Listener string `json:"listener,omitempty"`
+	SignIn   string `json:"sign_in,omitempty"` // Whether requests to an interface can be sent as a user.
 	Effect   string `json:"effect"`
 }
 

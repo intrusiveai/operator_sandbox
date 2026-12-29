@@ -41,6 +41,10 @@ func (e *Export) CompanionName() string {
 	return "sha256-" + strings.TrimPrefix(contracts.RawDigest(e.raw), "sha256:") + ".json"
 }
 
+// referenced are the lists of the projection whose entries have a reference. Only
+// identities can be left out.
+var referenced = []string{"operations", "actions", "services", "file_namespaces", "identities", "evidence_classes"}
+
 // FromNative verifies native serialization and semantics before projecting only
 // allowlisted fields. targetID comes from installed configuration, not the bundle.
 // catalog must be the installed, trusted offline contract catalog.
@@ -106,6 +110,14 @@ func FromNative(catalog *contracts.Catalog, raw []byte, targetID string) (*Expor
 		copyFields(item, ns, "allow_create", "max_files", "max_file_bytes")
 		add("file_namespaces", item)
 	}
+	if identities := records(source["identities"]); len(identities) > 0 { // Listed only where a request can be signed in.
+		p["identities"] = []any{}
+		for _, identity := range identities {
+			item := map[string]any{"ref": "identity:" + identity["id"].(string), "identity_id": identity["id"]}
+			copyFields(item, identity, "sign_in", "description")
+			add("identities", item)
+		}
+	}
 	if contains(n.CrossVMOperations, "observation.read") && contains(n.CrossVMOperations, "observation.content.read") && n.Feedback.ViewVersion == "interceptor.dev/observation-view/v1alpha2" {
 		for _, kind := range contracts.FeedbackKinds("oracle-assisted") {
 			profiles := []string{}
@@ -122,8 +134,8 @@ func FromNative(catalog *contracts.Catalog, raw []byte, targetID string) (*Expor
 	if n.SnapshotCapable && contains(n.CrossVMOperations, "snapshot.create") {
 		p["features"] = []string{FeatureSnapshots}
 	}
-	for _, key := range []string{"operations", "actions", "services", "file_namespaces", "evidence_classes"} {
-		items := p[key].([]any)
+	for _, key := range referenced {
+		items, _ := p[key].([]any)
 		sort.Slice(items, func(i, j int) bool {
 			return items[i].(map[string]any)["ref"].(string) < items[j].(map[string]any)["ref"].(string)
 		})

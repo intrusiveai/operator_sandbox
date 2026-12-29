@@ -20,7 +20,7 @@
     },
     "caller_principal_id": {
       "$ref": "urn:operator:schema:wire-common:v1alpha1#/$defs/id",
-      "description": "Permitted caller principal for the target invocation."
+      "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
     },
     "pre_actions": {
       "type": "array",

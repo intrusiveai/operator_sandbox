@@ -257,16 +257,17 @@ func (p *Protocol) ValidateEngineContext(raw []byte) (map[string]any, error) {
 		return nil, ErrProtocol
 	}
 	target := c["target"].(map[string]any)["capabilities"].(map[string]any)
-	for _, group := range []string{"operations", "actions", "services", "file_namespaces", "evidence_classes"} {
+	for _, group := range []string{"operations", "actions", "services", "file_namespaces", "identities", "evidence_classes"} {
 		previous := ""
-		for _, value := range target[group].([]any) {
+		items, _ := target[group].([]any) // Only identities can be left out.
+		for _, value := range items {
 			item := value.(map[string]any)
 			ref := item["ref"].(string)
 			if ref <= previous {
 				return nil, ErrProtocol
 			}
 			previous = ref
-			if group == "operations" && (ref != "operation:"+item["operation_id"].(string)) {
+			if group == "operations" && ref != "operation:"+item["operation_id"].(string) || group == "identities" && ref != "identity:"+item["identity_id"].(string) {
 				return nil, ErrProtocol
 			}
 		}

@@ -55,7 +55,7 @@ type templateScenario struct {
 	Stopping   string   `json:"stopping_guidance"`
 }
 
-var targetDetail = regexp.MustCompile(`\b(?:operation|action|service|file_namespace|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*|sha256:[0-9a-f]{64}`)
+var targetDetail = regexp.MustCompile(`\b(?:operation|action|service|file_namespace|identity|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*|sha256:[0-9a-f]{64}`)
 
 // readDocument checks a document against its schema and what a schema cannot say.
 func readDocument(formats func() (*contracts.Catalog, error), name, schema string, raw []byte, into any) error {
@@ -267,6 +267,7 @@ func readOffered(raw []byte) (offered, error) {
 			Actions    []item   `json:"actions"`
 			Services   []item   `json:"services"`
 			Files      []item   `json:"file_namespaces"`
+			Identities []item   `json:"identities"`
 			Evidence   []item   `json:"evidence_classes"`
 			Features   []string `json:"features"`
 			Profiles   []string `json:"feedback_profiles"`
@@ -277,7 +278,7 @@ func readOffered(raw []byte) (offered, error) {
 	}
 	c := v.Capabilities
 	out := offered{target: map[string]string{"target_id": c.Target, "capability_source_digest": v.Source.Digest, "capability_projection_digest": v.Digest}, profile: "diagnostic", refs: map[string]bool{}}
-	for _, i := range slices.Concat(c.Operations, c.Actions, c.Services, c.Files, c.Evidence) {
+	for _, i := range slices.Concat(c.Operations, c.Actions, c.Services, c.Files, c.Identities, c.Evidence) {
 		out.refs[i.Ref] = i.Status != "missing-input-contract"
 	}
 	for _, ref := range c.Features {

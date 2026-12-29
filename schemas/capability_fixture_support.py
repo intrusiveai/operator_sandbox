@@ -14,6 +14,10 @@ PROFILE_KINDS = {
 }
 
 
+# Lists whose entries have a reference. Only identities can be left out.
+REFERENCED = ['operations', 'actions', 'services', 'file_namespaces', 'identities', 'evidence_classes']
+
+
 def raw_digest(raw):
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
@@ -68,6 +72,8 @@ def project(source, source_raw, target_id):
         public['services'].append(item)
     for namespace in source.get('file_namespaces') or []:
         public['file_namespaces'].append({'ref':'file_namespace:'+namespace['id'], 'namespace_id':namespace['id'], **{k:namespace[k] for k in ['allow_create','max_files','max_file_bytes'] if k in namespace}})
+    if source.get('identities'):  # Listed only where a request can be signed in.
+        public['identities'] = [{'ref':'identity:'+i['id'], 'identity_id':i['id'], **{k:i[k] for k in ['sign_in','description'] if k in i}} for i in source['identities']]
     feedback = source['feedback']
     if {'observation.read','observation.content.read'} <= native_ops and feedback['view_version'] == 'interceptor.dev/observation-view/v1alpha2':
         for kind in PROFILE_KINDS['oracle-assisted']:
@@ -75,17 +81,17 @@ def project(source, source_raw, target_id):
             if kind in feedback['kinds'] and profiles:
                 public['evidence_classes'].append({'ref':'evidence:'+kind, 'feedback_kind':kind, 'profiles':profiles})
     if source['snapshot_capable'] and 'snapshot.create' in native_ops: public['features'] = ['feature:snapshots']
-    for key in ['operations','actions','services','file_namespaces','evidence_classes']:
-        public[key].sort(key=lambda x:x['ref'])
-        refs = [x['ref'] for x in public[key]]
+    for key in REFERENCED:
+        public.get(key, []).sort(key=lambda x:x['ref'])
+        refs = [x['ref'] for x in public.get(key, [])]
         if len(refs) != len(set(refs)): raise ValueError('duplicate public ID')
     return {'schema_version':'operator.dev/target-capability-manifest/v1alpha1', 'source':{'adapter':'interceptor/v1','schema_version':source['api_version'],'capability_source_digest':source['digest'],'raw_digest':raw_digest(source_raw)}, 'capabilities':public, 'capability_projection_digest':projection_digest(public)}
 
 
 def reference_index(export):
     result = {}
-    for key in ['operations','actions','services','file_namespaces','evidence_classes']:
-        for item in export['capabilities'][key]:
+    for key in REFERENCED:
+        for item in export['capabilities'].get(key, []):
             ref = item['ref']
             if ref in result: raise ValueError('duplicate capability reference')
             result[ref] = item

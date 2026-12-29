@@ -46,10 +46,15 @@ Restrictions are optional. Each one narrows that:
 | Field | Left out | Empty list or `false` |
 | --- | --- | --- |
 | `scopes.operation_ids` | Every operation with an input contract | No operation |
-| `scopes.caller_principal_ids` | Every caller identity | No caller identity |
+| `scopes.caller_principal_ids` | Every identity in the capabilities | No identity |
 | `scopes.routes` | Every injection the capabilities offer | No injection |
 | `scopes.allow_retained_injections` | Allowed | Not allowed |
 | `feedback.allowed_kinds` | Everything the `ceiling` includes | No evidence |
+
+An identity is a user of the environment that a request can be sent as. The Harness names
+it, Operator checks the name, and Interceptor adds the credential, which neither of them
+receives. Without an identity a request is sent without signing in. A name that the
+environment does not offer is refused.
 
 A list MUST NOT be `null`; the profile is refused with a message that says to leave the
 field out or use `[]`. Routes use the existing concrete `attemptadapter.Route` structure.

@@ -11,7 +11,7 @@ Live tests cover connections only, not stored data, signatures or tokens.
 
 ## Before you start
 
-You need an Interceptor release with contract 0.6.0 and a matching Attack Harness.
+You need the Interceptor and Attack Harness releases that belong to your Operator release.
 
 1. **Declare levels in the environment.** Give each service and TLS listener the levels
    to test: post-quantum only, classical TLS 1.3, TLS 1.2 and, where the protocol starts

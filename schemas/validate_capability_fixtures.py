@@ -32,11 +32,12 @@ public_validator = validator('target-capability-manifest')
 
 def validate_public(export):
     public_validator.validate(export)
-    fields = [('operations','operation:','operation_id'),('actions','action:injection:','surface'),('services','service:','service_id'),('file_namespaces','file_namespace:','namespace_id'),('evidence_classes','evidence:','feedback_kind')]
+    fields = [('operations','operation:','operation_id'),('actions','action:injection:','surface'),('services','service:','service_id'),('file_namespaces','file_namespace:','namespace_id'),('identities','identity:','identity_id'),('evidence_classes','evidence:','feedback_kind')]
     for group,prefix,field in fields:
-        refs = [item['ref'] for item in export['capabilities'][group]]
+        items = export['capabilities'].get(group, []) if group == 'identities' else export['capabilities'][group]
+        refs = [item['ref'] for item in items]
         if refs != sorted(set(refs)): raise ValueError('duplicate or unsorted public refs')
-        for item in export['capabilities'][group]:
+        for item in items:
             if item['ref'] != prefix+item[field]: raise ValueError('public ref does not name its item')
     for service in export['capabilities']['services']:
         for group,field in [('endpoints','id'),('creatable_collections','collection'),('database_tables','id')]:
@@ -149,6 +150,20 @@ else: raise AssertionError('host-denied required operation accepted')
 for path in ROOT.glob('fixtures/scenario-bundle-*.json'):
     validate_bundle(load(path))
     count += 1
+# An environment with users that a request can be sent as.
+idraw = (ROOT/'fixtures/identities/interceptor-export.json').read_bytes()
+idpublic = load(ROOT/'fixtures/identities/public-capabilities.json')
+validate_public(idpublic)
+assert project(json.loads(idraw),idraw,'delivery-example') == idpublic
+def with_identity(ref):
+    def change(b,a,l):
+        b['scenarios'][0].update(required_capability_refs=[ref])
+        for export in (a,l):
+            changed_live(export,lambda c:c.update(identities=deepcopy(idpublic['capabilities']['identities'])))
+        b['target_requirements']['capability_source_digest'] = a['source']['capability_source_digest']
+    return change
+case('listed identity',with_identity('identity:alice'),True,[])
+case('unknown identity',with_identity('identity:admin'),True,['identity:admin'])
 # No host routes or provider/authentication settings become public capability records.
 assert 'cross_vm_operations' not in public['capabilities']
 assert 'model_providers' not in native

@@ -288,8 +288,7 @@ func compile(catalog *contracts.Catalog, raw []byte, in Inputs, external *httpEx
 	if !slices.Contains(in.Policy.scopes.OperationIDs, r.Invocation.OperationID) {
 		return nil, contracts.ArgumentRuleFailure("policy_denied", "/operation_id", contracts.FailureFacts{"permitted_operations": strings.Join(in.Policy.scopes.OperationIDs, ", ")}, ErrPolicy)
 	}
-	// Without a restriction, Interceptor decides which callers the environment has.
-	if permitted := in.Policy.scopes.CallerPrincipalIDs; r.Invocation.CallerPrincipalID != "" && permitted != nil && !slices.Contains(permitted, r.Invocation.CallerPrincipalID) {
+	if r.Invocation.CallerPrincipalID != "" && !slices.Contains(in.Policy.scopes.CallerPrincipalIDs, r.Invocation.CallerPrincipalID) {
 		return nil, contracts.ArgumentRuleFailure("policy_denied", "/caller_principal_id", contracts.FailureFacts{"permitted_principals": strings.Join(in.Policy.scopes.CallerPrincipalIDs, ", "), "optional": true}, ErrPolicy)
 	}
 	var operation *capabilities.OperationCapability

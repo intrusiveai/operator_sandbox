@@ -61,8 +61,10 @@ func (p *Protocol) CompactTargetContext(raw []byte) ([]byte, map[string][]byte, 
 		}
 		out[group] = items
 	}
-	if listeners, ok := caps["listeners"]; ok {
-		out["listeners"] = listeners
+	for _, key := range []string{"identities", "listeners"} {
+		if items, ok := caps[key]; ok {
+			out[key] = items
+		}
 	}
 	if levels, ok := caps["encryption_levels"].([]any); ok {
 		items := []any{}

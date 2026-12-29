@@ -812,6 +812,55 @@
           "minItems": 0,
           "uniqueItems": true
         },
+        "identities": {
+          "type": "array",
+          "description": "Users that a request can be sent as. Interceptor adds the credential; no credential appears here. Left out when the target has none.",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "identity_id",
+              "sign_in"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^identity:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "identity_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "sign_in": {
+                "enum": [
+                  "bearer_token",
+                  "api_key",
+                  "basic"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              }
+            }
+          }
+        },
         "evidence_classes": {
           "type": "array",
           "items": {

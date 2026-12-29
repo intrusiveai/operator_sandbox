@@ -12,10 +12,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "result", "effect"],
+        "required": ["id", "result", "sign_in", "effect"],
         "properties": {
           "id": {"$ref": "#/$defs/id"},
           "result": {"$ref": "#/$defs/result"},
+          "sign_in": {"enum": ["not-needed", "modelled", "left-out", "unsupported", "unresolved"]},
           "listener": {"$ref": "#/$defs/id"},
           "service": {"$ref": "#/$defs/id"},
           "effect": {"$ref": "#/$defs/effect"}

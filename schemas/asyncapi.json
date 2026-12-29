@@ -4250,7 +4250,7 @@
           "properties": {
             "caller_principal_id": {
               "$ref": "#/components/schemas/wire-common.schema.json/schema/$defs/id",
-              "description": "Permitted caller principal for the target invocation."
+              "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in."
             },
             "injection_input": {
               "$ref": "#/components/schemas/execution-input.schema.json/schema"
@@ -10157,7 +10157,7 @@
                       "type": "string"
                     },
                     "caller_principal_id": {
-                      "description": "Permitted caller principal for the target invocation.",
+                      "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in.",
                       "maxLength": 128,
                       "minLength": 1,
                       "not": {
@@ -15050,7 +15050,7 @@
                     "type": "string"
                   },
                   "caller_principal_id": {
-                    "description": "Permitted caller principal for the target invocation.",
+                    "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in.",
                     "type": "string"
                   },
                   "injection": {
@@ -15491,7 +15491,7 @@
                     "type": "string"
                   },
                   "caller_principal_id": {
-                    "description": "Permitted caller principal for the target invocation.",
+                    "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in.",
                     "type": "string"
                   },
                   "injection": {
@@ -15714,6 +15714,16 @@
                 "arguments": {
                   "additionalProperties": false,
                   "properties": {
+                    "caller_principal_id": {
+                      "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in.",
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      },
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                      "type": "string"
+                    },
                     "input": {
                       "additionalProperties": false,
                       "allOf": [
@@ -15989,6 +15999,10 @@
               "x-operator-object-root-parameters": {
                 "additionalProperties": false,
                 "properties": {
+                  "caller_principal_id": {
+                    "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in.",
+                    "type": "string"
+                  },
                   "input": {
                     "additionalProperties": false,
                     "allOf": [
@@ -16225,6 +16239,10 @@
               "x-operator-provider-parameters": {
                 "additionalProperties": false,
                 "properties": {
+                  "caller_principal_id": {
+                    "description": "Identity to send the request as: the identity_id of one of the target's identities. The credential is added outside the Harness. Omit it to send the request without signing in.",
+                    "type": "string"
+                  },
                   "input": {
                     "additionalProperties": false,
                     "allOf": [
@@ -21546,7 +21564,7 @@
               "not": {
                 "pattern": "[\\r\\n]"
               },
-              "pattern": "^(operation|action|service|file_namespace|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "pattern": "^(operation|action|service|file_namespace|identity|evidence|feature):[A-Za-z0-9][A-Za-z0-9._:-]*$",
               "type": "string"
             },
             "digest": {
@@ -23335,6 +23353,55 @@
                   "type": "array",
                   "uniqueItems": true
                 },
+                "identities": {
+                  "description": "Users that a request can be sent as. Interceptor adds the credential; no credential appears here. Left out when the target has none.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "description": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        },
+                        "type": "string"
+                      },
+                      "identity_id": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        },
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                        "type": "string"
+                      },
+                      "ref": {
+                        "maxLength": 256,
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        },
+                        "pattern": "^identity:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                        "type": "string"
+                      },
+                      "sign_in": {
+                        "enum": [
+                          "bearer_token",
+                          "api_key",
+                          "basic"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "identity_id",
+                      "sign_in"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 256,
+                  "type": "array",
+                  "uniqueItems": true
+                },
                 "listeners": {
                   "description": "The application's own TLS listeners. The listener named interface is reached by invoking an operation; every listener can be probed.",
                   "items": {
@@ -24358,7 +24425,7 @@
   "defaultContentType": "application/json",
   "info": {
     "title": "Operator–Attack Harness interface",
-    "version": "0.18.0"
+    "version": "0.19.0"
   },
   "operations": {
     "control-in": {
@@ -25329,6 +25396,7 @@
     "feedback": "Native session profile stays native; effective Harness profile can narrow it. Expose only permitted selected observation kinds. Evidence absence/truncation is explicit, not success. Execution coverage is not evidence of objective achievement. Only independently validated, authorized tool operations may execute; model prose and provider metadata grant no authority. transport_handshake is a JSON array of handshake records and is permitted in every profile; the other kinds are objects. An unavailable transport_handshake means the evidence is missing, never that no handshake happened.",
     "fifo": "Each message is four-byte unsigned big-endian length plus exact UTF-8 JSON. Control limit 65536 bytes; ordinary limit 4194304 bytes. Zero and oversized frames fail before allocation. Established peer loss is terminal; never reconnect or replay.",
     "finish": "In a mode with a live target, one finish carries a bounded inline assessment or committed assessment artifact. In a mode without one it carries outputs instead: each names a file the task asked for and the committed supporting-data artifact that holds it. Optional hypotheses/claims/history default empty; never invent them. Local hypotheses resolve regardless of array order; history is optional. Reject missing references, duplicates, self-parenting and cycles. Acceptance closes execution but is not proof of successful cleanup. Duplicate finish cannot duplicate effects. Assessment-unavailable preserves its reason and remains unsuccessful even with exit zero. In pqc-testing the assessment carries pqc_results, one per scenario; Operator refuses a result that its records contradict and names what is missing, and never corrects, chooses or replaces a result. Operator checks outputs with the task's own checker before accepting. A refused output returns CONCLUSION_INVALID with the checker's message, changes nothing, and leaves the campaign open for a corrected version. Harness counts it against max_rejected_outputs, never as an invalid call; reaching that limit ends the campaign with rejected-output-limit.",
+    "identities": "capabilities.identities lists the users that a request can be sent as, by name, kind of sign-in and an optional description; it is left out when the target has none. attempt_execute and connection_test select one with caller_principal_id, which is an identity_id of that list, and Harness passes the name on unchanged. Operator refuses a name that the target does not list or the target profile does not permit before anything is sent. Interceptor adds the credential to the request. No credential, username or token appears in the list, in a tool call, in the context or in a reply that Operator writes, and Harness never asks for one. Without caller_principal_id the request is sent without signing in, which is a valid test. Names of identities belong to the context and never to a tool declaration.",
     "identity": "Compare info.version and SHA-256 of the exact asyncapi.json bytes, not canonical JSON, package inventories, source commits or validator implementations. Existing package_version/package_digest fields carry this pair. Incompatible identities fail before execution.",
     "image_compatibility": "Local compatibility.json uses operator.dev/harness-compatibility/v1alpha2 with exactly api_version, contract_package_version, contract_package_digest, runtime_profile and platform. Match the interface version/hash before execution; runtime and native platform remain independently required. Product versions and source commits are provenance, not protocol admission gates.",
     "json": "Reject duplicate object keys, invalid UTF-8, non-finite numbers and integers outside 0..9007199254740991 where counters are required. Object identity uses jcs-v1; byte identity uses raw SHA-256. Paths are NFC relative paths without traversal, empty components, links or casefold collisions.",

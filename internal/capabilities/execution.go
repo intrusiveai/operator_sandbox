@@ -14,6 +14,7 @@ type ExecutionFacts struct {
 	InjectionProfiles []InjectionProfile
 	Services          []ServiceCapability
 	FileNamespaces    []FileNamespaceCapability
+	Identities        []IdentityCapability
 	Features          []string
 	EvidenceKinds     []string
 	Listeners         []ListenerCapability
@@ -24,7 +25,7 @@ func (e *Export) ExecutionFacts() ExecutionFacts {
 	source := ExecutionFacts{
 		Operations: e.native.Operations, NativeOperations: e.native.CrossVMOperations,
 		InjectionProfiles: e.native.InjectionProfiles, Services: e.native.Services,
-		FileNamespaces: e.native.FileNamespaces, Listeners: e.native.Listeners, Limits: e.native.Limits,
+		FileNamespaces: e.native.FileNamespaces, Identities: e.native.Identities, Listeners: e.native.Listeners, Limits: e.native.Limits,
 	}
 	if e.httpTarget != nil {
 		source = ExecutionFacts{Operations: e.httpTarget.Operations}

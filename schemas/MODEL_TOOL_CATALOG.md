@@ -23,10 +23,13 @@ There is no `input` or `assessment` wrapper in model arguments. Small inputs do
 not require publication. Models MUST NOT invent hashes, receipts, descriptors,
 IDs or counters. Host messages retain their canonical input and assessment shapes.
 
+`caller_principal_id` is the `identity_id` of one of the target's identities in the
+campaign context. The tool text MUST NOT name them, so it is the same for every target.
+
 | Tool | Model arguments |
 | --- | --- |
 | attempt_execute | Required origin, operation_id and exactly one json/text/base64/artifact. Scenario origin requires scenario_id; exploratory forbids it. Optional media_type, parent, caller_principal_id, rationale, observations, setup, injection, retain_injections, strategy_provenance_ref, technique_refs. |
-| connection_test | `pqc-testing` only. operation_id; optional input (as the operation declares it), path_parameters, query, service_level (service, level) and interface_level. The host requires at least one of the two levels. |
+| connection_test | `pqc-testing` only. operation_id; optional caller_principal_id, input (as the operation declares it), path_parameters, query, service_level (service, level) and interface_level. The host requires at least one of the two levels. |
 | listener_probe | `pqc-testing` only. listener and level. |
 | observation_read | observation; optional offset and max_bytes. |
 | source_list | Campaigns with source only. Optional folder ID and page. |
