@@ -223,6 +223,8 @@ def campaign(case, args, work, output, runtime, image):
                 '--target-profile', profile, '--collection', 'pqc-proof', '--output', work / 'run', '--wait', '--wait-timeout', '15m')],
                 text=True, capture_output=True, timeout=960)
             (output / 'operator.log').write_text(finished.stdout + finished.stderr)
+            # The report and the export name what the campaign ran with, not what the file holds by then.
+            profile.write_text(profile.read_text().replace('"pqc"', '"changed-since"'))
             exported = subprocess.run([str(operator), 'export', '--run', str(work / 'run'), '--output', str(output / 'campaign')],
                                       text=True, capture_output=True, timeout=120)
             if finished.returncode or exported.returncode:
@@ -239,6 +241,13 @@ def campaign(case, args, work, output, runtime, image):
             results = lambda found: {i['interface']: i['harness_assessment']['result'] for i in found['pqc']['interfaces']}
             if results(recorded) != results(facts):
                 problems.append(f'the report holds other results: {results(recorded)}')
+            named = [i for i in json.loads((work / 'bundle/receipt.json').read_text())['inputs'] if i['role'] == 'target-profile']
+            ran = lambda found: (found.get('target_profile'), found.get('environment_digest'))
+            manifest = json.loads(next((work / 'bundle').glob('sha256-*.json')).read_text())
+            wanted = {'id': 'pqc', 'sha256': named[0]['sha256']}, manifest['environment_digest']
+            for name, found in (('report', recorded['target']), ('export', json.loads((output / 'campaign/export.json').read_text()))):
+                if ran(found) != wanted:
+                    problems.append(f'the {name} names {ran(found)}, but the campaign ran with {wanted}')
             save(output / 'checks.json', {'case': case, 'expected': expected, 'model_calls': model.turns, 'refusal': model.refusal, 'problems': problems})
             return problems
     finally:

@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	reportSchema   = "urn:operator:schema:campaign-report:v1alpha2"
-	recordSchema   = "urn:operator:schema:campaign-record:v1alpha1"
+	reportSchema   = "urn:operator:schema:campaign-report:v1alpha3"
+	recordSchema   = "urn:operator:schema:campaign-record:v1alpha2"
 	analysisSchema = "urn:operator:schema:campaign-analysis:v1alpha1"
 	notTested      = "not-tested"
 	excerptLimit   = 4 << 20

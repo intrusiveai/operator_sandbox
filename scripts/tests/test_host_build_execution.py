@@ -28,7 +28,8 @@ class OutputSchemasTest(unittest.TestCase):
         for identity, name in catalog.items():
             self.assertEqual(files[name]["$id"], identity)
             self.assertIn(f"`{name}`", guide)
-            version = files[name].get("properties", {}).get("schema_version", {}).get("const")
+            fields = files[name].get("properties", {})
+            version = (fields.get("schema_version") or fields.get("api_version") or {}).get("const")
             if version:
                 self.assertEqual(version.split("/")[1:], identity.split(":")[3:])
                 self.assertIn(f"`{version}`", guide)

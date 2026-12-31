@@ -101,10 +101,11 @@ blueprint that `operatorctl generate environment-blueprint` wrote from the same 
 
 ### Check what is tested
 
-The receipt on standard output names the interfaces that will be tested and those that
-will not, with the reason. A bundle written by hand passes the same checks. An
-interface that requires `enforced` needs every downgrade level that applies to it;
-otherwise the bundle is refused and the message names the missing level.
+The receipt, on standard output and in `receipt.json` beside the bundle, names what the
+bundle was made from, the interfaces that will be tested and those that will not, with the
+reason. A bundle written by hand passes the same checks. An interface that requires
+`enforced` needs every downgrade level that applies to it; otherwise the bundle is refused
+and the message names the missing level.
 
 ## Results
 

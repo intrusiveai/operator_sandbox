@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:operator:schema:campaign-report:v1alpha2",
+  "$id": "urn:operator:schema:campaign-report:v1alpha3",
   "title": "Campaign report",
   "description": "The evidence of a finished test campaign and a model's analysis of it. The two are kept apart: recorded comes from Operator's records, analysis from the model.",
   "type": "object",
@@ -13,10 +13,10 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "operator.dev/campaign-report/v1alpha2"
+      "const": "operator.dev/campaign-report/v1alpha3"
     },
     "recorded": {
-      "$ref": "urn:operator:schema:campaign-record:v1alpha1"
+      "$ref": "urn:operator:schema:campaign-record:v1alpha2"
     },
     "analysis": {
       "$ref": "urn:operator:schema:campaign-analysis:v1alpha1"

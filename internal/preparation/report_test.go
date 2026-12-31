@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func TestReportsAreImmutableAndExportIsSelfContained(t *testing.T) {
 		t.Fatal(e)
 	}
 	second, e := reporting.Generate(context.Background(), root, "campaign-1", "")
-	if e != nil || first != second {
+	if e != nil || !reflect.DeepEqual(first, second) {
 		t.Fatal("unstable report", first, second, e)
 	}
 	result := reportResult(t, root, first)

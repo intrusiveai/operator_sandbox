@@ -34,6 +34,8 @@ type Receipt struct {
 	GenerationDigest string `json:"generation_digest"`
 	ResultDigest     string `json:"result_manifest_digest"`
 	Complete         bool   `json:"journal_intact"`
+	// NotRecorded are the gaps that Unrecorded explains.
+	NotRecorded []string `json:"not_recorded,omitempty"`
 }
 type Attempt struct {
 	TargetFailure   *campaign.TargetFailure `json:"target_failure,omitempty"`
@@ -204,6 +206,7 @@ func generate(ctx context.Context, root, id, output string, more *recordReader) 
 	scenarioTested := map[string]bool{}
 	bundleRetained := false
 	var bundleDigest string
+	var ran campaign.Ran
 	var routeFacts routeCoverage
 	var pqcEvidence pqcFacts
 	var task taskFacts
@@ -464,9 +467,13 @@ func generate(ctx context.Context, root, id, output string, more *recordReader) 
 				HostPolicy json.RawMessage `json:"host_policy"`
 				Context    json.RawMessage `json:"engine_context"`
 				Source     json.RawMessage `json:"source"`
+				Live       json.RawMessage `json:"live_source"`
 			}
 			if json.Unmarshal(saved, &preparation) != nil {
 				return campaign.ErrCorrupt
+			}
+			if ran, e = ranWith(preparation.HostPolicy, preparation.Live); e != nil {
+				return e
 			}
 			if e := routeFacts.prepare(preparation.HostPolicy); e != nil {
 				return e
@@ -797,6 +804,11 @@ func generate(ctx context.Context, root, id, output string, more *recordReader) 
 		bundleRetained = false
 		result.Gaps = append(result.Gaps, "submitted_bundle_pin_mismatch")
 	}
+	missing := notRecorded(inspect.Manifest, ran)
+	result.Gaps = append(result.Gaps, missing...)
+	if inspect.Manifest.Tests() {
+		ran.Bundle = &campaign.RanBundle{Digest: inspect.Manifest.ScenarioBundleDigest}
+	}
 	if !result.JournalIntact {
 		result.Gaps = append(result.Gaps, "journal_incomplete")
 		result.Execution = "unknown"
@@ -945,12 +957,12 @@ func generate(ctx context.Context, root, id, output string, more *recordReader) 
 	if e != nil {
 		return receipt, e
 	}
-	receipt = Receipt{"operator.dev/report-receipt/v1alpha1", id, digest, resultDigest, result.JournalIntact}
+	receipt = Receipt{"operator.dev/report-receipt/v1alpha1", id, digest, resultDigest, result.JournalIntact, missing}
 	if more != nil {
-		return receipt, more.read(a, inspect.Manifest, result, receipt, publications)
+		return receipt, more.read(a, inspect.Manifest, ran, result, receipt, publications)
 	}
 	if output != "" {
-		e = a.ExportDerived(ctx, generation, digest, output, archives)
+		e = a.ExportDerived(ctx, generation, digest, output, result.Mode, ran, archives)
 	}
 	return receipt, e
 }

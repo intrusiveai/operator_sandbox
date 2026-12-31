@@ -92,6 +92,11 @@ func (s targetFlags) loadProfile(config hostconfig.Config) (*targetprofile.Profi
 	return profile, nil
 }
 
+// profileInput names the target profile in the receipt of a bundle.
+func profileInput(p *targetprofile.Profile) inputReceipt {
+	return inputReceipt{Role: "target-profile", Name: p.Settings().ID, Digest: p.Digest()}
+}
+
 // loadTarget returns what the selected environment offers, verified against the
 // installed contract, and the target profile that restricts its use.
 func (s targetFlags) loadTarget(ctx context.Context, config hostconfig.Config) (*contracts.Catalog, *targetprofile.Profile, *capabilities.Export, error) {

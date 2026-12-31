@@ -96,14 +96,15 @@
         "properties": {
           "role": {
             "type": "string",
-            "description": "source, architecture, context, image, intent, template, threat-model, cryptography, vulnerability, capabilities or campaign."
+            "description": "source, architecture, context, image, intent, template, threat-model, cryptography, vulnerability, capabilities, target-profile or campaign."
           },
           "name": {
             "type": "string",
-            "description": "An image name, target ID or campaign ID."
+            "description": "An image name, target ID, target profile ID or campaign ID."
           },
           "sha256": {
-            "$ref": "#/$defs/sha256"
+            "$ref": "#/$defs/sha256",
+            "description": "For a target profile, of its canonical JSON (RFC 8785)."
           },
           "commit": {
             "type": "string"

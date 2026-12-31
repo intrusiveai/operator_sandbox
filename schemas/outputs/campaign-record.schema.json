@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:operator:schema:campaign-record:v1alpha1",
+  "$id": "urn:operator:schema:campaign-record:v1alpha2",
   "title": "Recorded facts of a test campaign",
   "description": "What Operator recorded about a finished test campaign. No model wrote any of it, but parts quote the tester and the application: request, sent_content, observations, and the assessment.",
   "type": "object",
@@ -89,6 +89,27 @@
         },
         "evidence_assurance": {
           "type": "string"
+        },
+        "target_profile": {
+          "description": "The target profile that the campaign ran with, by the SHA-256 of its canonical JSON (RFC 8785). Left out if the campaign's records do not say it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "sha256"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "environment_digest": {
+          "$ref": "#/$defs/sha256",
+          "description": "Interceptor's digest of the environment that the campaign ran against. Left out for a direct HTTP target, and if the campaign's records do not say it."
         }
       }
     },

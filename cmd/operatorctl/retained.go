@@ -85,6 +85,9 @@ func exportCampaign(ctx context.Context, args []string, stdout, stderr io.Writer
 		return 2
 	}
 	result, e := reporting.Generate(ctx, selected, campaignID, *output)
+	for _, said := range reporting.Unrecorded(result.NotRecorded) {
+		fmt.Fprintln(stderr, said)
+	}
 	if result.APIVersion != "" {
 		if json.NewEncoder(stdout).Encode(result) != nil {
 			return 1

@@ -100,7 +100,7 @@ func TestReportKeepsFactsAndAnalysisApart(t *testing.T) {
 	if err = json.Unmarshal(raw, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Version != "operator.dev/campaign-report/v1alpha2" || !reflect.DeepEqual(report.Recorded, testedFacts(t)) {
+	if report.Version != "operator.dev/campaign-report/v1alpha3" || !reflect.DeepEqual(report.Recorded, testedFacts(t)) {
 		t.Fatal("the recorded facts changed on their way into the report", string(raw))
 	}
 	objective := report.Analysis["objectives"].([]any)[0].(map[string]any)
@@ -120,7 +120,7 @@ func TestFactsThatDoNotFitAreRefusedBeforeTheCampaign(t *testing.T) {
 	facts["execution"].(map[string]any)["outcome"] = "splendid"
 	_, err := ReportWork(task, facts, map[string]string{"campaign.json": "{}\n"})
 	var correction *contracts.ArgumentError
-	if err == nil || errors.As(err, &correction) || !strings.Contains(err.Error(), "operator.dev/campaign-record/v1alpha1: /execution/outcome") {
+	if err == nil || errors.As(err, &correction) || !strings.Contains(err.Error(), "operator.dev/campaign-record/v1alpha2: /execution/outcome") {
 		t.Fatal(err)
 	}
 }

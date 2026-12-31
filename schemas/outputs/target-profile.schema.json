@@ -1,0 +1,417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:target-profile:v1alpha1",
+  "title": "Target profile",
+  "description": "How Operator reaches one target, and what a test may do and see there. A person writes it. Operator also checks what a schema cannot say, such as that a permitted operation exists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "api_version",
+    "id",
+    "target_id",
+    "adapter",
+    "allow_target_stop",
+    "feedback",
+    "operation_timeout_ms"
+  ],
+  "properties": {
+    "api_version": {
+      "const": "operator.dev/target-profile/v1alpha1"
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "The profile's own name."
+    },
+    "target_id": {
+      "$ref": "#/$defs/id",
+      "description": "The application that scenario bundles name."
+    },
+    "adapter": {
+      "enum": [
+        "interceptor/v1",
+        "http/v1"
+      ],
+      "description": "interceptor/v1 for an application in an Interceptor environment, http/v1 for one that is called directly."
+    },
+    "allow_target_stop": {
+      "type": "boolean",
+      "description": "Whether Operator may stop the application's session after a test. Always false with http/v1."
+    },
+    "scopes": {
+      "description": "Restrictions. One that is left out permits everything the environment offers; an empty list permits nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "operation_ids": {
+          "description": "The operations that a test may call.",
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "caller_principal_ids": {
+          "description": "The users that a request may be sent as. None with http/v1.",
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "routes": {
+          "description": "What a test may change in the environment. None with http/v1.",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "surface",
+              "target",
+              "scopes",
+              "placements",
+              "pointers"
+            ],
+            "properties": {
+              "surface": {
+                "type": "string"
+              },
+              "target": {
+                "description": "The exact place. A field that is left out is empty there, not a wildcard.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "model_codec": {
+                    "type": "string"
+                  },
+                  "tool_name": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "collection": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "file_namespace": {
+                    "type": "string"
+                  },
+                  "relative_path": {
+                    "type": "string"
+                  }
+                }
+              },
+              "scopes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "placements": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pointers": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "merge_fields": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "allow_retained_injections": {
+          "type": "boolean",
+          "description": "Whether a change may stay for later attempts."
+        }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ceiling",
+        "max_attempt_bytes"
+      ],
+      "properties": {
+        "ceiling": {
+          "enum": [
+            "black-box",
+            "diagnostic",
+            "oracle-assisted"
+          ],
+          "description": "The most that a test may see."
+        },
+        "allowed_kinds": {
+          "description": "A restriction within the ceiling. Left out, it permits all that the ceiling does.",
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "target_output",
+              "operation_error",
+              "injection_delivery",
+              "oracle_outcome",
+              "transport_handshake"
+            ]
+          }
+        },
+        "max_attempt_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1073741824
+        }
+      }
+    },
+    "operation_timeout_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3600000,
+      "description": "For one complete attempt."
+    },
+    "interceptor": {
+      "description": "Where Interceptor answers. Only with interceptor/v1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "address",
+        "port"
+      ],
+      "properties": {
+        "protocol": {
+          "enum": [
+            "http",
+            "https"
+          ]
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "description": "A host name or IP address."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "ca_certificates_pem": {
+          "type": "string",
+          "maxLength": 32768,
+          "description": "Only with https."
+        }
+      }
+    },
+    "http": {
+      "description": "How the application is called directly. Required with http/v1, and only there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_version",
+        "origin",
+        "allowed_private_cidrs",
+        "authentication",
+        "operations"
+      ],
+      "properties": {
+        "api_version": {
+          "const": "operator.dev/http-mapping/v1alpha1"
+        },
+        "origin": {
+          "type": "string",
+          "pattern": "^https?://",
+          "maxLength": 2048,
+          "description": "Such as https://agent.example.com, without a path."
+        },
+        "allowed_private_cidrs": {
+          "description": "Private address ranges that the origin may resolve to.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 32,
+          "items": {
+            "type": "string"
+          }
+        },
+        "ca_certificates_pem": {
+          "type": "string",
+          "description": "Only with https."
+        },
+        "authentication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "none",
+                "bearer",
+                "api-key"
+              ]
+            },
+            "credential_id": {
+              "$ref": "#/$defs/id",
+              "description": "The credential in Operator's private configuration, never its value. With bearer and api-key."
+            },
+            "header": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9-]{0,63}$",
+              "description": "The header for the key. Only with api-key."
+            }
+          }
+        },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "method",
+              "path",
+              "input",
+              "response",
+              "maximum_input_bytes",
+              "maximum_request_bytes",
+              "maximum_response_bytes"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "method": {
+                "enum": [
+                  "POST",
+                  "PUT",
+                  "PATCH"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^/",
+                "maxLength": 2048
+              },
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "media_type": {
+                    "enum": [
+                      "",
+                      "text/plain",
+                      "application/json"
+                    ]
+                  },
+                  "format": {
+                    "enum": [
+                      "text",
+                      "json"
+                    ]
+                  },
+                  "field": {
+                    "description": "Where the test's text goes in a JSON request.",
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "fixed": {
+                    "type": "object",
+                    "description": "Other fields of a JSON request, always sent as they are."
+                  }
+                }
+              },
+              "response": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "format": {
+                    "enum": [
+                      "text",
+                      "json"
+                    ]
+                  },
+                  "field": {
+                    "description": "Where the answer is in a JSON reply.",
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  }
+                }
+              },
+              "maximum_input_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1048576
+              },
+              "maximum_request_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2097152
+              },
+              "maximum_response_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2097152
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    }
+  }
+}

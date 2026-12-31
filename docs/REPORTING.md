@@ -28,7 +28,7 @@ leaves the tested campaign as it was.
 
 | File | Contents |
 | --- | --- |
-| `report.json` | The report, in the format `operator.dev/campaign-report/v1alpha2` |
+| `report.json` | The report, in the format `operator.dev/campaign-report/v1alpha3` |
 | `receipt.json` | What was run, on which campaign, and what is missing. Standard output holds the same. |
 
 [Exit codes and use in CI](CODE_REVIEW.md#running-in-ci) are the same as for a review.
@@ -38,7 +38,7 @@ Failed objectives and unmet requirements do not change the exit code.
 
 | Field | Written by | Contents |
 | --- | --- | --- |
-| `recorded` | Operator | Versions, target, objectives and scenarios, how the campaign ended, what was used, what no attempt reached, every attempt with what was sent and observed, the campaign's own assessment, PQC results, success checks, failures and gaps |
+| `recorded` | Operator | Versions, target, the target profile and environment that the campaign ran with, objectives and scenarios, how the campaign ended, what was used, what no attempt reached, every attempt with what was sent and observed, the campaign's own assessment, PQC results, success checks, failures and gaps |
 | `analysis` | The model | An overview, a result for every scenario and objective, other tests, limitations, and which records were read |
 | `cited_records` | Operator | The lines that the analysis cites, as the model read them |
 
@@ -53,6 +53,10 @@ Failed objectives and unmet requirements do not change the exit code.
   conclusion, the report holds both and the reason.
 - **The report MUST follow its schema.** Operator checks the facts before the campaign
   starts and the whole report before it writes the file.
+
+The target profile and environment are those the campaign ran with, also if the files
+have changed since. If the campaign's records do not say one of them, `report` and
+`export` name it on standard error and under `gaps`, and still write their files.
 
 Texts of more than 1 MiB, texts beyond 8 MiB in all, and content that is not text are
 left out of `recorded`, each with its hash, size and the reason. An export has them.
@@ -116,7 +120,7 @@ SHA-256. Digest strings MUST use `sha256:<64 lowercase hex>`.
 | `target-evidence-set.json` | `api_version: operator.dev/target-evidence-set/v1alpha1`, campaign ID, administrator-native-evidence visibility, ordered selected sessions with exact native identities, collection outcomes and archive records. |
 | `result-manifest.json` | `api_version: operator.dev/result-manifest/v1alpha1`, campaign/RunManifest digests, execution-bundle and evidence-set digests, independent execution/cleanup fields, attempt/coverage/usage summaries, harness claim count, explicit gaps and unknown operations. |
 | `generation.json` | `api_version: operator.dev/report-generation/v1alpha1`, campaign ID, RunManifest digest and sorted file descriptors (`path`, `size_bytes`, `digest`). Its canonical digest is the generation ID. It MUST NOT list itself. |
-| `export.json` | `api_version: operator.dev/campaign-export/v1alpha1`, generation digest and sorted copied-file inventory, including `generation.json` and verified native tar archives. It MUST NOT list itself. |
+| `export.json` | `api_version: operator.dev/campaign-export/v1alpha2`, campaign ID, mode, collection, what a test campaign ran with (canonical digests of its scenario bundle and target profile, and the environment digest), generation digest and sorted copied-file inventory, including `generation.json` and verified native tar archives. It MUST NOT list itself. |
 
 ResultManifest MUST NOT reference a generation digest. This prevents a
 reverse digest dependency. Export receipts MUST identify the campaign, generation,

@@ -9,9 +9,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/internal/targetprofile"
 )
 
 func TestPQCBundleIsCreatedWithoutAModelAndSubmits(t *testing.T) {
@@ -54,13 +58,26 @@ func TestPQCBundleIsCreatedWithoutAModelAndSubmits(t *testing.T) {
 	put("target-profile.json", `{"api_version":"operator.dev/target-profile/v1alpha1","id":"local","target_id":"pqc-reference","adapter":"interceptor/v1","allow_target_stop":false,"feedback":{"ceiling":"diagnostic","max_attempt_bytes":1048576},"operation_timeout_ms":30000}`)
 	stdout, stderr := call(0, args...)
 	var receipt pqcBundleReceipt
-	if json.Unmarshal([]byte(stdout), &receipt) != nil || stderr != "" || receipt.TargetID != "pqc-reference" || !slices.Contains(receipt.Tested, "grpc-listener") || len(receipt.NotTested) != 2 || receipt.NotTested[1].Reason != "no levels declared" {
+	if json.Unmarshal([]byte(stdout), &receipt) != nil || !strings.Contains(stderr, "Wrote 3 files and receipt.json to "+output) || receipt.TargetID != "pqc-reference" || !slices.Contains(receipt.Tested, "grpc-listener") || len(receipt.NotTested) != 2 || receipt.NotTested[1].Reason != "no levels declared" {
 		t.Fatal(stdout, stderr)
 	}
-	call(0, "submit", "--bundle", receipt.BundleFile, "--environment", env, "--output", filepath.Join(env, "run"))
+	saved := filepath.Join(output, bundleFile)
+	if !bytes.Equal(readFile(t, filepath.Join(output, receiptFile)), []byte(stdout)) || len(receipt.Outputs) != 3 || receipt.Outputs[0].Name != bundleFile {
+		t.Fatal("the printed and the saved receipt differ", stdout)
+	}
+	for _, f := range receipt.Outputs {
+		if raw := readFile(t, filepath.Join(output, f.Name)); f.Digest != contracts.RawDigest(raw) || f.Bytes != int64(len(raw)) {
+			t.Error(f)
+		}
+	}
+	used, err := targetprofile.Load(profile)
+	if err != nil || !reflect.DeepEqual(receipt.Inputs, []inputReceipt{{Role: "requirements", Digest: contracts.RawDigest(readFile(t, requirements))}, {Role: "capabilities", Name: "pqc-reference", Digest: contracts.RawDigest(readFile(t, filepath.Join(env, "capabilities.json")))}, {Role: "target-profile", Name: "local", Digest: used.Digest()}}) {
+		t.Fatal(receipt.Inputs, err)
+	}
+	call(0, "submit", "--bundle", saved, "--environment", env, "--output", filepath.Join(env, "run"))
 	// The bundle's directory holds what it was made for.
-	call(0, "submit", "--bundle", receipt.BundleFile, "--output", filepath.Join(env, "run-alone"))
-	alone := put("alone.json", string(readFile(t, receipt.BundleFile)))
+	call(0, "submit", "--bundle", saved, "--output", filepath.Join(env, "run-alone"))
+	alone := put("alone.json", string(readFile(t, saved)))
 	if err := os.Rename(filepath.Join(env, "capabilities.json"), filepath.Join(env, "elsewhere.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +101,7 @@ func TestPQCBundleIsCreatedWithoutAModelAndSubmits(t *testing.T) {
 	}
 
 	// A bundle edited by hand passes the same checks.
-	raw, err := os.ReadFile(receipt.BundleFile)
+	raw, err := os.ReadFile(saved)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,10 +157,10 @@ func TestPQCBundleListsTheConnectionsOfAReview(t *testing.T) {
 	put("blueprint/receipt.json", `{"schema_version":"operator.dev/task-receipt/v1alpha1","campaign_id":"c","mode":"artifact-generation","task":"environment-blueprint","status":"finished","created_at":"2026-12-28T00:00:00Z","outputs":[],"inputs":[],"versions":{"operator":"0.1.6"},"masked":[],"skipped":[],"gaps":[]}`)
 	code, stdout, stderr := create("reviewed", "--blueprint", blueprint, "--cryptography", review)
 	var receipt pqcBundleReceipt
-	if code != 0 || json.Unmarshal([]byte(stdout), &receipt) != nil || len(receipt.Tested) == 0 {
+	if code != 0 || json.Unmarshal([]byte(stdout), &receipt) != nil || len(receipt.Tested) == 0 || len(receipt.Inputs) != 4 || receipt.Inputs[1].Role != "cryptography" || receipt.Inputs[1].Digest != contracts.RawDigest(readFile(t, review)) {
 		t.Fatal(code, stdout, stderr)
 	}
-	if !bytes.Equal(readFile(t, filepath.Join(dir, "plain", "scenario-bundle.json")), readFile(t, receipt.BundleFile)) {
+	if !bytes.Equal(readFile(t, filepath.Join(dir, "plain", "scenario-bundle.json")), readFile(t, filepath.Join(dir, "reviewed", bundleFile))) {
 		t.Fatal("the review changed the test")
 	}
 	if code, _, stderr := create("none", "--environment", dir, "--target-profile", "", "--cryptography", review); code != 2 || !strings.Contains(stderr, "--cryptography needs --blueprint") {

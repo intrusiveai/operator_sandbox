@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/campaignservice"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/reporting"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 // ended records the end of a campaign's run, as a worker does after its service stops.
@@ -81,7 +84,7 @@ func TestReportRecordsHoldWhatTheCampaignSaw(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after, err := reporting.Generate(context.Background(), root, "campaign-1", ""); err != nil || after != before || facts.Evidence.Generation != before.GenerationDigest {
+	if after, err := reporting.Generate(context.Background(), root, "campaign-1", ""); err != nil || !reflect.DeepEqual(after, before) || facts.Evidence.Generation != before.GenerationDigest {
 		t.Fatal("Operator's own report changed", err)
 	}
 	if len(records) != 4 || facts.Target.ID != "delivery-example" || facts.Bundle.ID != "delivery-example-scenarios" || len(facts.Attempts) != 1 || facts.Attempts[0].Scenario != "scenario-marker" || !facts.Attempts[0].Dispatched || facts.Assessment.Objectives[0].Outcome != "not-observed" || facts.Assessment.Retained == "" || len(facts.Attempts[0].Retained) < 2 {
@@ -99,6 +102,52 @@ func TestReportRecordsHoldWhatTheCampaignSaw(t *testing.T) {
 	}
 	if !strings.Contains(records["campaign.json"], `"receipt_id": "`+facts.Attempts[0].Receipt+`"`) || strings.Contains(records["campaign.json"], "generation_digest") || !strings.Contains(records["bundle.json"], `"bundle_id": "delivery-example-scenarios"`) || !strings.Contains(records["assessment.json"], "No marker came back.") {
 		t.Fatal(records["campaign.json"])
+	}
+}
+
+// exported reads export.json of a new export, which must follow its published format.
+func exported(t *testing.T, root string) campaign.Export {
+	t.Helper()
+	output := filepath.Join(t.TempDir(), "export")
+	receipt, err := reporting.Generate(context.Background(), root, "campaign-1", output)
+	if err != nil || len(receipt.NotRecorded) != 0 {
+		t.Fatal(receipt.NotRecorded, err)
+	}
+	raw := read(t, filepath.Join(output, "export.json"))
+	if err = outputs.Fits("urn:operator:schema:campaign-export:v1alpha2", "export.json", raw, campaign.DerivedManifestLimit); err != nil {
+		t.Fatal(err, string(raw))
+	}
+	var out campaign.Export
+	if err = json.Unmarshal(raw, &out); err != nil || out.CampaignID != "campaign-1" || out.Generation != receipt.GenerationDigest || len(out.Files) == 0 {
+		t.Fatal(string(raw), err)
+	}
+	return out
+}
+
+// Someone else can tell from a report and an export what the campaign ran with.
+func TestReportAndExportNameWhatTheCampaignRanWith(t *testing.T) {
+	root, in := testedCampaign(t, true), fixture(t)
+	facts, records, err := reporting.ReadTested(context.Background(), root, "campaign-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := &campaign.TargetProfile{ID: "test", Digest: in.Profile.Digest()}
+	if environment := in.Attachment.Session.EnvironmentDigest; !reflect.DeepEqual(facts.Target.Profile, profile) || environment == "" || facts.Target.Environment != environment {
+		t.Fatalf("%+v", facts.Target)
+	}
+	if _, err = modes.ReportWork(reportTask(t), facts, records); err != nil {
+		t.Fatal(err)
+	}
+	if out := exported(t, root); out.Mode != "attack-simulation" || out.Bundle.Digest != facts.Bundle.Digest || !reflect.DeepEqual(out.Profile, profile) || out.Environment != facts.Target.Environment {
+		t.Fatalf("%+v", out)
+	}
+
+	// A campaign without a live target has none of them, and lacks nothing.
+	c := startWork(t, savedScenarios, `{}`)
+	c.shutdown()
+	ended(t, c.writer)
+	if out := exported(t, c.root); out.Mode != "artifact-generation" || !reflect.DeepEqual(out.Ran, campaign.Ran{}) {
+		t.Fatalf("%+v", out)
 	}
 }
 
