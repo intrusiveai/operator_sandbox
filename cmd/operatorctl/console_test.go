@@ -492,8 +492,8 @@ func TestPushEverythingAndPullIt(t *testing.T) {
 	if e := s.stored[4].entries; e["environment.lock.json"] != nil || e["assets/run"].Mode != 0755 || e["assets"].Mode != 0755 || e["receipt.json"] == nil {
 		t.Fatal("the blueprint's archive", e)
 	}
-	// Sent again, nothing is added.
-	if code, stdout, stderr = s.command(t, "push", "--testing", "ai-agent", root); code != 0 || strings.Contains(stdout, `"added":true`) || !strings.Contains(stderr, "New: 0 of 9") {
+	// Sent again, nothing is added, also when a file is named twice.
+	if code, stdout, stderr = s.command(t, "push", "--testing", "ai-agent", root, filepath.Join(root, "target-profile.json")); code != 0 || strings.Contains(stdout, `"added":true`) || !strings.Contains(stderr, "New: 0 of 9") {
 		t.Fatal(code, stdout, stderr)
 	}
 
@@ -567,7 +567,7 @@ func TestPushEverythingAndPullIt(t *testing.T) {
 }
 
 // Both kinds of testing can have a target profile, and one made elsewhere may be readable
-// by others, which Operator does not accept.
+// by others. A fetched one is not.
 func TestPullOfTwoTargetProfiles(t *testing.T) {
 	s, root := newConsole(t), t.TempDir()
 	write(t, root, map[string]string{"a.json": profileText, "q.json": strings.Replace(profileText, "prod", "quantum", 1), "requirements.json": `{"api_version":"operator.dev/pqc-requirements/v1alpha1"}`})

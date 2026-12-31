@@ -86,7 +86,7 @@ Notes:
   which is not masked:
 
   ```sh
-  operatorctl push --testing ai-agent "$OUT"
+  operatorctl push --testing ai-agent "$OUT" "$PROFILE"
   ```
 
 - Keep the `simulation` folder as the job's result, also when it fails. The environment

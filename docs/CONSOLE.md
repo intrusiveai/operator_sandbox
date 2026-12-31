@@ -115,8 +115,8 @@ of testing, they are in `target-profile/ai-agent` and `target-profile/post-quant
 
 The files are the same bytes that were pushed, with the same permissions. Operator checks
 each against the fingerprint that the console gives, and keeps nothing if one differs. The
-one exception is a target profile, which only you can read after a `pull`, because Operator
-accepts no other. The output must be new or empty.
+one exception is a target profile: after a `pull`, only you can read it. The output must be
+new or empty.
 
 To run a fetched test, build its environment and use the fetched bundle and profile:
 

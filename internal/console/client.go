@@ -436,8 +436,8 @@ func (c *Client) Fetch(ctx context.Context, f File, folder string) (string, erro
 		return "", errors.Join(fmt.Errorf("%s is not what the console says it is: its digest is %s, not %s", f.ID, got, f.Digest), err)
 	}
 	if kind.ID == Profile {
-		// Operator loads a target profile only from a private file, and one that was
-		// written in the console is not one. Its mode means nothing else.
+		// It says what a test may do, so it is private to whoever fetched it. Its mode
+		// means nothing else.
 		return main, os.Chmod(filepath.Join(folder, main), 0600)
 	}
 	return main, nil
