@@ -64,7 +64,7 @@ func (p *Prepared) Receipt() Receipt {
 }
 
 // SelectTarget captures an explicit administrator CLI selection. The bundle
-// cannot provide this selector. Load rechecks the private profile and its digest.
+// cannot provide this selector. Load rechecks the profile and its digest.
 func (p *Prepared) SelectTarget(file string) error {
 	profile, err := targetprofile.Load(file)
 	if err != nil {

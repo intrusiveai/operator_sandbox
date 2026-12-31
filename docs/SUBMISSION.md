@@ -52,12 +52,12 @@ and admission. Editing reusable inputs requires a new submission.
 
 ## Administrator target selectors and capability export
 
-The CLI MUST accept `--environment DIR` as an administrator-owned directory with
+The CLI MUST accept `--environment DIR` as a directory with
 `target-profile.json`, `capabilities.json` and the public export's hash-named native
-companion. The directory MUST be owned by the service user or root and MUST NOT be
-writable by other users. The profile MUST satisfy the existing private TargetProfile
-file checks. This is Operator's selector directory, not an Interceptor Environment
-Blueprint directory; no environment scripts or configuration are executed.
+companion. A directory or a profile that every account on the machine can change MUST be
+refused; [other permissions do not matter](CAMPAIGN_PREPARATION.md#administrator-target-profile).
+This is Operator's selector directory, not an Interceptor Environment Blueprint
+directory; no environment scripts or configuration are executed.
 
 Alternatively, submission MUST accept `--target-profile FILE --capabilities FILE`.
 `--environment` MUST be exclusive with both explicit selectors. Plain
@@ -67,7 +67,7 @@ its companion from the bundle's own directory, where Operator writes them for ev
 bundle it creates. If they are missing, it MUST say so and name both options.
 An explicitly selected profile MUST match the bundle target ID. Submission MUST
 retain its absolute file path and canonical digest in `run.json`; validation MUST
-recheck that private file and digest. Campaign preparation MUST use this selection
+recheck that file and digest. Campaign preparation MUST use this selection
 and bind it into the immutable start-input fingerprint. Changed profiles MUST
 require a new submission. Bundle fields MUST NOT select profile paths.
 

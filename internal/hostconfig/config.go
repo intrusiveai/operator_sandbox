@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -42,6 +43,9 @@ const DefaultMinimumFreeBytes int64 = 256 << 20
 var (
 	ErrInvalid  = diagnostictext.New("invalid configuration: use only documented sections, fields and scalar types")
 	ErrPrivate  = diagnostictext.New("configuration must be a private regular file owned by the service user or root")
+	ErrFile     = diagnostictext.New("it must be a regular file within its size limit")
+	ErrChanged  = diagnostictext.New("it changed while it was read; try again")
+	ErrWritable = diagnostictext.New("every account on this machine can change it; take that permission away, for example with chmod o-w")
 	ErrImage    = diagnostictext.New("engine.image must select a local Docker image name, repository digest or full image ID")
 	ErrPath     = diagnostictext.New("configuration paths must be absolute and clean, without control characters")
 	ErrSpool    = diagnostictext.New("spool.max_bytes must be a positive decimal integer no greater than 9007199254740991")
@@ -361,18 +365,54 @@ func Load(name string, defaults Paths) (Loaded, error) {
 // ReadPrivate captures an administrator-owned bounded file using the same
 // ownership, no-follow and stability checks as installation configuration.
 func ReadPrivate(name string, maximum int64) ([]byte, error) {
-	if maximum < 1 || maximum > 1<<20 {
-		return nil, ErrInvalid
-	}
 	if !absolute(name) {
 		return nil, ErrPath
+	}
+	return readStable(name, maximum, func(info os.FileInfo) error {
+		if !privateFile(info) || info.Size() > maximum {
+			return ErrPrivate
+		}
+		return nil
+	})
+}
+
+// ReadShared captures a bounded file that holds no secrets. Its owner and permissions do
+// not matter, unless they let every account change it.
+func ReadShared(name string, maximum int64) ([]byte, error) {
+	if !absolute(name) {
+		return nil, ErrPath
+	}
+	file, err := filepath.EvalSymlinks(name)
+	if err != nil {
+		return nil, err
+	}
+	return readStable(file, maximum, func(info os.FileInfo) error {
+		if !info.Mode().IsRegular() || info.Size() > maximum {
+			return fmt.Errorf("%s: %w", name, ErrFile)
+		}
+		return CheckWritable(name, info)
+	})
+}
+
+// CheckWritable refuses a file or directory that every account on the machine can change.
+func CheckWritable(name string, info os.FileInfo) error {
+	if info.Mode().Perm()&0002 != 0 {
+		return fmt.Errorf("%s: %w", name, ErrWritable)
+	}
+	return nil
+}
+
+// readStable reads a file that is accepted before and after, and does not change meanwhile.
+func readStable(name string, maximum int64, accept func(os.FileInfo) error) ([]byte, error) {
+	if maximum < 1 || maximum > 1<<20 {
+		return nil, ErrInvalid
 	}
 	info, err := os.Lstat(name)
 	if err != nil {
 		return nil, err
 	}
-	if !privateFile(info) || info.Size() > maximum {
-		return nil, ErrPrivate
+	if err = accept(info); err != nil {
+		return nil, err
 	}
 	f, err := os.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -380,16 +420,19 @@ func ReadPrivate(name string, maximum int64) ([]byte, error) {
 	}
 	defer f.Close()
 	before, err := f.Stat()
-	if err != nil || !privateFile(before) || !os.SameFile(info, before) || before.Size() > maximum {
-		return nil, ErrPrivate
+	if err != nil {
+		return nil, err
+	}
+	if err = accept(before); err != nil {
+		return nil, err
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, maximum+1))
 	if err != nil {
 		return nil, err
 	}
 	after, err := f.Stat()
-	if err != nil || !privateFile(after) || before.Size() != after.Size() || after.Size() != int64(len(raw)) || !before.ModTime().Equal(after.ModTime()) || int64(len(raw)) > maximum {
-		return nil, ErrInvalid
+	if err != nil || accept(after) != nil || !os.SameFile(info, after) || before.Size() != after.Size() || after.Size() != int64(len(raw)) || !before.ModTime().Equal(after.ModTime()) || int64(len(raw)) > maximum {
+		return nil, fmt.Errorf("%s: %w", name, ErrChanged)
 	}
 	return raw, nil
 }

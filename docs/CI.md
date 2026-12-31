@@ -27,9 +27,8 @@ umask 077
 APP=${APP:-$PWD}               # The application's repository, with a Dockerfile.
 OUT=${OUT:-$PWD/simulation}    # A new folder for everything this job writes.
 COLLECTION=payments-api        # The same name in every job for this application.
-PROFILE=$OUT/target-profile.json
+PROFILE=$APP/security/target-profile.json
 mkdir "$OUT" "$OUT/runs"
-install -m 600 "$APP/security/target-profile.json" "$PROFILE"  # Operator wants it private.
 
 docker build --quiet --tag payments-api "$APP"
 IMAGE="payments-api@$(docker image inspect --format '{{.Id}}' payments-api)"

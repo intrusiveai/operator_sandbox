@@ -6,9 +6,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
@@ -58,6 +60,36 @@ func TestCapabilityExportAndEnvironmentSubmission(t *testing.T) {
 	call(1, "validate", "--run", output)
 	if _, err := os.Stat(paths.StateRoot); !os.IsNotExist(err) {
 		t.Fatal("offline workflow created campaign state", err)
+	}
+}
+
+// A target profile is usually written by hand, with whatever permissions that gives it.
+func TestTargetProfilePermissions(t *testing.T) {
+	paths, args := runFixture(t)
+	env := filepath.Dir(args[1])
+	profile := filepath.Join(env, "target-profile.json")
+	for n, c := range []struct {
+		profile, folder os.FileMode
+		refused         string
+	}{{0660, 0770, ""}, {0664, 0775, ""}, {0444, 0755, ""}, {0666, 0755, profile}, {0644, 0777, env}} {
+		if err := errors.Join(os.Chmod(profile, c.profile), os.Chmod(env, c.folder)); err != nil {
+			t.Fatal(err)
+		}
+		output := filepath.Join(t.TempDir(), "run")
+		for _, command := range [][]string{
+			{"capabilities", "export", "--environment", env, "--output", filepath.Join(t.TempDir(), "copy.json")},
+			{"submit", "--bundle", args[1], "--environment", env, "--output", output},
+			{"validate", "--run", output},
+		} {
+			if c.refused != "" && command[0] == "validate" {
+				continue // Nothing was submitted.
+			}
+			var out, stderr bytes.Buffer
+			code := runWithDefaults(context.Background(), command, &out, &stderr, paths)
+			if c.refused == "" && code != 0 || c.refused != "" && (code != 1 || !strings.Contains(stderr.String(), c.refused+": every account on this machine can change it; take that permission away, for example with chmod o-w")) {
+				t.Error(n, command[0], code, stderr.String())
+			}
+		}
 	}
 }
 
