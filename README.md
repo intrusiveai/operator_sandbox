@@ -155,6 +155,7 @@ available for reporting and administrative cleanup.
 - [Reviewing an application's source](docs/CODE_REVIEW.md)
 - [Generating test material](docs/ARTIFACT_GENERATION.md)
 - [From repository to report in CI](docs/CI.md)
+- [Sharing files through the INTRUSIVE.AI Console](docs/CONSOLE.md)
 - [Campaign start and lifecycle](docs/CAMPAIGN_START.md)
 - [Custom skills](docs/SKILLS.md)
 - [Campaign reports and evidence exports](docs/REPORTING.md)

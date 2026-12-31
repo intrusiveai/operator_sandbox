@@ -27,6 +27,11 @@ journal:
 #   executable: /usr/local/bin/interceptor
 # state:
 #   root: /var/lib/operator
+# Where operatorctl push and pull find their key. See docs/CONSOLE.md.
+# console:
+#   url: https://console.us.intrusive.ai
+#   authentication: secret-store
+#   credential_id: console-key
 
 # Optional campaign defaults; bundle requests can only narrow them.
 # limits:
