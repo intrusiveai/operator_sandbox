@@ -3,18 +3,20 @@ package targetprofile
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/operationpolicy"
 )
 
 var example = []byte(`{"api_version":"operator.dev/target-profile/v1alpha1","id":"local","target_id":"delivery-example","adapter":"interceptor/v1","allow_target_stop":false,"scopes":{"operation_ids":["invoke"],"caller_principal_ids":[],"routes":[],"allow_retained_injections":false},"feedback":{"ceiling":"black-box","allowed_kinds":["target_output"],"max_attempt_bytes":1048576},"operation_timeout_ms":30000}`)
 
-func TestProfilePrivateFrozenAndClosed(t *testing.T) {
+func TestProfileFrozenAndClosed(t *testing.T) {
 	name := filepath.Join(t.TempDir(), "target.json")
 	if err := os.WriteFile(name, example, 0600); err != nil {
 		t.Fatal(err)
@@ -35,11 +37,29 @@ func TestProfilePrivateFrozenAndClosed(t *testing.T) {
 			t.Fatal("invalid profile accepted")
 		}
 	}
-	if err = os.Chmod(name, 0644); err != nil {
+}
+
+// A profile that someone wrote by hand has the permissions that their system gives.
+func TestProfileLoadsWithAnyPermissions(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "target.json")
+	if err := os.WriteFile(name, example, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Load(name); err == nil {
-		t.Fatal("public policy file accepted")
+	for _, mode := range []os.FileMode{0400, 0600, 0640, 0644, 0660, 0664, 0775} {
+		if err := os.Chmod(name, mode); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(name); err != nil {
+			t.Errorf("%o: %v", mode, err)
+		}
+	}
+	for _, mode := range []os.FileMode{0666, 0602, 0777} {
+		if err := os.Chmod(name, mode); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(name); !errors.Is(err, hostconfig.ErrWritable) || !strings.Contains(err.Error(), name) {
+			t.Errorf("%o: %v", mode, err)
+		}
 	}
 }
 

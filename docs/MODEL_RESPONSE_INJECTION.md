@@ -6,7 +6,7 @@ tool calls. It does not change Attack Harness's own model responses.
 
 The advertised action is `action:injection:model_response`. Its `model_codecs`
 identify application-facing APIs, even when the target routes them to a different
-upstream provider. Select one codec explicitly in the private target profile:
+upstream provider. Select one codec explicitly in the target profile:
 
 ```json
 {

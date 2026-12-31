@@ -44,7 +44,7 @@ campaigns record `interceptor.compatibility` with the checked versions, hashes a
 
 ## Transport
 
-The administrator selects the connection in the private target profile:
+The administrator selects the connection in the target profile:
 
 ```json
 "interceptor": {

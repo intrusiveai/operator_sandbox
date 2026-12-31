@@ -111,8 +111,10 @@ func Parse(raw []byte) (*Profile, error) {
 	}
 	return &Profile{settings: s, raw: canonical, digest: contracts.RawDigest(canonical), httpTarget: mapping}, nil
 }
+
+// Load reads a target profile. It holds no secrets, so others may read it.
 func Load(name string) (*Profile, error) {
-	raw, err := hostconfig.ReadPrivate(name, Limit)
+	raw, err := hostconfig.ReadShared(name, Limit)
 	if err != nil {
 		return nil, err
 	}

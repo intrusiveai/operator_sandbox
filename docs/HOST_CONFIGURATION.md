@@ -18,7 +18,7 @@ The initial loader accepts exactly these fields:
 | Field | Meaning and default |
 | --- | --- |
 | `engine.image` | Required local image selector: name/tag, repository reference with full SHA-256 digest, or full image ID. |
-| `target.profile_file` | Optional clean absolute path to the default private administrator TargetProfile; required at preparation unless submission explicitly selected another profile. See [campaign preparation](CAMPAIGN_PREPARATION.md). |
+| `target.profile_file` | Optional clean absolute path to the default target profile, whose own file permissions do not matter unless every account can change it; required at preparation unless submission explicitly selected another profile. See [campaign preparation](CAMPAIGN_PREPARATION.md). |
 | `target.max_operation_timeout_ms` | Global ceiling for target-profile `operation_timeout_ms`; default `120000`, positive integer at most `3600000` (the supported campaign lifetime). A profile exceeding this ceiling is rejected before attachment. Actual execution also obeys the shorter configured request and campaign deadlines. |
 | `docker.endpoint` | Canonical local `unix:///` socket. Linux default: `unix:///var/run/docker.sock`; macOS default: `unix://<home>/.docker/run/docker.sock`. Configure rootless/custom socket locations explicitly. |
 | `docker.executable` | Optional absolute Docker CLI path; omitted means resolve from the administrator/service `PATH` when constructing the Docker client. |
@@ -223,7 +223,7 @@ of the expired attempt budget and its outcome is reported separately.
 
 ### Target connection settings
 
-`target.profile_file` selects the private target profile (or select one during
+`target.profile_file` selects the target profile (or select one during
 submission). For `interceptor/v1`, its optional `interceptor` object sets
 `protocol`, `address`, and `port`; see [Interceptor transport](INTERCEPTOR_CLIENT.md#transport).
 The default is HTTP on 127.0.0.1:8080. The endpoint is retained for campaign cleanup

@@ -189,6 +189,33 @@ func TestPrivateBoundedFileLoading(t *testing.T) {
 	}
 }
 
+func TestSharedFileLoading(t *testing.T) {
+	dir := t.TempDir()
+	name, link, fifo := filepath.Join(dir, "file"), filepath.Join(dir, "link"), filepath.Join(dir, "fifo")
+	if err := errors.Join(os.WriteFile(name, []byte("text"), 0644), os.Symlink("file", link), os.Link(name, filepath.Join(dir, "hardlink")), syscall.Mkfifo(fifo, 0600)); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{name, link} {
+		if raw, err := ReadShared(file, 4); err != nil || string(raw) != "text" {
+			t.Fatal(file, raw, err)
+		}
+	}
+	for file, want := range map[string]error{dir: ErrFile, fifo: ErrFile, "relative": ErrPath, filepath.Join(dir, "missing"): os.ErrNotExist} {
+		if _, err := ReadShared(file, 4); !errors.Is(err, want) {
+			t.Error(file, err)
+		}
+	}
+	if _, err := ReadShared(name, 3); !errors.Is(err, ErrFile) {
+		t.Error("oversize", err)
+	}
+	if err := os.Chmod(name, 0666); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadShared(link, 4); !errors.Is(err, ErrWritable) {
+		t.Error("a link hid the permissions", err)
+	}
+}
+
 func TestInstalledContractPinIsComplete(t *testing.T) {
 	valid := "contract:\n  directory: /opt/operator/contracts\n  version: '0.1.0'\n  digest: 'sha256:" + strings.Repeat("a", 64) + "'\n"
 	if _, err := Parse([]byte(minimal+valid), linuxDefaults(t)); err != nil {

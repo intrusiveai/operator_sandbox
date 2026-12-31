@@ -30,7 +30,7 @@ func runFixture(t *testing.T) (hostconfig.Paths, []string) {
 	}
 	writeConfig(t, paths.ConfigFile, fmt.Sprintf("engine: {image: test}\ncontract: {directory: %q, version: %q, digest: %q}\n", dir, pin.Version, pin.Digest))
 	env := t.TempDir()
-	if err := os.WriteFile(filepath.Join(env, "target-profile.json"), []byte(adminTarget), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(env, "target-profile.json"), []byte(adminTarget), 0664); err != nil {
 		t.Fatal(err)
 	}
 	for _, pair := range [][2]string{{"public-capabilities.json", "capabilities.json"}, {"interceptor-export.json", ""}, {"submitted-bundle.json", "bundle.json"}} {

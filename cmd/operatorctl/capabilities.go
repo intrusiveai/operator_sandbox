@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/capabilities"
@@ -51,13 +50,15 @@ func (s targetFlags) resolve() (profile, public string, err error) {
 		if e != nil {
 			return "", "", e
 		}
-		info, e := os.Lstat(dir)
+		info, e := os.Stat(dir)
+		if e == nil && !info.IsDir() {
+			e = fmt.Errorf("%s is not a directory", dir)
+		}
+		if e == nil {
+			e = hostconfig.CheckWritable(dir, info)
+		}
 		if e != nil {
 			return "", "", e
-		}
-		st, ok := info.Sys().(*syscall.Stat_t)
-		if !ok || !info.IsDir() || info.Mode().Perm()&0022 != 0 || (st.Uid != 0 && st.Uid != uint32(os.Geteuid())) {
-			return "", "", hostconfig.ErrPrivate
 		}
 		return filepath.Join(dir, "target-profile.json"), filepath.Join(dir, "capabilities.json"), nil
 	}
@@ -165,7 +166,7 @@ func exportCapabilities(ctx context.Context, args []string, stdout, stderr io.Wr
 	}
 	profileFile, public, err := selection.resolve()
 	if err != nil {
-		fmt.Fprintln(stderr, "invalid target selection")
+		fmt.Fprintln(stderr, "invalid target selection:", err)
 		return 1
 	}
 	if profileFile == "" {
@@ -173,7 +174,7 @@ func exportCapabilities(ctx context.Context, args []string, stdout, stderr io.Wr
 	}
 	profile, err := targetprofile.LoadWithLimit(profileFile, loaded.Config.Target.MaxOperationTimeoutMS)
 	if err != nil {
-		fmt.Fprintln(stderr, "cannot load private target profile")
+		fmt.Fprintln(stderr, "cannot load target profile:", err)
 		return 1
 	}
 	var exported *capabilities.Export

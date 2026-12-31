@@ -3,10 +3,12 @@
 ## Administrator target profile
 
 Installation YAML SHOULD select `target.profile_file` as an absolute path. Campaign
-preparation MUST require a selected profile. The file MUST be a private regular
-file owned by the service user or root; links, shared permissions and unstable
-reads MUST fail. `hostconfig.ReadPrivate` supplies the same capture rules as the
-installation configuration loader.
+preparation MUST require a selected profile. A profile holds no secrets, so its owner and
+permissions MUST NOT matter, as long as the account that runs Operator can read it. The
+one exception: a file that every account on the machine can change, such as one with mode
+`666`, MUST be refused, with a message that names it. A profile for a direct HTTP target
+says where a stored credential is sent. A file that changes while it is read MUST be
+refused too. `hostconfig.ReadShared` applies these rules.
 
 The initial profile is closed JSON:
 
@@ -92,7 +94,7 @@ the next command; this counter MUST NOT be confused with campaign run_revision.
 Healthy restores MUST preserve original receipt sources and cumulative accounting.
 
 Tests MUST cover unverified packages, changed process/capability bindings, foreign
-or corrupt artifact bytes, mutable caller inputs, private profile loading and
+or corrupt artifact bytes, mutable caller inputs, profile loading and
 manifest/context mismatches. Full launch still requires image compatibility admission, staged
 input verification, the startup transcript and runtime qualification.
 
