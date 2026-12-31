@@ -31,6 +31,9 @@ func TestPublishedFormats(t *testing.T) {
 		open(t, name, "", schema)
 		properties, _ := schema["properties"].(map[string]any)
 		version, _ := properties["schema_version"].(map[string]any)
+		if older, ok := properties["api_version"].(map[string]any); ok {
+			version = older // Formats that are older than this folder.
+		}
 		part := strings.HasPrefix(id, prefix+"review-common:") || strings.HasPrefix(id, prefix+"campaign-record:") || strings.HasPrefix(id, prefix+"campaign-analysis:")
 		if !part && (version["const"] != Version(id) || schema["title"] == nil) {
 			t.Error(name, "does not name its format", version)

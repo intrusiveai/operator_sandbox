@@ -10,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/intrusiveai/operator_sandbox/contracts"
 	"github.com/intrusiveai/operator_sandbox/internal/interceptor"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 func reference(t *testing.T) []byte {
@@ -32,6 +34,28 @@ func create(t *testing.T, requirements string) ([]byte, []NotTested, error) {
 }
 
 const enforcedEverywhere = `{"api_version":"operator.dev/pqc-requirements/v1alpha1","requirement":"enforced","interfaces":{"redis":{"requirement":"compatible"},"idle":{"exclude":"No client connects to it."}}}`
+
+// Whatever Operator accepts also follows the published format.
+func TestRequirementsFollowThePublishedFormat(t *testing.T) {
+	const start = `{"api_version":"operator.dev/pqc-requirements/v1alpha1"`
+	for rest, accepted := range map[string]bool{
+		strings.TrimPrefix(enforcedEverywhere, start):                                                                   true,
+		`,"requirement":"compatible","accepted_key_exchanges":["X25519MLKEM768"],"accepted_certificate_algorithms":[]}`: true,
+		`,"requirement":"compatible","accepted_key_exchanges":null,"interfaces":null}`:                                  true,
+		`}`:                         false,
+		`,"requirement":"maximum"}`: false,
+		`,"requirement":"enforced","interfaces":{"a":{}}}`:                        false,
+		`,"requirement":"enforced","interfaces":{"a":{"exclude":" "}}}`:           false,
+		`,"requirement":"enforced","interfaces":{"a":{"requirement":"maximum"}}}`: false,
+		`,"requirement":"enforced","other":1}`:                                    false,
+	} {
+		_, err := ParseRequirements([]byte(start + rest))
+		format := outputs.Fits("urn:operator:schema:pqc-requirements:v1alpha1", "the file", []byte(start+rest), contracts.ControlLimit)
+		if (err == nil) != accepted || (format == nil) != accepted {
+			t.Error(rest, err, format)
+		}
+	}
+}
 
 // A review of the source says which connections exist and what the code appears to use.
 // It adds to what is reported, and changes nothing that is required or tested.

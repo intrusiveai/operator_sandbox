@@ -85,6 +85,10 @@ func TestOnePasswordCredentialModelAndExportWorkflow(t *testing.T) {
 	if code := run(context.Background(), []string{"export", "--campaign", writer.Manifest().CampaignID, "--state-root", root, "--output", export}, &out, &diag); code != 0 {
 		t.Fatal(code, diag.String())
 	}
+	// These records have no preparation: the export says so and is written.
+	if !strings.Contains(diag.String(), "do not say which target profile it ran with.") || !strings.Contains(out.String(), `"target_profile_not_recorded"`) {
+		t.Fatal(out.String(), diag.String())
+	}
 	var evidence strings.Builder
 	err = filepath.Walk(export, func(path string, info os.FileInfo, err error) error {
 		if err != nil {

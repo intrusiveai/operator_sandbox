@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -16,17 +15,24 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/pqc"
 	"github.com/intrusiveai/operator_sandbox/internal/preparation"
 	"github.com/intrusiveai/operator_sandbox/internal/staging"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
-const bundleFile = "scenario-bundle.json"
+const (
+	bundleFile       = "scenario-bundle.json"
+	pqcReceiptSchema = "urn:operator:schema:pqc-bundle-receipt:v1alpha2"
+)
 
+// pqcBundleReceipt is written beside the bundle and printed. Its published format is
+// pqc-bundle-receipt.schema.json.
 type pqcBundleReceipt struct {
-	APIVersion   string          `json:"api_version"`
-	BundleFile   string          `json:"bundle_file"`
-	BundleDigest string          `json:"bundle_digest"`
-	TargetID     string          `json:"target_id"`
-	Tested       []string        `json:"tested"`
-	NotTested    []pqc.NotTested `json:"not_tested"`
+	Version   string          `json:"schema_version"`
+	Outputs   []outputReceipt `json:"outputs"`
+	Inputs    []inputReceipt  `json:"inputs"`
+	Versions  versionsReceipt `json:"versions"`
+	TargetID  string          `json:"target_id"`
+	Tested    []string        `json:"tested"`
+	NotTested []pqc.NotTested `json:"not_tested"`
 	// Connections are those that the cryptography review lists.
 	Connections []pqc.Connection `json:"connections,omitempty"`
 }
@@ -83,12 +89,19 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
+	inputs := []inputReceipt{{Role: "requirements", Digest: contracts.RawDigest(raw)}}
 	var connections []pqc.Connection
 	if *cryptography != "" {
-		if connections, err = reviewedConnections(*cryptography, selection.blueprint); err != nil {
+		review, err := readInput(*cryptography)
+		if err == nil {
+			connections, err = reviewedConnections(review, selection.blueprint)
+		}
+		if err != nil {
 			return fail("cannot use the cryptography review", err)
 		}
+		inputs = append(inputs, inputReceipt{Role: "cryptography", Digest: contracts.RawDigest(review)})
 	}
+	inputs = append(inputs, inputReceipt{Role: "capabilities", Name: export.TargetID(), Digest: contracts.RawDigest(export.PublicJSON())}, profileInput(profile))
 	bundle, notTested, err := pqc.Create(wanted, export.PublicJSON(), connections)
 	if err != nil {
 		return fail("cannot create the scenario bundle", err)
@@ -97,37 +110,35 @@ func createPQCBundle(ctx context.Context, args []string, stdout, stderr io.Write
 	if err = preparation.CheckPlanned(catalog, profile, export, bundle); err != nil {
 		return fail("cannot create the scenario bundle", err)
 	}
-	files := map[string][]byte{bundleFile: bundle}
-	for _, f := range modes.CapabilityFiles(export.PublicJSON(), export.NativeJSON()) {
-		files[f.Name] = f.Content
-	}
-	if err = staging.SaveDirectory(ctx, directory, nil, files, bundleFile); err != nil {
-		return fail("cannot write the output directory", err)
-	}
 	plan, err := pqc.ReadPlan(bundle)
 	if err != nil {
 		return fail("cannot read the scenario bundle", err)
 	}
-	receipt := pqcBundleReceipt{APIVersion: "operator.dev/pqc-bundle-receipt/v1alpha1", BundleFile: filepath.Join(directory, bundleFile), BundleDigest: contracts.RawDigest(bundle), TargetID: export.TargetID(), Tested: []string{}, NotTested: notTested, Connections: connections}
+	receipt := pqcBundleReceipt{Version: outputs.Version(pqcReceiptSchema), Outputs: []outputReceipt{}, Inputs: inputs, Versions: versionsReceipt{Operator: operatorVersion}, TargetID: export.TargetID(), Tested: []string{}, NotTested: notTested, Connections: connections}
 	for _, scenario := range plan.Scenarios {
 		receipt.Tested = append(receipt.Tested, scenario.Test.Interface)
 	}
-	if json.NewEncoder(stdout).Encode(receipt) != nil {
-		return 1
+	files := map[string][]byte{}
+	for _, f := range append([]modes.File{{Name: bundleFile, Type: "application/json", Content: bundle}}, modes.CapabilityFiles(export.PublicJSON(), export.NativeJSON())...) {
+		files[f.Name] = f.Content
+		receipt.Outputs = append(receipt.Outputs, outputReceipt{Name: f.Name, Type: f.Type, Bytes: int64(len(f.Content)), Digest: contracts.RawDigest(f.Content)})
 	}
-	return 0
+	if files[receiptFile], err = encodeReceipt(receipt); err != nil {
+		return fail("cannot write the receipt", err)
+	}
+	if err = staging.SaveDirectory(ctx, directory, nil, files, bundleFile); err != nil {
+		return fail("cannot write the output directory", err)
+	}
+	fmt.Fprintf(stderr, "Wrote %d files and %s to %s.\n", len(receipt.Outputs), receiptFile, directory)
+	return writeReceipt(stdout, stderr, receipt, 0)
 }
 
 // reviewedConnections matches the review's connections with the environment, by what the
 // blueprint's receipt says about each.
-func reviewedConnections(review, blueprint string) ([]pqc.Connection, error) {
-	raw, err := readInput(review)
-	if err != nil {
-		return nil, err
-	}
+func reviewedConnections(review []byte, blueprint string) ([]pqc.Connection, error) {
 	receipt, err := readInput(filepath.Join(blueprint, receiptFile))
 	if err != nil {
 		return nil, fmt.Errorf("the blueprint's receipt: %w", err)
 	}
-	return modes.Connections(raw, receipt)
+	return modes.Connections(review, receipt)
 }

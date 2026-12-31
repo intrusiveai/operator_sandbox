@@ -73,13 +73,13 @@ func TestDerivedSpaceAndInterruptedExport(t *testing.T) {
 		t.Fatal(e)
 	}
 	output := filepath.Join(t.TempDir(), "export")
-	if e = a.ExportDerived(context.Background(), g, digest, output, nil); e == nil {
+	if e = a.ExportDerived(context.Background(), g, digest, output, "attack-simulation", Ran{}, nil); e == nil {
 		t.Fatal("export accepted corruption")
 	}
 	if _, e = os.Stat(filepath.Join(output, "export.json")); !os.IsNotExist(e) {
 		t.Fatal("partial export marked complete", e)
 	}
-	if e = a.ExportDerived(context.Background(), g, digest, output, nil); e == nil {
+	if e = a.ExportDerived(context.Background(), g, digest, output, "attack-simulation", Ran{}, nil); e == nil {
 		t.Fatal("overwrote partial export")
 	}
 }

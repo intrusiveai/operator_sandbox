@@ -72,6 +72,13 @@ func TestReportAnalyzesAFinishedCampaign(t *testing.T) {
 	}
 	accepted("--run", run)
 	accepted("--campaign", tested)
+	// What the campaign's records lack is said, and the report is written.
+	facts.Gaps = []string{"session_evidence_incomplete:s", "target_profile_not_recorded", "environment_not_recorded"}
+	r.output = filepath.Join(t.TempDir(), "report")
+	if code, _, _, stderr := report("--campaign", tested); code != 0 || !strings.Contains(stderr, "do not say which target profile it ran with.\n") || !strings.Contains(stderr, "do not say which environment it ran against.\n") {
+		t.Fatal(code, stderr)
+	}
+	facts.Gaps = []string{}
 	// A run brings its own configuration, unless another one is named.
 	installed = hostconfig.Paths{ConfigFile: filepath.Join(t.TempDir(), "missing.yaml"), StateRoot: t.TempDir()}
 	accepted("--run", run)
@@ -80,7 +87,7 @@ func TestReportAnalyzesAFinishedCampaign(t *testing.T) {
 		t.Fatal(code, stderr)
 	}
 	installed = r.paths
-	if len(asked) != 3 || asked[0] != tested || asked[1] != tested || r.started != 3 {
+	if len(asked) != 4 || asked[0] != tested || asked[1] != tested || r.started != 4 {
 		t.Fatal(asked, r.started)
 	}
 	for _, args := range [][]string{{}, {"--run", run, "--campaign", tested}, {"--campaign", tested, "extra"}, {"--source", r.source, "--campaign", tested}, {"--run", r.source}, {"--state-root", r.paths.StateRoot, "--campaign", tested}} {
@@ -94,10 +101,10 @@ func TestReportAnalyzesAFinishedCampaign(t *testing.T) {
 	}
 	// Facts outside the published format never reach a model.
 	refused, facts.Execution.Outcome = nil, "splendid"
-	if code, _, stdout, stderr := report("--campaign", tested); code != 2 || stdout != "" || !strings.Contains(stderr, "operator.dev/campaign-record/v1alpha1") {
+	if code, _, stdout, stderr := report("--campaign", tested); code != 2 || stdout != "" || !strings.Contains(stderr, "operator.dev/campaign-record/v1alpha2") {
 		t.Fatal(code, stderr)
 	}
-	if r.started != 3 || len(asked) != 5 {
+	if r.started != 4 || len(asked) != 6 {
 		t.Fatal("a refused request started a campaign", r.started, asked)
 	}
 	if _, err := os.Stat(r.output); !errors.Is(err, os.ErrNotExist) {

@@ -63,6 +63,9 @@ type RecordedTarget struct {
 	Adapter         string `json:"adapter"`
 	FeedbackProfile string `json:"feedback_profile,omitempty"`
 	Assurance       string `json:"evidence_assurance"`
+	// Profile and Environment are left out if they were not recorded.
+	Profile     *campaign.TargetProfile `json:"target_profile,omitempty"`
+	Environment string                  `json:"environment_digest,omitempty"`
 }
 
 // RecordedBundle holds the parts of the accepted bundle that the report repeats.
@@ -284,7 +287,7 @@ func (r *recordReader) event(a *campaign.NativeRecovery, event campaign.Event) e
 	return nil
 }
 
-func (r *recordReader) read(a *campaign.NativeRecovery, m campaign.RunManifest, result Result, receipt Receipt, publications map[string]*campaign.ContentDescriptor) error {
+func (r *recordReader) read(a *campaign.NativeRecovery, m campaign.RunManifest, ran campaign.Ran, result Result, receipt Receipt, publications map[string]*campaign.ContentDescriptor) error {
 	name := "campaign " + m.CampaignID
 	switch {
 	case !m.Tests():
@@ -314,7 +317,7 @@ func (r *recordReader) read(a *campaign.NativeRecovery, m campaign.RunManifest, 
 	bundle.Digest = m.ScenarioBundleDigest
 	f.Bundle = &bundle.RecordedBundle
 	f.Bundle.complete()
-	f.Target = RecordedTarget{ID: bundle.Target.ID, Adapter: result.TargetAdapter, FeedbackProfile: result.NativeProfile, Assurance: result.Assurance}
+	f.Target = RecordedTarget{ID: bundle.Target.ID, Adapter: result.TargetAdapter, FeedbackProfile: result.NativeProfile, Assurance: result.Assurance, Profile: ran.Profile, Environment: ran.Environment}
 	r.records["bundle.json"] = pretty(r.bundle)
 	if r.conclusion != nil {
 		raw, err := a.ReadContent(*r.conclusion)

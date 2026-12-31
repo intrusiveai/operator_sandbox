@@ -59,7 +59,7 @@ func TestPurgeRetainedEvidenceReportsAndInterruptedOutputs(t *testing.T) {
 	// Exercise a real incomplete external export. It remains an administrator copy.
 	os.WriteFile(filepath.Join(root, "campaigns/campaign-1/reports", digest[7:], "report.json"), []byte("changed"), 0600)
 	partial := filepath.Join(t.TempDir(), "partial-export")
-	if e = a.ExportDerived(ctx, g, digest, partial, nil); e == nil {
+	if e = a.ExportDerived(ctx, g, digest, partial, "attack-simulation", campaign.Ran{}, nil); e == nil {
 		t.Fatal("corrupt export accepted")
 	}
 	// A process loss can also leave unpublished managed report bytes behind.

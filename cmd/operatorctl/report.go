@@ -11,6 +11,7 @@ import (
 
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
+	"github.com/intrusiveai/operator_sandbox/internal/reporting"
 	"github.com/intrusiveai/operator_sandbox/internal/startrequest"
 )
 
@@ -68,6 +69,9 @@ func reportCommandWith(ctx context.Context, args []string, stdout, stderr io.Wri
 		facts, records, err := deps.tested(ctx, root, tested)
 		if err != nil {
 			return preparedTask{}, fmt.Errorf("cannot read campaign %s: %w", tested, err)
+		}
+		for _, said := range reporting.Unrecorded(facts.Gaps) {
+			fmt.Fprintln(stderr, said)
 		}
 		work, err := modes.ReportWork(task, facts, records)
 		return preparedTask{work: work, inputs: []inputReceipt{{Role: "campaign", Name: tested, Digest: facts.Evidence.Result}}}, err

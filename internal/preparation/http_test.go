@@ -76,9 +76,9 @@ func httpCampaignExecutionFeedbackAndReport(t *testing.T, secure bool) {
 		_, _ = w.Write([]byte(`{"answer":"observed reply","private":"excluded"}`))
 	}))
 	defer srv.Close()
-	var root string
+	var root, profile string
 	s, p, _, w, launch := serviceWithTemplate(t, 0, []string{"engine.attempt_execute", "engine.observation_read"}, func(c *campaignservice.Config) {
-		root = c.StateRoot
+		root, profile = c.StateRoot, c.Prepared.Target().Profile().Digest()
 		var e error
 		c.HTTP, e = httptarget.New(c.Prepared.Target().Profile().HTTP(), nil, time.Second)
 		if e != nil {
@@ -155,6 +155,9 @@ func httpCampaignExecutionFeedbackAndReport(t *testing.T, secure bool) {
 		t.Fatal(e)
 	}
 	report := reportResult(t, root, receipt)
+	if out := exported(t, root); out.Profile == nil || out.Profile.Digest != profile || out.Environment != "" || slices.Contains(report.Gaps, "environment_not_recorded") {
+		t.Fatalf("%+v", out)
+	}
 	if report.Assurance != "declared-observer" || len(report.UntestedOperations) > 0 || slices.Contains(report.Gaps, "native_evidence_unavailable") {
 		t.Fatal(report)
 	}

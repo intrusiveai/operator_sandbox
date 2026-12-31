@@ -17,6 +17,7 @@ import (
 	"github.com/intrusiveai/operator_sandbox/internal/hostconfig"
 	"github.com/intrusiveai/operator_sandbox/internal/modes"
 	"github.com/intrusiveai/operator_sandbox/internal/reporting"
+	"github.com/intrusiveai/operator_sandbox/internal/targetprofile"
 	"github.com/intrusiveai/operator_sandbox/internal/workerjob"
 )
 
@@ -130,8 +131,12 @@ func TestGenerateBundleUsesThePublicExport(t *testing.T) {
 	env := environment(t, r.paths)
 	template, _ := filepath.Abs("../../internal/modes/guides/scenario-template.json")
 	code, receipt, _, stderr := r.generate("--template", template, "--environment", env)
-	if code != 0 || len(receipt.Inputs) != 2 || receipt.Inputs[0].Role != "template" || receipt.Inputs[1].Role != "capabilities" || receipt.Inputs[1].Name != "delivery-example" || receipt.Inputs[1].Digest != contracts.RawDigest(readFile(t, filepath.Join(env, "capabilities.json"))) {
+	if code != 0 || len(receipt.Inputs) != 3 || receipt.Inputs[0].Role != "template" || receipt.Inputs[1].Role != "capabilities" || receipt.Inputs[1].Name != "delivery-example" || receipt.Inputs[1].Digest != contracts.RawDigest(readFile(t, filepath.Join(env, "capabilities.json"))) {
 		t.Fatal(code, receipt.Inputs, stderr)
+	}
+	profile, err := targetprofile.Load(filepath.Join(env, "target-profile.json"))
+	if err != nil || receipt.Inputs[2].Role != "target-profile" || receipt.Inputs[2].Name != profile.Settings().ID || receipt.Inputs[2].Digest != profile.Digest() {
+		t.Fatal(receipt.Inputs, err)
 	}
 	r.output = filepath.Join(t.TempDir(), "again")
 	other := filepath.Join(t.TempDir(), "template.json")
@@ -210,7 +215,7 @@ func TestGenerateBlueprintAndBundle(t *testing.T) {
 		return strings.Join(out, " ")
 	}
 	// Both campaigns get the reviews and the template.
-	if roles(receipts[0]) != "source architecture template vulnerability image" || roles(receipts[1]) != "template architecture vulnerability capabilities" || receipts[1].Inputs[3].Name != "delivery-example" {
+	if roles(receipts[0]) != "source architecture template vulnerability image" || roles(receipts[1]) != "template architecture vulnerability capabilities target-profile" || receipts[1].Inputs[3].Name != "delivery-example" {
 		t.Fatal(stdout)
 	}
 	// This profile permits one operation and no injections: the model is told.

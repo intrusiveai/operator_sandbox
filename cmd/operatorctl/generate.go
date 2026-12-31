@@ -112,7 +112,7 @@ func (b *bundleTask) prepare(ctx context.Context) func(hostconfig.Config) (prepa
 			}
 			out.work.Materials = append(out.work.Materials, restrictions)
 		}
-		out.inputs = append(out.inputs, inputReceipt{Role: "capabilities", Name: export.TargetID(), Digest: contracts.RawDigest(export.PublicJSON())})
+		out.inputs = append(out.inputs, inputReceipt{Role: "capabilities", Name: export.TargetID(), Digest: contracts.RawDigest(export.PublicJSON())}, profileInput(profile))
 		return out, nil
 	}
 }

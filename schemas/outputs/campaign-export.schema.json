@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:campaign-export:v1alpha2",
+  "title": "Exported campaign",
+  "description": "What operatorctl export copied. It is written last as export.json, so a folder without it is incomplete.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "api_version",
+    "campaign_id",
+    "mode",
+    "generation_digest",
+    "files"
+  ],
+  "properties": {
+    "api_version": {
+      "const": "operator.dev/campaign-export/v1alpha2"
+    },
+    "campaign_id": {
+      "$ref": "#/$defs/id"
+    },
+    "mode": {
+      "enum": [
+        "attack-simulation",
+        "pqc-testing",
+        "code-review",
+        "artifact-generation"
+      ]
+    },
+    "collection": {
+      "$ref": "#/$defs/id",
+      "description": "The customer's own name for a group of campaigns."
+    },
+    "bundle": {
+      "description": "The scenario bundle that ran, by the SHA-256 of its canonical JSON (RFC 8785). Only test campaigns have one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "target_profile": {
+      "description": "The target profile that the campaign ran with, by the SHA-256 of its canonical JSON (RFC 8785). Left out if the campaign's records do not say it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sha256"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "environment_digest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Interceptor's digest of the environment that the campaign ran against. Left out for a direct HTTP target, and if the campaign's records do not say it."
+    },
+    "generation_digest": {
+      "$ref": "#/$defs/sha256",
+      "description": "The set of retained files that this is a copy of. generation.json describes it."
+    },
+    "files": {
+      "description": "Every other file of the export.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "size_bytes",
+          "digest"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A path within the export."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "digest": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

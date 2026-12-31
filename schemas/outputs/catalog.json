@@ -5,10 +5,14 @@
   "urn:operator:schema:review-cryptography:v1alpha1": "cryptography.schema.json",
   "urn:operator:schema:review-vulnerability:v1alpha1": "vulnerability.schema.json",
   "urn:operator:schema:scenario-template:v1alpha1": "scenario-template.schema.json",
+  "urn:operator:schema:target-profile:v1alpha1": "target-profile.schema.json",
+  "urn:operator:schema:pqc-requirements:v1alpha1": "pqc-requirements.schema.json",
   "urn:operator:schema:campaign-analysis:v1alpha1": "campaign-analysis.schema.json",
-  "urn:operator:schema:campaign-record:v1alpha1": "campaign-record.schema.json",
-  "urn:operator:schema:campaign-report:v1alpha2": "campaign-report.schema.json",
+  "urn:operator:schema:campaign-record:v1alpha2": "campaign-record.schema.json",
+  "urn:operator:schema:campaign-report:v1alpha3": "campaign-report.schema.json",
+  "urn:operator:schema:campaign-export:v1alpha2": "campaign-export.schema.json",
   "urn:operator:schema:scenario-bundle:v1alpha1": "scenario-bundle.schema.json",
   "urn:operator:schema:target-capability-manifest:v1alpha1": "target-capability-manifest.schema.json",
-  "urn:operator:schema:task-receipt:v1alpha1": "task-receipt.schema.json"
+  "urn:operator:schema:task-receipt:v1alpha1": "task-receipt.schema.json",
+  "urn:operator:schema:pqc-bundle-receipt:v1alpha2": "pqc-bundle-receipt.schema.json"
 }

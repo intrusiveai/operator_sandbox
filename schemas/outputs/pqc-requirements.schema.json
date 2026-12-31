@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:pqc-requirements:v1alpha1",
+  "title": "Post-quantum requirements",
+  "description": "What the customer requires of each encrypted connection. A person writes it, for operatorctl pqc-bundle create.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "api_version",
+    "requirement"
+  ],
+  "properties": {
+    "api_version": {
+      "const": "operator.dev/pqc-requirements/v1alpha1"
+    },
+    "accepted_key_exchanges": {
+      "description": "Without it, every post-quantum or hybrid algorithm is accepted.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "accepted_certificate_algorithms": {
+      "description": "Without it, certificates are reported but not judged.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "requirement": {
+      "enum": [
+        "compatible",
+        "enforced"
+      ],
+      "description": "For every interface that interfaces does not list. compatible: post-quantum connections work. enforced: weaker ones are refused as well."
+    },
+    "interfaces": {
+      "description": "What differs for single interfaces, by the interface's ID in the environment.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "requirement"
+            ],
+            "properties": {
+              "requirement": {
+                "enum": [
+                  "compatible",
+                  "enforced"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "exclude"
+            ],
+            "properties": {
+              "exclude": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Why it is not tested."
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

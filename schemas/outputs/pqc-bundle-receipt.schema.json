@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:operator:schema:pqc-bundle-receipt:v1alpha2",
+  "title": "Receipt of a post-quantum bundle",
+  "description": "What operatorctl pqc-bundle create did. It is written as receipt.json beside the bundle and printed to standard output.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "outputs",
+    "inputs",
+    "versions",
+    "target_id",
+    "tested",
+    "not_tested"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "operator.dev/pqc-bundle-receipt/v1alpha2"
+    },
+    "outputs": {
+      "description": "The files of the bundle.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "size_bytes",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A path within the output directory."
+          },
+          "type": {
+            "type": "string",
+            "description": "The media type."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "description": "What the bundle was made from.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "sha256"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "description": "requirements, cryptography, capabilities or target-profile."
+          },
+          "name": {
+            "type": "string",
+            "description": "A target ID or target profile ID."
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256",
+            "description": "Of the file's bytes. For a target profile, of its canonical JSON (RFC 8785)."
+          }
+        }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operator"
+      ],
+      "properties": {
+        "operator": {
+          "type": "string"
+        }
+      }
+    },
+    "target_id": {
+      "$ref": "#/$defs/id"
+    },
+    "tested": {
+      "description": "The interfaces that the bundle tests.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "not_tested": {
+      "description": "What it does not test. A connection that the environment does not have is listed as connection: and its component's ID.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "interface",
+          "reason"
+        ],
+        "properties": {
+          "interface": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "connections": {
+      "description": "The connections that the cryptography review lists. Left out without a review.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component",
+          "name",
+          "tested",
+          "encryption",
+          "uses"
+        ],
+        "properties": {
+          "component": {
+            "type": "string",
+            "description": "The component's ID in the architecture summary."
+          },
+          "name": {
+            "type": "string"
+          },
+          "interface": {
+            "type": "string",
+            "description": "What stands for it in the environment, if anything does."
+          },
+          "tested": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it is not tested."
+          },
+          "encryption": {
+            "type": "string",
+            "description": "Whether the code turns encryption on."
+          },
+          "uses": {
+            "description": "What the code appears to use. Only a test shows what is used.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "algorithm",
+                "classification"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "algorithm": {
+                  "type": "string"
+                },
+                "classification": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

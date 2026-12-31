@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/intrusiveai/operator_sandbox/contracts"
+	"github.com/intrusiveai/operator_sandbox/schemas/outputs"
 )
 
 const DerivedManifestLimit = 16 << 20
@@ -30,6 +31,37 @@ type Generation struct {
 	CampaignID     string        `json:"campaign_id"`
 	ManifestDigest string        `json:"run_manifest_digest"`
 	Files          []DerivedFile `json:"files"`
+}
+
+// Ran identifies what a test campaign ran with. A field is empty if the campaign's
+// records do not say it.
+type Ran struct {
+	Bundle  *RanBundle     `json:"bundle,omitempty"`
+	Profile *TargetProfile `json:"target_profile,omitempty"`
+	// Environment is Interceptor's digest. A direct HTTP target has none.
+	Environment string `json:"environment_digest,omitempty"`
+}
+
+// RanBundle is a scenario bundle, by its canonical digest.
+type RanBundle struct {
+	Digest string `json:"sha256"`
+}
+
+// TargetProfile is a target profile, by its canonical digest.
+type TargetProfile struct {
+	ID     string `json:"id"`
+	Digest string `json:"sha256"`
+}
+
+// Export is export.json. Its published format is campaign-export.schema.json.
+type Export struct {
+	APIVersion string `json:"api_version"`
+	CampaignID string `json:"campaign_id"`
+	Mode       string `json:"mode"`
+	Collection string `json:"collection,omitempty"`
+	Ran
+	Generation string        `json:"generation_digest"`
+	Files      []DerivedFile `json:"files"`
 }
 
 // DerivedFiles owns disposable, host-generated output under an already locked
@@ -204,10 +236,10 @@ func copyChecked(ctx context.Context, dst io.Writer, src io.Reader, size int64, 
 	return nil
 }
 
-// ExportDerived creates an exclusively owned output directory. export.json is
-// published last; interrupted exports are explicit partial directories and are
+// ExportDerived creates an exclusively owned output directory. export.json, which also
+// says what the campaign was and ran with, is published last; interrupted exports are explicit partial directories and are
 // never overwritten or adopted on a retry. The caller keeps the campaign lock.
-func (r *NativeRecovery) ExportDerived(ctx context.Context, g Generation, digest, output string, archives []NativeEvidence) error {
+func (r *NativeRecovery) ExportDerived(ctx context.Context, g Generation, digest, output, mode string, ran Ran, archives []NativeEvidence) error {
 	raw, e := encode(g, DerivedManifestLimit)
 	if e != nil || contracts.RawDigest(raw) != digest || g.CampaignID != r.manifest.CampaignID || g.ManifestDigest != r.digest {
 		return ErrInvalid
@@ -281,11 +313,10 @@ func (r *NativeRecovery) ExportDerived(ctx context.Context, g Generation, digest
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
-	manifest, e := encode(struct {
-		APIVersion string        `json:"api_version"`
-		Generation string        `json:"generation_digest"`
-		Files      []DerivedFile `json:"files"`
-	}{"operator.dev/campaign-export/v1alpha1", digest, entries}, DerivedManifestLimit)
+	manifest, e := encode(Export{"operator.dev/campaign-export/v1alpha2", r.manifest.CampaignID, mode, r.manifest.Collection, ran, digest, entries}, DerivedManifestLimit)
+	if e == nil {
+		e = outputs.Fits("urn:operator:schema:campaign-export:v1alpha2", "export.json", manifest, DerivedManifestLimit)
+	}
 	if e != nil {
 		return e
 	}

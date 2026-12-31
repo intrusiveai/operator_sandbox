@@ -427,7 +427,7 @@ func saveTask(ctx context.Context, config string, defaults hostconfig.Paths, roo
 	return snapshot, 0
 }
 
-func encodeReceipt(r taskReceipt) ([]byte, error) {
+func encodeReceipt(r any) ([]byte, error) {
 	raw, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return nil, err
@@ -435,7 +435,7 @@ func encodeReceipt(r taskReceipt) ([]byte, error) {
 	return append(raw, '\n'), outputs.Check(receiptFile, raw)
 }
 
-func writeReceipt(stdout, stderr io.Writer, r taskReceipt, code int) int {
+func writeReceipt(stdout, stderr io.Writer, r any, code int) int {
 	raw, err := encodeReceipt(r)
 	if err == nil {
 		_, err = stdout.Write(raw)
