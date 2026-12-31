@@ -22,7 +22,7 @@ The initial loader accepts exactly these fields:
 | `target.max_operation_timeout_ms` | Global ceiling for target-profile `operation_timeout_ms`; default `120000`, positive integer at most `3600000` (the supported campaign lifetime). A profile exceeding this ceiling is rejected before attachment. Actual execution also obeys the shorter configured request and campaign deadlines. |
 | `docker.endpoint` | Canonical local `unix:///` socket. Linux default: `unix:///var/run/docker.sock`; macOS default: `unix://<home>/.docker/run/docker.sock`. Configure rootless/custom socket locations explicitly. |
 | `docker.executable` | Optional absolute Docker CLI path; omitted means resolve from the administrator/service `PATH` when constructing the Docker client. |
-| `interceptor.executable` | Optional absolute path of the local Interceptor program; omitted means resolve from `PATH`. Used by [`operatorctl generate environment-blueprint`](ARTIFACT_GENERATION.md) to check drafts, and by the commands that create a bundle with `--blueprint` to find out what the environment offers. |
+| `interceptor.executable` | Optional absolute path of the local Interceptor program; omitted means resolve from `PATH`. Used by [`operatorctl generate environment-blueprint`](ARTIFACT_GENERATION.md) to check drafts, and by the commands that create a bundle with `--blueprint`, and by `operatorctl push`, to find out what the environment offers. |
 | `state.root` | Linux default: `/var/lib/operator`; macOS default: `<home>/Library/Application Support/Operator/data`. |
 
 | `spool.max_bytes` | Positive decimal byte count, default `536870912` (512 MiB), maximum `9007199254740991`. Applies to macOS spool accounting; Linux uses FIFOs. |
@@ -129,6 +129,22 @@ and validate its profiles before resolving a credential. See [Credentials](CREDE
 `model.profile_file` selects the absolute private native provider profile.
 The host MUST load it before campaign preparation, freeze its identity and bind the
 selected codec and model. See [Model providers](MODEL_PROVIDERS.md).
+
+## Console
+
+The optional `console` section is for [`operatorctl push` and `operatorctl pull`](CONSOLE.md).
+No other command uses it. Without it, they use the address below and read the key from
+`INTRUSIVE_CONSOLE_API_KEY`.
+
+| Field | Meaning and default |
+| --- | --- |
+| `console.url` | An `https` address without a path; default `https://console.us.intrusive.ai`. |
+| `console.authentication` | `api-key-env` or `secret-store`. |
+| `console.credential_id` | The key's entry in the [credential configuration](CREDENTIALS.md). Needed with `secret-store`, and only there. |
+| `console.api_key_env` | The variable that holds the key. Needed with `api-key-env`, and only there. |
+
+A section with only `url` keeps the default variable. The key itself never belongs in this
+file. These two commands also work without a configuration file, unless `--config` names one.
 
 ## Campaign and harness limits
 

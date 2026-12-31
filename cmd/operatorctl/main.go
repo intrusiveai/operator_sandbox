@@ -65,6 +65,12 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 	if len(args) > 0 && args[0] == "review" {
 		return reviewCommand(ctx, args[1:], stdout, stderr, defaults)
 	}
+	if len(args) > 0 && args[0] == "push" {
+		return pushCommand(ctx, args[1:], stdout, stderr, defaults)
+	}
+	if len(args) > 0 && args[0] == "pull" {
+		return pullCommand(ctx, args[1:], stdout, stderr, defaults)
+	}
 	if len(args) > 0 && args[0] == "doctor" {
 		return doctor(ctx, args[1:], stdout, stderr, defaults)
 	}
@@ -138,6 +144,7 @@ func runWithDefaults(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintf(stderr, "       operatorctl review %s [--architecture FILE] --source DIR --output DIR [--include PATTERN] [--exclude PATTERN] [--collection ID] [--print]\n", taskNames(contracts.ModeCodeReview))
 		fmt.Fprintln(stderr, "       "+blueprintUsage)
 		fmt.Fprintf(stderr, "       %s\n       %s\n       %s\n", templateUsage, bundleUsage, reportUsage)
+		fmt.Fprintf(stderr, "       %s\n       %s\n", pushUsage, pullUsage)
 		fmt.Fprintln(stderr, "       operatorctl inspect --run DIR | --campaign ID [--state-root DIR]")
 		fmt.Fprintln(stderr, "       operatorctl doctor [--config PATH] [--offline]")
 		fmt.Fprintln(stderr, "       operatorctl contract build --source DIR --output DIR --package-version VERSION")

@@ -81,6 +81,14 @@ Notes:
   `report/report.json` if a finding should fail the job. Its
   [format](OUTPUT_SCHEMAS.md) is published, and so are those of the other files, so the
   job can send them to a service that stores or displays them.
+- To keep the files in the [INTRUSIVE.AI Console](CONSOLE.md), give the job a key in
+  `INTRUSIVE_CONSOLE_API_KEY` and add this as the last command. It sends the report too,
+  which is not masked:
+
+  ```sh
+  operatorctl push --testing ai-agent "$OUT" "$PROFILE"
+  ```
+
 - Keep the `simulation` folder as the job's result, also when it fails. The environment
   holds the planted data and success checks, and the report quotes what the application
   answered, so treat the folder as confidential.

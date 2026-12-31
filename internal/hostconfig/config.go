@@ -101,7 +101,8 @@ type Config struct {
 	Interceptor struct {
 		Executable string `json:"executable"`
 	} `json:"interceptor"`
-	State struct {
+	Console Console `json:"console"`
+	State   struct {
 		Root string `json:"root"`
 	} `json:"state"`
 	// Cache is accepted only for legacy configuration compatibility; it is unused.
@@ -187,6 +188,7 @@ func Parse(raw []byte, defaults Paths) (Config, error) {
 		"engine":      {"image": &c.Engine.Image},
 		"docker":      {"endpoint": &c.Docker.Endpoint, "executable": &c.Docker.Executable},
 		"interceptor": {"executable": &c.Interceptor.Executable},
+		"console":     {"url": &c.Console.URL, "authentication": &c.Console.Authentication, "credential_id": &c.Console.CredentialID, "api_key_env": &c.Console.APIKeyEnvironment},
 		"state":       {"root": &c.State.Root},
 		"cache":       {"release_directory": &c.Cache.ReleaseDirectory},
 	}
@@ -281,6 +283,9 @@ func Parse(raw []byte, defaults Paths) (Config, error) {
 			}
 			*dst = value.Value
 		}
+	}
+	if c.Console, err = c.Console.complete(); err != nil {
+		return Config{}, err
 	}
 	if c.Journal.SegmentBytes < campaign.MaxEventBytes || c.Journal.SegmentBytes > 64<<20 || c.Journal.MaxBytes < c.Journal.SegmentBytes {
 		return Config{}, ErrInvalid

@@ -79,6 +79,40 @@ func TestFailedDeliveryLeavesNothing(t *testing.T) {
 	}
 }
 
+// A blueprint can hold folders that not even their owner may write to.
+func TestFillKeepsReadOnlyFolders(t *testing.T) {
+	failure := errors.New("the last file failed")
+	for _, fails := range []error{nil, failure} {
+		output := filepath.Join(t.TempDir(), "output")
+		d, err := OpenDestination(output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = d.Fill(func(directory string) ([]string, error) {
+			inner := filepath.Join(directory, "folder", "inner")
+			return []string{"folder"}, errors.Join(os.MkdirAll(inner, 0700), os.WriteFile(filepath.Join(inner, "a"), nil, 0400), os.Chmod(inner, 0500), os.Chmod(filepath.Dir(inner), 0555), fails)
+		})
+		if !errors.Is(err, fails) {
+			t.Fatal(err)
+		}
+		entries, err := os.ReadDir(output)
+		if fails != nil {
+			if err != nil || len(entries) != 0 {
+				t.Fatal("something was left", entries, err)
+			}
+			continue
+		}
+		outer, _ := os.Stat(filepath.Join(output, "folder"))
+		inner, _ := os.Stat(filepath.Join(output, "folder", "inner"))
+		if len(entries) != 1 || outer.Mode().Perm() != 0555 || inner.Mode().Perm() != 0500 {
+			t.Fatal(entries, outer.Mode(), inner.Mode())
+		}
+		if err = removeAll(output); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestDestinationMustBeNewOrEmpty(t *testing.T) {
 	directory := t.TempDir()
 	d, err := OpenDestination(directory)

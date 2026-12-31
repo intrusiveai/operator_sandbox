@@ -128,6 +128,15 @@ func describe(ctx context.Context, catalog *contracts.Catalog, config hostconfig
 	if profile.HTTP() != nil {
 		return nil, errors.New("--blueprint needs a target profile for Interceptor; the selected one describes a direct HTTP target")
 	}
+	native, err := nativeManifest(ctx, config, blueprint)
+	if err != nil {
+		return nil, err
+	}
+	return capabilities.FromNative(catalog, native, profile.Settings().TargetID)
+}
+
+// nativeManifest is Interceptor's own record of what a blueprint offers.
+func nativeManifest(ctx context.Context, config hostconfig.Config, blueprint string) ([]byte, error) {
 	directory, err := filepath.Abs(blueprint)
 	if err != nil {
 		return nil, err
@@ -139,11 +148,7 @@ func describe(ctx context.Context, catalog *contracts.Catalog, config hostconfig
 	if _, err = program.Version(ctx); err != nil {
 		return nil, err
 	}
-	native, err := program.Manifest(ctx, directory)
-	if err != nil {
-		return nil, err
-	}
-	return capabilities.FromNative(catalog, native, profile.Settings().TargetID)
+	return program.Manifest(ctx, directory)
 }
 
 func exportCapabilities(ctx context.Context, args []string, stdout, stderr io.Writer, defaults hostconfig.Paths) int {

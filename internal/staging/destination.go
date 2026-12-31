@@ -5,6 +5,7 @@ package staging
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,41 +56,83 @@ func (d *Destination) temporary() (string, error) {
 
 // Deliver writes the files in a private temporary directory and then moves them
 // into place. The last file is moved last and marks the output as complete.
-func (d *Destination) Deliver(ctx context.Context, files []NamedFile) (err error) {
+func (d *Destination) Deliver(ctx context.Context, files []NamedFile) error {
+	return d.Fill(func(directory string) ([]string, error) {
+		root, err := os.OpenRoot(directory)
+		if err != nil {
+			return nil, err
+		}
+		defer root.Close()
+		entries := []string{}
+		for _, f := range files {
+			entry, _, nested := strings.Cut(f.Name, "/")
+			if nested {
+				if err = root.Mkdir(entry, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+					return nil, err
+				}
+			}
+			if len(entries) == 0 || entries[len(entries)-1] != entry {
+				entries = append(entries, entry)
+			}
+			if err = save(ctx, root, f.Name, f.Content); err != nil {
+				return nil, err
+			}
+		}
+		return entries, nil
+	})
+}
+
+// Fill has work make files and folders in a private temporary directory, and then moves
+// those that it names into place, in that order.
+func (d *Destination) Fill(work func(directory string) ([]string, error)) (err error) {
 	directory, err := d.temporary()
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(directory)) }()
-	root, err := os.OpenRoot(directory)
+	defer func() { err = errors.Join(err, removeAll(directory)) }()
+	entries, err := work(directory)
 	if err != nil {
 		return err
 	}
-	defer root.Close()
-	entries := []string{}
-	for _, f := range files {
-		entry, _, nested := strings.Cut(f.Name, "/")
-		if nested {
-			if err = root.Mkdir(entry, 0700); err != nil && !errors.Is(err, os.ErrExist) {
-				return err
-			}
-		}
-		if len(entries) == 0 || entries[len(entries)-1] != entry {
-			entries = append(entries, entry)
-		}
-		if err = save(ctx, root, f.Name, f.Content); err != nil {
-			return err
-		}
-	}
 	for i, entry := range entries {
-		if err = os.Rename(filepath.Join(directory, entry), filepath.Join(d.directory, entry)); err != nil {
+		if err = move(filepath.Join(directory, entry), filepath.Join(d.directory, entry)); err != nil {
 			for _, moved := range entries[:i] {
-				err = errors.Join(err, os.RemoveAll(filepath.Join(d.directory, moved)))
+				err = errors.Join(err, removeAll(filepath.Join(d.directory, moved)))
 			}
 			return err
 		}
 	}
 	return nil
+}
+
+// move renames a file or folder. A system can refuse to move a folder that its owner may
+// not write to, so such a folder gets its own mode again afterwards.
+func move(from, to string) error {
+	info, err := os.Lstat(from)
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0200 != 0 {
+		return errors.Join(err, os.Rename(from, to))
+	}
+	if err = os.Chmod(from, info.Mode().Perm()|0700); err != nil {
+		return err
+	}
+	if err = os.Rename(from, to); err != nil {
+		return err
+	}
+	return os.Chmod(to, info.Mode().Perm())
+}
+
+// removeAll also removes folders that their owner may not write to.
+func removeAll(name string) error {
+	err := filepath.WalkDir(name, func(path string, e fs.DirEntry, err error) error {
+		if err == nil && e.IsDir() {
+			err = os.Chmod(path, 0700)
+		}
+		return err
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return errors.Join(err, os.RemoveAll(name))
 }
 
 // Abandon removes the directory again if it was made for this output. It never
