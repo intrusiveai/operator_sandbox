@@ -157,6 +157,18 @@ func TestAnArchiveStaysInItsFolder(t *testing.T) {
 	if err := unpackWithin(context.Background(), fine, t.TempDir(), 600, entryLimit); err == nil {
 		t.Fatal("unpacked more than its limit")
 	}
+	for _, sizes := range [][]string{{"20000"}, {"6000", "6000"}} {
+		folder := t.TempDir()
+		if err := unpackWithin(context.Background(), sparse(t, sizes...), folder, 10000, entryLimit); err == nil || !strings.Contains(err.Error(), "holds more than") {
+			t.Fatalf("sparse files of %v bytes, over the limit: %v", sizes, err)
+		}
+		if made, _ := os.ReadDir(folder); len(made) != len(sizes)-1 {
+			t.Fatal("made the file that passes the limit", made)
+		}
+	}
+	if err := unpackWithin(context.Background(), sparse(t, "9000"), t.TempDir(), 10000, entryLimit); err != nil {
+		t.Fatal("a sparse file within the limit:", err)
+	}
 	if err := unpack(context.Background(), fine[:len(fine)/2], t.TempDir()); err == nil {
 		t.Fatal("accepted half an archive")
 	}
@@ -177,4 +189,29 @@ func TestFilesOfOneKindGetFoldersThatTellThemApart(t *testing.T) {
 			t.Errorf("%q, not %q", c.got, c.want)
 		}
 	}
+}
+
+// sparse is an archive of a few hundred bytes with files that come to these sizes when they
+// are written. tar.Writer makes no sparse files, so the records are renamed afterwards.
+func sparse(t *testing.T, sizes ...string) []byte {
+	t.Helper()
+	var raw bytes.Buffer
+	w := tar.NewWriter(&raw)
+	for i, size := range sizes {
+		name := string(rune('a' + i))
+		if err := w.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: 0600, Format: tar.FormatPAX, PAXRecords: map[string]string{
+			"GNX.sparse.major": "0", "GNX.sparse.minor": "1", "GNX.sparse.name": name,
+			"GNX.sparse.size": size, "GNX.sparse.numblocks": "1", "GNX.sparse.map": size + ",0"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	z, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	return z.EncodeAll(bytes.ReplaceAll(raw.Bytes(), []byte("GNX.sparse"), []byte("GNU.sparse")), nil)
 }
