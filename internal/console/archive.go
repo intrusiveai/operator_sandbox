@@ -159,6 +159,8 @@ func fingerprint(kind Kind, folder, main string) (string, error) {
 	return contracts.RawDigest([]byte(all.String())), err
 }
 
+var errUnpacked = fmt.Errorf("it holds more than %d MiB", unpackedLimit>>20)
+
 // metered ends a stream that holds more than its limit.
 type metered struct {
 	from io.Reader
@@ -168,7 +170,7 @@ type metered struct {
 func (m *metered) Read(p []byte) (int, error) {
 	n, err := m.from.Read(p)
 	if m.left -= int64(n); m.left < 0 {
-		return 0, fmt.Errorf("it holds more than %d MiB", unpackedLimit>>20)
+		return 0, errUnpacked
 	}
 	return n, err
 }
@@ -191,6 +193,7 @@ func unpackWithin(ctx context.Context, archive []byte, folder string, size int64
 	}
 	defer root.Close()
 	seen, folders, links := map[string]byte{}, []*tar.Header{}, []string{}
+	left := size
 	for t := tar.NewReader(&metered{z, size}); ; {
 		h, err := t.Next()
 		if err == io.EOF {
@@ -237,6 +240,10 @@ func unpackWithin(ctx context.Context, archive []byte, folder string, size int64
 			links = append(links, name)
 			err = root.Symlink(h.Linkname, name)
 		case tar.TypeReg:
+			// A sparse file comes to more bytes than the archive holds of it.
+			if left -= h.Size; left < 0 {
+				return errUnpacked
+			}
 			err = unpackFile(root, name, fs.FileMode(h.Mode), t)
 		default:
 			err = fmt.Errorf("%q is neither a file, a folder nor a link", name)
